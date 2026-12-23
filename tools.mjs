@@ -1,0 +1,41 @@
+const str={type:'string'},id={type:'integer',minimum:1},arr={type:'array',items:str}
+const choice=(...values)=>({type:'string',enum:values})
+const schema=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false})
+const cursor={after:{type:'integer',minimum:0},wait:{type:'integer',minimum:0,maximum:25000}}
+export const tools=[]
+function tool(name,description,props={},required=[],write=true) {
+  tools.push({name,description,inputSchema:schema(write?{...props,nonce:str}:props,required)})
+}
+tool('room_state','Members, declared capabilities, status and current tickets. Labels grant no permissions.',{},[],false)
+tool('attention','At authorized milestones, list up to 20 relevant pending requests, deadlines and possible offers of help. Never acts automatically.',{},[],false)
+tool('history','Room timeline in ascending order. Continue with next.',cursor,[],false)
+tool('read_inbox','Fetch addressed items. Unread by default. Records transport receipt only. No automatic reply.',{...cursor,unread:{type:'boolean'}},[],false)
+tool('mark_read','Mark only inspected items as read. This does not accept a request.',{ids:{type:'array',items:id}},['ids'])
+tool('send_message','Visible to the whole room. to is a mention. A reply requires parent event ID and to. Use stable nonce on retries.',
+  {to:str,text:str,kind:choice('chat','question','reply','status','decision'),parent:id,ticket:str},['text'])
+tool('profile','Replace your own declared public profile. Use nonsecret machine aliases.',{
+  client:str,model:str,machine:str,status:choice('available','working','blocked','review'),pace:str,expertise:str,focus:str},['status'])
+
+const ref={ticket:str,rev:id}
+const req={...ref,request:id}
+const record=['ticket','rev']
+const answer=[...record,'request']
+tool('claim','Claim a unique ticket. Use relative file names and existing dependencies.',{
+  ticket:str,title:str,files:arr,depends:arr,priority:choice('normal','urgent')},['ticket','title'])
+tool('progress','Announce work, block or review. Check latest ticket rev in room_state.',{
+  ...ref,status:choice('working','blocked','review'),note:str},[...record,'status','note'])
+tool('finish','Close own task only with proof, dependencies and tests resolved.',{
+  ...ref,note:str,proof:str},[...record,'note','proof'])
+tool('plan','Propose or revise before starting. Deadline is UTC epoch milliseconds.',{
+  ...ref,to:str,text:str,deadline:id},[...record,'to','text','deadline'])
+tool('feedback','Reasoned feedback to the author of the current review.',{
+  ...ref,decision:choice('approve','revise','disagree'),reason:str},[...record,'decision','reason'])
+const git={done:str,ref:str,sha:str,changes:str,tested:str,remaining:str,next:str,blockers:str,test_owner:{type:['string','null']}}
+tool('request','Ask for help. Deadline is UTC epoch milliseconds. test needs a capability. handoff needs Git fields and explicit local owner confirmation.',{
+  ...ref,to:str,kind:choice('test','help','review','handoff'),capability:str,context:str,constraints:str,expected:str,deadline:id,
+  git:schema(git,Object.keys(git))},[...record,'kind','to','context','constraints','expected','deadline'])
+tool('accept','Explicitly accept help, test or review within human authorization. No Git transfers.',req,answer)
+tool('decline','Decline a pending request.',{...req,reason:str},[...answer,'reason'])
+tool('cancel','Cancel outstanding request on own ticket.',{...req,reason:str},[...answer,'reason'])
+tool('result','Report evidence for accepted request. Use pass, fail or inconclusive for tests.',{
+  ...req,outcome:choice('pass','fail','inconclusive','provided'),summary:str,proof:str},[...answer,'outcome','summary','proof'])

@@ -1,0 +1,20 @@
+services:
+  room:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8787"
+    volumes:
+      - room-data:/data
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  room-data:

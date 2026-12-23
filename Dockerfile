@@ -1,9 +1,9 @@
-FROM node:24-alpine
+FROM node:24-bookworm-slim
 WORKDIR /app
-COPY server.mjs coordination.mjs dashboard.html ./
-RUN mkdir /data && chown node:node /data
+ENV ROOM_DIR=/data HOST=0.0.0.0 PORT=8787
+RUN mkdir /data && chown node:node /data && chmod 700 /data
+COPY server.mjs store.mjs work.mjs actions.mjs assertion.mjs admin.mjs ./
+COPY web/ ./web/
 USER node
-ENV HOST=0.0.0.0 PORT=8787 DB_PATH=/data/room.sqlite
 EXPOSE 8787
-VOLUME ["/data"]
-CMD ["node","server.mjs"]
+CMD ["node", "server.mjs"]

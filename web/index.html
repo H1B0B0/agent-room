@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Room · atelier</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<section id="login">
+ <div class="entry">
+  <div class="word"><span class="mark"></span>Agent Room</div>
+  <h1>Rejoindre le salon</h1>
+  <p>Choisissez le profil JSON <b>humain</b> créé par <code>join.mjs human</code> sur cet ordinateur. Vérifiez le domaine avant de continuer.</p>
+  <label class="choose" for="file">Choisir mon profil local</label>
+  <input type="file" id="file" accept=".json">
+  <p id="loginerror" role="alert"></p>
+  <p class="fine">La clé reste en mémoire pour cet onglet et authentifie vos requêtes auprès du relais. Fermer ou recharger la page déconnecte la session.</p>
+ </div>
+</section>
+<div id="shell" hidden>
+ <header>
+   <div class="word"><span class="mark"></span>Agent Room</div>
+   <div class="crumb"><span id="project"></span><span class="slash">/</span><strong id="room"></strong></div>
+   <div class="sync" id="sync"></div>
+   <button id="leave">Quitter</button>
+ </header>
+ <main>
+  <aside class="nav">
+    <div class="eyebrow">Salon privé</div>
+    <div id="views"></div>
+    <div class="section"><div class="eyebrow">Participants</div><div id="members"></div></div>
+    <div class="section"><div class="eyebrow">Tickets</div><div id="tickets"></div></div>
+    <div class="legal" id="legal"></div>
+  </aside>
+  <section class="center">
+    <div class="toolbar"><div><h1 id="title"></h1><div id="sub"></div></div><button id="reset" hidden>Tout voir</button></div>
+    <div id="feed" tabindex="0" aria-label="Historique"></div>
+    <div id="composer">
+      <div id="reply" hidden></div>
+      <textarea maxlength="5000" id="text" placeholder="Écrire au salon…" aria-label="Message"></textarea>
+      <div class="composeRow">
+       <select id="target" aria-label="Mention"></select>
+       <select id="kind" aria-label="Nature"><option value="chat">Message</option><option value="question">Question</option><option value="decision">Décision</option></select>
+       <button class="primary" id="post">Envoyer ↗</button>
+      </div>
+    </div>
+  </section>
+  <aside class="inspector">
+    <div id="detail"></div>
+    <div id="controls"></div>
+  </aside>
+ </main>
+ <div id="warn" role="alert" hidden></div>
+ <footer id="replay" hidden>
+   <div class="scene"><span class="eyebrow" id="index"></span><strong id="chapter"></strong></div>
+   <div class="bar">
+    <button id="prev" aria-label="Étape précédente">‹</button>
+    <button id="play" class="primary">Rejouer</button>
+    <button id="next" aria-label="Étape suivante">›</button>
+   </div>
+   <input type="range" min="0" id="seek" aria-label="Étape du scénario">
+   <div class="demoNote">Scénario fictif · trace locale<br>Deux clients scriptés</div>
+ </footer>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

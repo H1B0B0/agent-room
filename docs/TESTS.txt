@@ -1,0 +1,28 @@
+AR-first stored 5 received and marked read by south reply 8 parent 5
+AR-return stored 10 received and marked read by north reply 13 parent 10
+✔ real stdio MCP clients · two markers, correlated replies, neutral channel, no self-ack (6154.262067ms)
+✔ reject off-device HTTP and credentials or data in URL (3.924583ms)
+✔ pagination, no cross-project ticket, task cancellation, role checks and proactive hints (3790.610886ms)
+✔ opt-in queue simulator sees one constant notice, never peer content, profile or resume (4219.440836ms)
+unavailable → pending; published SHA reachable, tip different, 1 acceptance; worktree unchanged
+✔ two clones · unpublished blocked, moving branch, signed exact SHA, replay, distinct hardware owner (8017.490269ms)
+✔ competing signed acceptances · one transaction and stale revision rejection (2513.767265ms)
+✔ open test remains assigned across a change in code owner, proof goes to the new owner (3532.273111ms)
+✔ one-command local lab entry point and restart, three unique profiles and two snippets (8413.838085ms)
+✔ Desktop evidence checker requires both directions and distinct ordered receipts (6360.295249ms)
+✔ lost response · one exact retry of a keyed operation, no retry of enrollment (1081.063079ms)
+✔ single use, expiry, private rooms, live revocation and key rotation (1857.442948ms)
+✔ concurrency, reply, distinct receipts, offline and restart (1739.084257ms)
+✔ human controls, bounded threads and send rate (814.891068ms)
+✔ DOM double · offline scenario, navigation, decisions and threads (171.205161ms)
+✔ DOM double · live HTTP relay, human login, delivery, reply, pause, resume (1601.974477ms)
+✔ competing claims, path conflict, dependencies and bounded review (2510.51987ms)
+✔ capability, parallel work, timeouts, refusals, cancellation, stale revision, evidence (3245.689623ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 34130.775761

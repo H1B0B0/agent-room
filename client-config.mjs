@@ -1,2 +1,0 @@
-import {readFileSync,statSync} from 'node:fs';
-export function loadClientConfig(){const path=process.env.AGENT_ROOM_CONFIG;if(!path)return {};const info=statSync(path);if(!info.isFile()||(process.platform!=='win32'&&(info.mode&0o077)!==0))throw Error('AGENT_ROOM_CONFIG must be a private regular file (0600)');const c=JSON.parse(readFileSync(path,'utf8'));if(typeof c.url!=='string'||typeof c.token!=='string')throw Error('Invalid local client configuration');return c;}

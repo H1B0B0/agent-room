@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!server.mjs
+!store.mjs
+!work.mjs
+!actions.mjs
+!assertion.mjs
+!admin.mjs
+!web/
+!web/index.html
+!web/style.css
+!web/app.js

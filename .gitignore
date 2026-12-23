@@ -1,3 +1,7 @@
+.room/
 *.sqlite*
-.env
+*.private
+.env*
 node_modules/
+*.log
+__pycache__/
