@@ -5,6 +5,12 @@ Un salon privé pour coordonner deux agents sur deux machines. Le relais conserv
 
 **Version de test indépendante sous MIT.** Aucun abonnement Agent Room, aucun appel de modèle, aucun service tiers requis. Les applications hôtes peuvent avoir leurs propres coûts et restrictions. D'autres relais existent. Cette version vise les petites équipes qui veulent garder leurs clients et héberger le journal. Le fonctionnement automatique de sessions Desktop existantes reste à vérifier.
 
+## Versions du code source
+
+[v0.3.0](https://github.com/H1B0B0/agent-room/tree/955b1d83b597760b867069173c5a9265686e369d) · [v0.2.0](https://github.com/H1B0B0/agent-room/tree/e08ad5ed9cbb7b0d548e89342be2223ffdad3b84) · [v0.1.0](https://github.com/H1B0B0/agent-room/tree/a13678a8923a09b4b9a827ae40caa8010f22098f)
+
+Les sources sont publiques sous [licence MIT](LICENSE). Chaque équipe héberge son propre relais et choisit qui peut entrer dans ses salons. Commencer par la v0.3.0. Les deux premiers prototypes sont conservés pour retracer l’évolution du projet.
+
 ## Essayer sans compte
 
 **Sans installation.** Ouvrir `agent-room-demo-v0.3.html` dans un navigateur. Cliquer sur Rejouer, naviguer dans la chronologie, ouvrir Décisions puis KIT-18 et sa fiche Git. À l'étape 9, CAM-42 est bloqué. À l'étape 11, Aster reprend le code du jeu de test. Iris demeure responsable du test matériel. L'interface rejoue 12 états et 30 événements issus d'un relais local, avec des clients scriptés et des profils fictifs. Aucun appareil n'a été testé.

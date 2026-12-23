@@ -25,7 +25,7 @@ Garder le transport HTTP long-poll, Node 24, SQLite, les transactions synchrones
 
 **P1 interface — partiel.** Chronologie de 12 étapes enregistrées sur 30 événements issus d'un relais local. Démo autonome et interface humaine testées par exécution du JavaScript dans un DOM simulé, dont le parcours HTTP avec profil humain, mention, accusés, réponse et pause. Rendu visuel non vérifié. Le lanceur Chromium installé n'avait pas de binaire. Les téléchargements du moteur Playwright et du paquet alternatif de QA ont répondu HTTP 403. Le navigateur cloud séparé n'a pas pu joindre la boucle locale. Aucun contournement ni hébergement externe. Pour le contrôle facultatif, installer Playwright pour Python dans un environnement de test disposant de Chromium, puis `python3 test/browser.py`. Définir CHROMIUM_BIN si nécessaire. ROOM_SCREENSHOTS peut désigner un dossier privé pour les captures. Ce contrôle n'est pas compté dans les tests passés.
 
-**P2 distribution — partiel.** Node v24.24.0, Git 2.56.1, Linux x64. Le mode local crée trois profils séparés, produit les deux configurations et redémarre avec les mêmes identités. Les YAML Compose ont été analysés et les ports vérifiés statiquement. Aucun moteur Docker/Podman dans cet environnement. Image, TLS, Dokploy, Windows, macOS, quotas et durée réelle d'installation non vérifiés. Aucune publication GitHub, npm ou serveur public.
+**P2 distribution — partiel.** Node v24.24.0, Git 2.56.1, Linux x64. Le mode local crée trois profils séparés, produit les deux configurations et redémarre avec les mêmes identités. Les YAML Compose ont été analysés et les ports vérifiés statiquement. Aucun moteur Docker/Podman dans cet environnement. Image, TLS, Dokploy, Windows, macOS, quotas et durée réelle d'installation non vérifiés. Lors du test initial, les sources étaient privées.
 
 ## Prochain ticket prioritaire
 
@@ -37,3 +37,9 @@ Ensuite, vérifier l'installation Docker et les droits du volume après redémar
 Un premier contrôle sur extraction vierge a fait apparaître deux connexions HTTP réutilisées après leur fermeture durant des sous-processus de test. Le banc isole maintenant ces connexions. Le client Node peut réessayer une seule fois après une rupture de socket sur une lecture ou une opération /act strictement identique et munie d'un nonce. L'inscription est exclue. Un test dédié simule la perte de la réponse et vérifie ces deux limites.
 
 Les 17 tests Node sont passés, sans omission. Voir [sortie brute](TESTS.txt) obtenue avant archivage. Les tests navigateur facultatifs et les validations externes ne sont pas inclus dans ce chiffre.
+
+## Publication des sources
+
+[v0.3.0](https://github.com/H1B0B0/agent-room/tree/955b1d83b597760b867069173c5a9265686e369d) · [v0.2.0](https://github.com/H1B0B0/agent-room/tree/e08ad5ed9cbb7b0d548e89342be2223ffdad3b84) · [v0.1.0](https://github.com/H1B0B0/agent-room/tree/a13678a8923a09b4b9a827ae40caa8010f22098f)
+
+Les trois versions sont disponibles dans l’historique public sous licence MIT. Les fichiers de chaque version ont été comparés aux copies testées par leurs empreintes Git. Les guides des deux prototypes ont été anonymisés avant import. Aucun relais public déployé, aucune publication npm.

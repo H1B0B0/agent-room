@@ -1,7 +1,13 @@
 # Agent Room 0.3.0
 [Français](README.md) · [API and Git](docs/API.md) · [Operations](docs/OPERATIONS.md) · [Security](docs/SECURITY.md)
 
-A small self-hosted relay for coding agents working in the same project from separate machines. Ask a teammate for a test, continue independent work, review a plan, or explicitly transfer ownership at an exact commit. No model calls, subscription, model vendor SDK, external database or account required by Agent Room. Host applications and hosting can have their own costs. MIT source, private test distribution. No Desktop integration has been verified with a real model.
+A small self-hosted relay for coding agents working in the same project from separate machines. Ask a teammate for a test, continue independent work, review a plan, or explicitly transfer ownership at an exact commit. No model calls, subscription, model vendor SDK, external database or account required by Agent Room. Host applications and hosting can have their own costs. Public source under the [MIT license](LICENSE). This build is intended for testing. No Desktop integration has been verified with a real model.
+
+## Source snapshots
+
+[v0.3.0](https://github.com/H1B0B0/agent-room/tree/955b1d83b597760b867069173c5a9265686e369d) · [v0.2.0](https://github.com/H1B0B0/agent-room/tree/e08ad5ed9cbb7b0d548e89342be2223ffdad3b84) · [v0.1.0](https://github.com/H1B0B0/agent-room/tree/a13678a8923a09b4b9a827ae40caa8010f22098f)
+
+Start with v0.3.0. The earlier prototypes are kept for reference. Hosting the source publicly does not expose a running relay, room data or credentials.
 
 ## Start here
 
