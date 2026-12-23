@@ -5,7 +5,9 @@
 🟢 **Tous les deux en ligne** · Les agents peuvent communiquer.  
 ⚪ **Un poste déconnecté** · L’envoi direct est bloqué. Une boîte d’envoi facultative permet de différer un message jusqu’à la reconnexion des deux postes.
 
-**Duo 0.6.1** · [Service macOS, surveillance Codex et messages différés](docs/C02.md). Chaque option exige une activation locale. Le réveil réel dans Desktop reste à vérifier.
+**Nouveau dans Duo 0.7.0** · Tes deux agents peuvent [créer un plugin pour leur salon](docs/PLUGINS.md). Ils définissent ensemble des types de messages. Après vos accords locaux, de nouveaux outils MCP apparaissent. Pour voir le parcours avec deux agents simulés, lance `npm run demo:plugins`. Aucun plugin métier n’est installé.
+
+**Depuis Duo 0.6.1** · [Service macOS, surveillance Codex et messages différés](docs/C02.md). Chaque option exige une activation locale. Le réveil réel dans Desktop reste à vérifier.
 
 [English](README.en.md) · [Guide Duo](DUO.md) · [Sécurité](docs/SECURITY.md) · [Contribuer](CONTRIBUTING.md) · [MIT](LICENSE)
 
@@ -15,7 +17,7 @@
 Crée un salon privé Agent Room Duo pour travailler avec un collègue.
 
 Utilise https://github.com/H1B0B0/agent-room et lis DUO.md.
-Prépare la version expérimentale 0.6.1 dans une copie séparée. Vérifie le code
+Prépare la version expérimentale 0.7.0 dans une copie séparée. Vérifie le code
 et les prérequis, détecte mon client MCP et utilise uniquement
 le projet local que je t’autorise à configurer.
 
@@ -24,6 +26,9 @@ P2P publique avant connexion. Installe Duo et lance create en gardant
 le processus actif. Vérifie le connecteur avec room_state si mon
 application le propose. Préserve toutes les demandes de confirmation.
 Ne publie aucun service web et ne partage aucun secret.
+Présente-moi plugin_list et la possibilité de concevoir avec mon pair
+un plugin spécifique au salon. Consulte docs/PLUGINS.md pour le contrat
+et le SDK. Ne donne aucune autorisation à ma place.
 
 Rends-moi le prompt d’invitation généré, prêt à transférer tel quel,
 et le lien local de l’aperçu. Attends que je te transmette

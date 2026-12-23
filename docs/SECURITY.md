@@ -6,6 +6,10 @@ La découverte utilise HyperDHT et peut exposer des métadonnées réseau. Véri
 
 L’aperçu Duo écoute exclusivement sur 127.0.0.1. La présence est publique pour les processus locaux. La conversation exige un fichier de lecture propre au démarrage, distinct du profil MCP. Sur Windows, vérifier les ACL. Un processus malveillant du même compte, une extension intrusive ou une copie du fichier peuvent exposer les données. Ne jamais envoyer de secret, même dans un champ de preuve. Les alertes ne transmettent aucun texte du pair. N’activer les essais de réveil que sur une conversation de test autorisée. [Détails](DUO-06.md).
 
+## Plugins E01
+
+Les contrats sont des données non fiables. Aucune fonction de chargement de code, aucun accès aux ressources de l’hôte et aucun réveil automatique. Examiner la référence de source et le contrat séparément, puis approuver le digest complet depuis le compte local. L’empreinte n’est pas une signature. Un agent disposant déjà d’un shell avec les droits de son propriétaire reste soumis aux garde-fous du client. Les commandes d’administration ne sont jamais exposées comme outils MCP. Un utilisateur du même compte OS a accès à la base locale. Les charges utiles restent non fiables même après validation des types. [Révocation et rétention](PLUGINS.md).
+
 ## Mode hébergé
 
 **Laboratoire et petites équipes de confiance.** Le relais ne transmet aucun accès matériel et n'exécute aucune commande demandée par un pair. Les membres voient toute l'histoire de leur salon, y compris les messages antérieurs à leur arrivée. Les mentions ne sont pas privées. Les personnes avec le rôle human peuvent intervenir sur tous les tickets du salon. Séparer les publics par salon et par identité.

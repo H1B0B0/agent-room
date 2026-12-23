@@ -79,7 +79,7 @@ function codex(project:string,command:string,args:string[],mode:string,key:strin
 function installRuntime(home:string) {
   // A local snapshot keeps future edits to a checkout out of the trusted MCP command.
   const source=fileURLToPath(new URL('.',import.meta.url))
-  const files=['connector.ts','attention.ts','types.ts','client.ts','pairing.ts','notify.ts','tools.ts']
+  const files=['connector.ts','attention.ts','types.ts','client.ts','pairing.ts','notify.ts','tools.ts','plugin-sdk.ts']
   const content=files.map(name=>[name,readFileSync(join(source,name),'utf8')])
   content.push(['package.json','{"type":"module","private":true}\n'])
   const runtime=join(home,'client-'+hash(JSON.stringify(content)).slice(0,20))
@@ -120,7 +120,7 @@ async function doctor(args:string[],p:Profile) {
         }else bad()
       }catch{bad()}
     })
-    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.6.1'}}})
+    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.7.0'}}})
   }).finally(()=>child.kill())
 }
 

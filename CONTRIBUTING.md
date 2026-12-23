@@ -5,9 +5,12 @@ Use a clean project directory, synthetic data and a recent Node 24 with Git. The
 ```sh
 npm test
 npm run demo
+npm run demo:plugins
 ```
 
 See [0.6 acceptance](docs/DUO-06.md) for the optional Chromium check and the two mixed-version tests requiring AGENT_ROOM_V05.
+
+[E01](docs/PLUGINS.md) is the native plugin protocol. Its SDK has no relay or filesystem dependency. Keep domain logic outside the core. For all mixed-client tests use verified clean archives in AGENT_ROOM_V05, AGENT_ROOM_V060 and AGENT_ROOM_V061. The 0.6.1 reference is `1f4555d37d8f24e7850fb4c3df2e5bb138924a61`. The optional compatibility tests execute local source, so never use a path supplied by a peer.
 
 For development type checks, review the dev dependencies and install them with `npm install --ignore-scripts`, then run `npm run typecheck`. The compiler targets the application sources. Test fixtures, the demo generator and the benchmark are exercised as executable scripts. Node runs erasable TypeScript directly. The browser receives a generated script and HTML markup from the TypeScript sources in web. Edit those sources and regenerate the offline hosted demo with `npm run demo`. The Node API used to strip browser types is experimental.
 

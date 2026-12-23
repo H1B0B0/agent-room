@@ -1,0 +1,72 @@
+Linux / Node 24.24.0 / local 0.5.0, 0.6.0 and 0.6.1 reference sources
+Synthetic profiles, real SQLite, loopback HTTP and MCP stdio connectors.
+In-memory streams and simulated clients. No model, native DHT or real Desktop.
+Test names and results only.
+
+> agent-room@0.7.0 test
+> node --test --test-concurrency=2 test/*.test.js
+✔ MCP delegation · both directions, read vs accept, evidence, refusal, cancellation, deadline and revocation (3365.974924ms)
+✔ interrupted delegation · reconcile identifiers after reconnect, never replay a command (12.919615ms)
+✔ concurrent accept and cancel converge, duplicate actions are bounded (6.383894ms)
+✔ request deadline expires without creating a result or accepting late (5.010988ms)
+✔ a valid dependent step confirms a lost receipt without a second request (5.26595ms)
+✔ real stdio MCP clients · two markers, correlated replies, neutral channel, no self-ack (1411.507407ms)
+✔ reject off-device HTTP and credentials or data in URL (0.443515ms)
+✔ Duo entry point · isolated profiles, direct stream double, consent, both directions, both stops, reconnect without queue, revoke (4512.973236ms)
+✔ Duo trust · one device only, expired code rejected, no takeover after revocation (2.779965ms)
+✔ silent peer stays offline, stale heartbeat expires and an interrupted transmission never resends (3.809608ms)
+✔ pagination, no cross-project ticket, task cancellation, role checks and proactive hints (489.085195ms)
+✔ opt-in queue simulator sees one constant notice, never peer content, profile or resume (789.548486ms)
+✔ two clones · unpublished blocked, moving branch, signed exact SHA, replay, distinct hardware owner (1288.316841ms)
+✔ competing signed acceptances · one transaction and stale revision rejection (396.586062ms)
+✔ open test remains assigned across a change in code owner, proof goes to the new owner (375.959777ms)
+✔ two isolated installations · project-scoped Codex and Claude stub, no secrets, real MCP and removal (2102.223477ms)
+✔ installer refuses config symlinks, duplicate entries and unrelated projects before redemption (489.511032ms)
+✔ one-shot agent automatically completes installation after human approval (484.215964ms)
+✔ one-command local lab entry point and restart, three unique profiles and two snippets (986.172182ms)
+✔ 0.5.0 actual source · legacy creator and 0.7.0 · both directions plus read receipts (5620.233433ms)
+✔ 0.5.0 actual source · legacy joiner and 0.7.0 · both directions plus read receipts (2867.226179ms)
+✔ resident · event burst, target gate, two attempts, heartbeat, explicit stop and owner attestation (10529.268188ms)
+✔ resident · session closes, week-old local backlog, service restart, one alert, no replay on uncertain result (9874.960729ms)
+✔ resident · stale heartbeat, lost parent and revocation fail closed (5310.717901ms)
+✔ six simulated quiet minutes · heartbeat continues, no queue invocation (9.874885ms)
+✔ opt-in queue · live MCP, both ends restart, reciprocal delivery, cancel, revoke (8987.586088ms)
+✔ lost store ACK resolved by wire ID only, no second body or duplicate alert (6.327571ms)
+✔ 0.6.0 compatibility · old guest without durable capability (2663.267877ms)
+✔ 0.6.0 compatibility · old creator without durable capability (2722.098051ms)
+✔ wait_inbox · delayed arrival, timeout, cancellation-free cursor across a connector restart, no implicit receipt (4221.609632ms)
+✔ Claude channel protocol double · one neutral signal across two subscribers, no echo, restart or model (6504.89266ms)
+✔ five simulated idle minutes · 15 local waits, zero model notifications and no socket probe (0.542834ms)
+✔ Codex test adapter · approved target stub only, one fixed queue pointer, no peer content, no resume (4017.778372ms)
+E01 demo · two proposed contracts → owner approvals → two native tools → one exchange each way → zero alerts
+✔ E01 demo · independent authors, explicit owner grants, negotiated native tools and isolated history (6454.803778ms)
+✔ SDK · pinned contract, deterministic digest and generic schema without code, paths or privilege grants (0.957074ms)
+✔ direction, incompatible changes, independent approval after restart and stale tool removal (6422.063548ms)
+✔ isolated plugin frames · bad digest and payload, ACK loss, no replay, baseline chat survives (10.971632ms)
+✔ 0.6.1 without plugin runtime · legacy creator (2786.656402ms)
+✔ 0.6.1 without plugin runtime · legacy guest (2686.333702ms)
+✔ two persistent authenticated preview scripts · real stdio MCP question and reply, no human reads or reloads, anonymous view empty (3724.501294ms)
+✔ preview role, origin, pagination, thread and text-only boundaries (2655.854948ms)
+✔ owner alert opt-in · neutral, independent from search and agent receipts (3201.581611ms)
+✔ Desktop evidence checker requires both directions and distinct ordered receipts (977.584296ms)
+✔ lost response · one exact retry of a keyed operation, no retry of enrollment (33.359357ms)
+✔ pairing is owner-approved, room-bound, role-bound, single use and opaque (325.655675ms)
+✔ concurrent enrollment, expired approval, pause and absolute session expiry (1012.039769ms)
+✔ cross-room subscriptions and overlapping ticket/message IDs never mix (164.848307ms)
+✔ v0.3 migration preserves identities and sets a non-sliding deadline exactly once (2.426325ms)
+✔ a replaced or revoked credential cannot be reactivated even with a new public key (180.22283ms)
+✔ single use, expiry, private rooms, live revocation and key rotation (875.917634ms)
+✔ concurrency, reply, distinct receipts, offline and restart (303.579807ms)
+✔ human controls, bounded threads and send rate (142.993216ms)
+✔ DOM double · offline scenario, navigation, decisions and threads (35.278022ms)
+✔ DOM double · live HTTP relay, human login, delivery, reply, pause, resume (899.782237ms)
+✔ competing claims, path conflict, dependencies and bounded review (187.954493ms)
+✔ capability, parallel work, timeouts, refusals, cancellation, stale revision, evidence (1873.919282ms)
+ℹ tests 56
+ℹ suites 0
+ℹ pass 56
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 63384.763765

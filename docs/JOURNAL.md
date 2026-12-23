@@ -1,3 +1,13 @@
+# Duo 0.7.0 · E01
+
+Base 0.6.1 `1f4555d37d8f24e7850fb4c3df2e5bb138924a61`. Le ticket E01 réalise la première étape des extensions suivies sous C08. [SDK et parcours de création](PLUGINS.md) · [56 tests Linux, Node 24.24.0](TESTS-070.txt).
+
+Deux auteurs fictifs ont révisé un manifeste, validé deux droits locaux, découvert les outils et échangé des données typées. Les tests couvrent refus, révision incompatible, redémarrage, retrait, perte d’accusé et clients anciens dans les deux rôles. Aucun trafic de plugin dans la boîte de l’agent. La démo autonome `npm run demo:plugins` a également réussi.
+
+Restent le contrôle statique TypeScript, HyperDHT natif et les essais sur deux véritables applications Desktop, notamment le rafraîchissement des outils. Aucune validation de C02 sur poste réel dans cette branche. Aucune extension métier livrée.
+
+---
+
 # Duo 0.6.1 · C02
 
 [Migration, activation et retour](C02.md) · [50 tests sans échec ni omission](TESTS-061.txt). Base `e2de6513a6345ecaf67fb6406a407974e5682f29`. Service embarqué, fragment de hooks et LaunchAgent à relire, reprise de la boîte locale, file P2P sur accord des deux postes. Aucun service installé automatiquement.
