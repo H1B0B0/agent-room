@@ -67,16 +67,17 @@ async function client(t,session) {
     assert.equal(answer.id,id)
     return answer.result
   }
-  await ask('initialize',{protocolVersion:'2025-11-25'})
+  const init=await ask('initialize',{protocolVersion:'2025-11-25'})
   send({method:'notifications/initialized'})
   const list=await ask('tools/list')
   for(const name of ['history','mark_read','read_inbox','room_state','send_message'])assert.ok(list.tools.some(t=>t.name===name))
-  return async(name,args={},failure=false)=>{
+  const call=async(name,args={},failure=false)=>{
     const r=await ask('tools/call',{name,arguments:args})
     assert.equal(r.isError,failure,r.isError?r.content[0].text:undefined)
     const value=JSON.parse(r.content[0].text)
     return failure?value:value.untrusted_room_data
   }
+  return Object.assign(call,{instructions:init.instructions,tools:async()=>(await ask('tools/list')).tools})
 }
 
 export {LocalStreams,until,temporary,config,client,run}

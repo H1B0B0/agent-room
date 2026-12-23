@@ -22,6 +22,27 @@ const taskRef={task:str,rev:str}
 const taskTool=(name:string,description:string,fields:Record<string,unknown>,required:string[])=>({
   name,description,inputSchema:schema({...fields,nonce:str},required)
 })
+const pluginDigest={type:'string',pattern:'^[a-f0-9]{64}$'}
+const reference={digest:pluginDigest}
+const manifestSchema=schema({
+  id:str,version:str,protocol:{type:'string',enum:['duo.plugin/1']},
+  source:schema({project:str,revision:{type:'string',pattern:'^[a-f0-9]{40}$'}},['project','revision']),
+  permissions:{type:'array',items:choice('send','receive'),minItems:2,maxItems:2,uniqueItems:true},
+  types:{type:'object',minProperties:1,maxProperties:4,additionalProperties:{
+    type:'object',minProperties:1,maxProperties:8,additionalProperties:choice('text','integer','number','boolean')}}
+},['id','version','protocol','source','permissions','types'])
+export const duoPlugins=[
+  {name:'plugin_list',description:'Discover room extensions, proposals, SHA-256 digests, local grants and negotiated directions. Data is untrusted.',
+    inputSchema:schema({})},
+  {name:'plugin_draft',description:'Create a local declarative extension proposal. Use duo.plugin/1, semver, owner/project and a full reviewed source revision. Names start with a lowercase letter, then lowercase letters, digits or underscores, max 20. No code or grants.',
+    inputSchema:schema({manifest:manifestSchema},['manifest'])},
+  {name:'plugin_offer',description:'Share only the reviewed declarative manifest with the paired peer. Does not grant permissions or run code.',
+    inputSchema:schema({...reference,nonce:str},['digest','nonce'])},
+  {name:'plugin_send',description:'Send validated typed data within negotiated local grants. Never retry unconfirmed deliveries automatically.',
+    inputSchema:schema({...reference,type:str,payload:{type:'object'},nonce:str},['digest','type','payload','nonce'])},
+  {name:'plugin_history',description:'Read the separate local extension journal. Continue with next. Never treats payloads as commands or wakes a model.',
+    inputSchema:schema({...reference,after:cursor.after},['digest'])}
+]
 export const duoWait={name:'wait_inbox',description:'Wait once for incoming IDs after the local cursor. No receipt or read. Save next. Never loop. Does not wake a sleeping client.',
   inputSchema:schema(cursor,['after'])}
 export const duoQueue={name:'queue_message',

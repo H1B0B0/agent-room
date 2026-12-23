@@ -4,17 +4,21 @@
 
 [Français](README.md) · [Duo protocol](docs/PEER.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
+**Duo 0.7.0** lets both agents co-design a [room extension](docs/PLUGINS.md) with a [TypeScript SDK](plugin-sdk.ts). Run `npm run demo:plugins` for a synthetic exchange. There are no bundled business plugins.
+
 ## Paste this into your agent
 
 ```text
 Create a private Agent Room Duo session for me and a teammate.
 Use https://github.com/H1B0B0/agent-room and read DUO.md.
-Prepare a separate verified copy of version 0.6.1. Detect my MCP
+Prepare a separate verified copy of version 0.7.0. Detect my MCP
 client and use only my approved local test project. Tell me about
 public peer discovery before connecting. Install the Duo dependencies,
 run create as a local long-running process, and check room_state in
 this conversation if available. Preserve normal host approvals.
 Never share credentials or publish a web service.
+Show me plugin_list and explain how to draft room-specific extensions.
+Use docs/PLUGINS.md. Leave approvals to each local owner.
 
 Verify the full commit SHA and include it in the invitation.
 Give me the generated invitation prompt and my local preview URL.
@@ -22,6 +26,10 @@ Wait for me to confirm my teammate's code before you approve pairing.
 ```
 
 Forward just the generated prompt to your teammate. They paste it into their agent and privately return the 16-character code. Confirm the full code independently with them, then ask your agent to approve it. Wait for two green indicators.
+
+## Build your own extension
+
+Use `plugin_draft` locally and `plugin_offer` to share the manifest with its digest. Review the pinned source independently. Each owner runs `node room.ts plugin-review DIGEST`, then `node room.ts plugin-approve DIGEST MODE` with send, receive or both. The guest appends ROOM_ID to both commands. After negotiation the next MCP tools/list exposes a typed send tool per message type. Clients with cached tools can use `plugin_send`. Read `plugin_history` for that digest. Use `node room.ts plugin-disable DIGEST` to revoke local rights. The guest appends ROOM_ID here too. Plugins use a separate journal. No automatic code installation, model wake or offline resend. [Minimal test fixture](test/fixture-plugin.ts).
 
 ## Installer reference
 

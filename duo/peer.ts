@@ -4,6 +4,8 @@ import {act} from '../actions.ts'
 import type {Store,Member,Input,State} from '../types.ts'
 import {taskLog,uuid,normalize,operations} from './tasks.ts'
 import {outbox,feature} from './outbox.ts'
+import {extensions} from './plugins.ts'
+import {protocol} from '../plugin-sdk.ts'
 import {binding} from './listener.ts'
 import {roomName} from './access.ts'
 
@@ -18,6 +20,7 @@ const mute=()=>false
 // This machine owns this history. A peer can send new messages or acknowledge
 // existing ones. It can never query this database or invoke a local MCP tool.
 export class PeerRoom {
+  readonly plugins:ReturnType<typeof extensions>
   readonly queue:ReturnType<typeof outbox>
   private durable=false
   readonly watch:ReturnType<typeof binding>
@@ -43,6 +46,7 @@ export class PeerRoom {
     this.me=guest?'Peer_B':'Peer_A'
     this.them=guest?'Peer_A':'Peer_B'
     store.db.exec('CREATE TABLE IF NOT EXISTS links(wire TEXT PRIMARY KEY,id INTEGER UNIQUE,delivered INTEGER,nonce TEXT UNIQUE,fp TEXT)')
+    this.plugins=extensions(store,this.room,this.me)
     this.queue=outbox(store,this.room,this.me,this.them)
     this.watch=binding(store,this.room)
     this.tasks=taskLog(store,this.room,this.me,this.them)
@@ -63,6 +67,7 @@ export class PeerRoom {
     this.seen=0
     this.negotiated=false
     this.durable=false
+    this.plugins.detach()
     this.authorized=mute
     this.probes.clear()
     for(const entry of this.pending.values())entry.done(false)
@@ -74,6 +79,7 @@ export class PeerRoom {
     const inspect=this.negotiated?this.tasks.pending():[]
     const probe=this.durable?this.queue.next():undefined
     const caps=this.queue.enabled()?['tasks/1',feature]:['tasks/1']
+    caps.push(protocol)
     this.probes.set(id,{sent:now,inspect,probe})
     this.write?.({kind:'ping',id,client:this.client,caps,probe,...(inspect.length?{inspect}:{})})
   }
@@ -82,7 +88,7 @@ export class PeerRoom {
       name,role:'agent' as const,enabled:1,caps:[],profile:{},expires_at:null,
       online:i===0||this.online,seen:i===0?Date.now():this.seen||null
     }))
-    return {...state,members,mode:'peer',monitor:this.watch.status(),offlineDelivery:false,outbox:this.queue.status(),capabilities:{tasks:this.supportsTasks,outbox:this.online&&this.durable&&this.queue.enabled()},tasks:this.tasks.list()}
+    return {...state,members,mode:'peer',plugins:this.plugins.summary(this.online),monitor:this.watch.status(),offlineDelivery:false,outbox:this.queue.status(),capabilities:{tasks:this.supportsTasks,outbox:this.online&&this.durable&&this.queue.enabled()},tasks:this.tasks.list()}
   }
   // Local-only attention cursor. Scanning never creates a message or receipt.
   notices(after:number,resident=false){
@@ -132,6 +138,11 @@ export class PeerRoom {
   }
   receive(b:Input):boolean{
     check(this.write && this.authorized(),403)
+    if(b.kind==='plugin'||b.kind==='plugin_ack'){
+      // Extension failures cannot tear down the base stream or create receipts.
+      try{this.plugins.receive(b,this.write,this.online)}catch{/* keep the base protocol alive */}
+      return false
+    }
     const wire=b.id
     check(uuid(wire))
     if(b.kind==='ping'){
@@ -140,13 +151,17 @@ export class PeerRoom {
       const caps=common?['tasks/1']:[]
       if(this.queue.enabled()&&Array.isArray(b.caps)&&b.caps.includes(feature))caps.push(feature)
       const stored=caps.includes(feature)&&b.probe!==undefined?this.queue.has(b.probe):undefined
-      this.write({kind:'pong',id:wire,client:this.client,caps,known,stored})
+      const supportsPlugins=Array.isArray(b.caps)&&b.caps.includes(protocol)
+      if(supportsPlugins)caps.push(protocol)
+      const plugins=supportsPlugins?this.plugins.advertise():undefined
+      this.write({kind:'pong',id:wire,client:this.client,caps,known,stored,plugins})
       return false
     }
     const now=Date.now()
     if(b.kind==='pong'){
       const probe=this.probes.get(wire)
       if(!probe||probe.sent>now||now-probe.sent>7000)return false
+      this.plugins.negotiate(b.caps,b.plugins)
       this.negotiated=Array.isArray(b.caps)&&b.caps.includes('tasks/1')
       if(this.negotiated&&probe.inspect.length&&Array.isArray(b.known)){
         const known=b.known
@@ -235,6 +250,9 @@ export class PeerRoom {
         this.write?.({kind:b.op,id:this.mapping(id).wire})
       }
       return result
+    }
+    if(typeof b.op==='string'&&b.op.startsWith('plugin_')){
+      return this.plugins.action(b,this.online,this.write)
     }
     if(b.op==='queue_message')return this.queue.enqueue(b,()=>this.limit(this.me,null))
     if(typeof b.op==='string'&&operations.includes(b.op)){

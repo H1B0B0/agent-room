@@ -1,4 +1,4 @@
-# Duo protocol · experimental 0.6
+# Duo protocol · experimental 0.7
 
 Two independent processes each own one local SQLite history. The creator admits one key and the guest redials. A peer can supply data only. It has no endpoint for HTTP requests, tools, credentials, files, shell, Git or deployment. Local HTTP binds exclusively to IPv4 loopback.
 
@@ -36,9 +36,15 @@ Each owner enables the outbox independently. Both ends must negotiate `outbox/1`
 
 The optional resident Codex listener uses an owner-selected UUID, binary and trusted session lifecycle hooks. It shares the durable notice cursor with the older adapters. It groups unread root chat, questions and pending requests and commits the cursor before dispatch. The local heartbeat, session attachment and owner-attested wake are independent fields in `room_state.monitor`. No target ID, executable path, hook payload or proof crosses the peer link. [Setup and limitations](C02.md).
 
+## E01 · optional room contracts
+
+The `duo.plugin/1` capability advertises a declarative protocol. Only a compatible peer receives a list of active digest and direction grants on fresh pongs. A disconnect clears remote grants. The base protocol never depends on them. Local grants are keyed by room and SHA-256 digest of the complete canonical manifest, including source revision. This identifies a contract without authenticating its author.
+
+A `plugin` frame carries an independent UUID and a packet. An `offer` packet holds the normalized manifest and digest. A `data` packet holds digest, type and strictly validated payload. A `plugin_ack` returns the matching UUID and an acceptance boolean. The acknowledgement refers to local persistence only. A lost confirmation stays unconfirmed. Incoming duplicate UUIDs must match their previously stored packet. Neither this ledger nor these acknowledgements reach the agent inbox or wake machinery. The [SDK](../plugin-sdk.ts) and [guide](PLUGINS.md) document the allowed fields, quotas and owner controls.
+
 ## Local interfaces
 
 - `POST /preview` accepts a process-specific Viewer credential and the exact loopback origin. No query string. JSON fields are optional `before` or `after`, `thread`, `query`, `track` (up to 400 status IDs) and `watch` (browser-only alert cursor). Pages contain up to 40 entries. The browser polls for incremental changes roughly every 800 ms while unlocked. No read or receipt side effects. The initial HTML contains no transcript or token. The unlock credential lives in memory until lock or navigation. Restart requires the new file.
 - MCP `wait_inbox` reads local IDs and types once from a given cursor. Preserve `next` across calls. No receipt or model action. `read_inbox` records receipt and `mark_read` explicitly marks inspected items. Neither accepts a request.
 - Local authenticated `POST /notice` atomically advances a dedicated agent notification cursor. Only unread questions and still-pending incoming requests qualify. No content in hints. Batches can be coalesced. At most once means a crash after a claim can lose a hint. The manual inbox remains intact. Browser alerts do not consume the agent cursor. See [Desktop tests and restrictions](DUO-06.md).
-- No plugin loader in this version. Optional future capabilities must be negotiated per room, independently authorized locally and isolated from base messaging. [Hosted API](API.md) is separate.
+- No executable plugin loader. New tools are generated only for compatible owner-approved contracts. [Hosted API](API.md) is separate.
