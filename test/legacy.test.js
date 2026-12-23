@@ -54,7 +54,7 @@ async function legacy(){
   return (await import(pathToFileURL(join(base,'room.ts')).href)).run
 }
 for(const oldFirst of [true,false]){
-  test('0.5.0 actual source · '+(oldFirst?'legacy creator':'legacy joiner')+' and 0.7.0 · both directions plus read receipts',
+  test('0.5.0 actual source · '+(oldFirst?'legacy creator':'legacy joiner')+' and 0.7.1 · both directions plus read receipts',
     {skip:!process.env.AGENT_ROOM_V05||process.platform==='win32'},async t=>{
       const old=await legacy()
       const {A,B,a,b,left,right,l,r}=await pair(t,oldFirst?old:run,oldFirst?run:old)
