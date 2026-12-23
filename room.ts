@@ -10,6 +10,9 @@ import {privateFile} from './client.ts'
 import {validFingerprint} from './pairing.ts'
 import {openDB,RelayError} from './store.ts'
 import {admissions,roomName} from './duo/access.ts'
+import {outbox} from './duo/outbox.ts'
+import {binding,listen} from './duo/listener.ts'
+import {plist,hookConfig} from './duo/service.ts'
 import {viewer} from './viewer.ts'
 import {PeerRoom} from './duo/peer.ts'
 import {connect,engine} from './duo/wire.ts'
@@ -55,7 +58,7 @@ export function invite(id:string,revision?:string){
   requireThat(validFingerprint(id))
   return [
     'Installe Agent Room pour rejoindre le salon '+id+'.',
-    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.6.0.',
+    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.6.1.',
     ...(revision&&/^[a-f0-9]{40}$/.test(revision)?['Révision attendue '+revision+'. Compare le SHA complet via un canal de confiance avant l’installation.']:['Demande le SHA complet au propriétaire et vérifie-le avant l’installation.']),
     'Prépare les dépendances dans une copie séparée, détecte mon client et utilise seulement mon projet local approuvé.',
     'Lance node room.ts join '+id+' CLIENT PROJET en tâche locale et laisse le processus actif.',
@@ -69,20 +72,65 @@ export async function run(args:string[],options:Options={}){
   process.umask(0o077)
   const log=options.log??console.log
   const [op,...rest]=args
-  requireThat(['allow','status','revoke','join','create','remove'].includes(op))
-  const guest=op==='join'||(['remove','status'].includes(op)&&!!rest.length)
-  const remote=guest?rest.shift():undefined
+  const controls=['outbox-on','outbox-off','watch-on','watch-off','watch-config','watch-hook','confirm-wake','service-plist','serve']
+  const local=controls.includes(op)
+  requireThat(local||['allow','status','revoke','join','create','remove'].includes(op))
+  const n=op==='watch-on'||op==='confirm-wake'?2:0
+  if(local)requireThat(rest.length===n||rest.length===n+1)
+  const guest=op==='join'||(['remove','status'].includes(op)&&!!rest.length)||(local&&rest.length>n)
+  const remote=guest?(local?rest.pop():rest.shift()):undefined
   if(guest)requireThat(validFingerprint(remote),'Identifiant de salon invalide.')
   if(op==='status')requireThat(rest.length===0)
   const base=resolve(options.base||process.env.AGENT_ROOM_HOME||join(homedir(),'.agent-room'))
   const home=join(base,'duo',guest?'guest-'+remote:'host')
   const file=join(home,'device.json')
+  if(local){
+    requireThat(existsSync(file)&&existsSync(join(home,'relay-v3.sqlite')),'Profil Duo existant requis.')
+    const x=readLocal(file),room=roomName(x.host)
+    requireThat(!guest||x.host===remote)
+    if(op==='service-plist'){log(plist(base,room,remote));return}
+    if(op==='watch-config'){
+      requireThat(x.client==='codex'&&process.platform!=='win32')
+      log(hookConfig(base,remote))
+      return
+    }
+    if(op!=='serve'){
+      const db=openDB(home)
+      try{
+        if(op==='outbox-on'||op==='outbox-off'){
+          const queue=outbox(db,room,guest?'Peer_B':'Peer_A',guest?'Peer_A':'Peer_B')
+          queue.set(op==='outbox-on')
+          log(JSON.stringify(queue.status()))
+          return
+        }
+        requireThat(x.client==='codex','La surveillance automatique nécessite un profil Codex.')
+        const watch=binding(db,room)
+        if(op==='watch-hook'){
+          let input=''
+          for await(const chunk of process.stdin){input+=chunk;requireThat(input.length<=65536)}
+          watch.hook(JSON.parse(input),x.project)
+          return
+        }
+        if(op==='watch-on')watch.enable(rest[0],rest[1])
+        else if(op==='watch-off')watch.off()
+        else watch.confirm(rest[0],Number(rest[1]))
+        log(JSON.stringify(watch.status()))
+      }finally{db.db.close()}
+      return
+    }
+    rest.push(x.client,x.project)
+  }
   if(['allow','revoke','status','remove'].includes(op)){
     requireThat(existsSync(file),'Aucun salon local correspondant.')
     const x=readLocal(file)
     if(op==='remove'){
       requireThat(rest.length===0)
       const name=guest?'Peer_B':'Peer_A'
+      const db=openDB(home)
+      try{
+        binding(db,roomName(x.host)).off()
+        outbox(db,roomName(x.host),name,guest?'Peer_A':'Peer_B').set(false)
+      }finally{db.db.close()}
       log(await configure(home,x,name,'--remove'))
       return
     }
@@ -94,6 +142,9 @@ export async function run(args:string[],options:Options={}){
         if(view.room===roomName(x.host)){local=true;online=view.online===true}
       }catch{}
       log((local?'🟢':'⚪')+' Ici · '+(online?'🟢 Pair en ligne':'⚪ Pair hors ligne'))
+      if(local)log('Aperçu local · '+baseUrl(x)+' · fichier preview-….private le plus récent dans '+home)
+      const store=openDB(home)
+      try{log(JSON.stringify(binding(store,roomName(x.host)).status()))}finally{store.db.close()}
       if(guest)return
     }
     const s=openDB(home)
@@ -104,6 +155,10 @@ export async function run(args:string[],options:Options={}){
       }else{
         requireThat((op==='allow'||op==='revoke')&&rest.length===1)
         a.decide(op,rest[0])
+        if(op==='revoke'&&s.one("SELECT 1 FROM devices WHERE status='retired'")){
+          binding(s,roomName(x.host)).off()
+          outbox(s,roomName(x.host),'Peer_A','Peer_B').set(false)
+        }
         log(op==='allow'?'Jumelage autorisé':'Accès révoqué')
       }
     }finally{s.db.close()}
@@ -127,19 +182,21 @@ export async function run(args:string[],options:Options={}){
   if(!stored)writeFileSync(file,JSON.stringify(x),{mode:0o600,flag:'wx'})
   
   const name=guest?'Peer_B':'Peer_A'
-  const prepared=await configure(home,x,name,'--prepare')
+  const prepared=op==='serve'?'':await configure(home,x,name,'--prepare')
   const fp=prepared.match(/Approval fingerprint: ([a-f0-9]{64})/)?.[1]
-  requireThat(fp,'Préparation incomplète.')
+  requireThat(op==='serve'||fp,'Préparation incomplète.')
   const db=openDB(home)
   const net=new DHT({ephemeral:true})
   let controller:import('node:http').Server|undefined
   const peer=new PeerRoom(db,host,guest,client)
   const reader=viewer(home,baseUrl(x),peer.room)
   let link:Awaited<ReturnType<typeof connect>>|undefined
+  let shutdown:(()=>void)|undefined
   let closed=false
   async function close(){
     if(closed)return
     closed=true
+    shutdown?.()
     reader.close()
     await link?.close().catch(()=>{})
     controller?.close()
@@ -152,12 +209,17 @@ export async function run(args:string[],options:Options={}){
     controller=startRelay(home,x.port,'127.0.0.1',peer,reader)
     await once(controller,'listening')
     const room=roomName(host)
-    if(!db.member(room,name)&&!db.one('SELECT 1 FROM approvals WHERE room=? AND name=? AND code=? AND until>?',room,name,fp,Date.now())){
+    if(op==='serve')requireThat(db.member(room,name),'Profil expiré ou révoqué.')
+    if(fp&&!db.member(room,name)&&!db.one('SELECT 1 FROM approvals WHERE room=? AND name=? AND code=? AND until>?',room,name,fp,Date.now())){
       db.tx(()=>db.approve(room,name,fp))
     }
-    const installed=await configure(home,x,name,'--apply')
-    if(client==='mcp')log(installed.split('\n').find(line=>line.startsWith('MCP snippet:'))||'Vérifier le fragment MCP.')
+    if(op!=='serve'){
+      const installed=await configure(home,x,name,'--apply')
+      if(client==='mcp')log(installed.split('\n').find(line=>line.startsWith('MCP snippet:'))||'Vérifier le fragment MCP.')
+    }
     link=await connect(net,keys,host,guest,peer,log)
+    shutdown=listen(peer)
+    if(op==='serve')return {close,home,host,port:x.port,name,reader:reader.file}
     if(!guest){
       log('Prompt à envoyer à votre collègue\n'+invite(host,process.env.AGENT_ROOM_REVISION))
       log('Après avoir reçu son code par un canal de confiance, confirmer avec node room.ts allow CODE')

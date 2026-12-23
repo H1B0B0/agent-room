@@ -24,6 +24,9 @@ const taskTool=(name:string,description:string,fields:Record<string,unknown>,req
 })
 export const duoWait={name:'wait_inbox',description:'Wait once for incoming IDs after the local cursor. No receipt or read. Save next. Never loop. Does not wake a sleeping client.',
   inputSchema:schema(cursor,['after'])}
+export const duoQueue={name:'queue_message',
+  description:'Only with explicit owner consent and outbox.agreed on both devices. Queue a plain chat or question until connected. Never retry uncertain actions.',
+  inputSchema:schema({text:str,kind:choice('chat','question'),nonce:str},['text','nonce'])}
 export const duoTasks=[
   taskTool('request','Ask the paired agent for a scoped deliverable. Check room_state.capabilities.tasks. Deadline is optional UTC epoch milliseconds.',{objective:str,scope:str,deliverable:str,deadline:id},['objective','scope','deliverable']),
   taskTool('accept','Explicitly accept a pending request within your approved scope. No execution.',taskRef,['task','rev']),

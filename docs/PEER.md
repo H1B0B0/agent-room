@@ -12,7 +12,7 @@ Two independent processes each own one local SQLite history. The creator admits 
 
 Newline-delimited JSON, maximum 24 KiB per frame and a per-link frame budget. Base frames are `waiting`, `accepted`, `ping`, `pong`, `message`, `stored`, `received` and `read`. Each side sends a challenge about every two seconds. A matching outstanding response sets the online flag for up to seven seconds. Closing the stream drops presence and negotiated capabilities.
 
-`room_state`, `history`, `send_message`, `read_inbox` and `mark_read` remain interoperable. A parent is a local ID mapped to a shared random wire ID. Storage confirmation, connector receipt and explicit reading are distinct. Disconnection prevents new sends. A loss mid-flight may leave an unconfirmed local attempt. Never automatically resend it. No deferred receipt or offline outbox. A fresh nonce identifies each logical write. Reuse it only for the identical call after checking history.
+`room_state`, `history`, `send_message`, `read_inbox` and `mark_read` remain interoperable. A parent is a local ID mapped to a shared random wire ID. Storage confirmation, connector receipt and explicit reading are distinct. Disconnection prevents new sends. A loss mid-flight may leave an unconfirmed local attempt. Never automatically resend it. No deferred receipt or automatic queue for direct sends. A fresh nonce identifies each logical write. Reuse it only for the identical call after checking history.
 
 ## Optional workflow on the base transport
 
@@ -29,6 +29,12 @@ The optional ping fields are `client` and `caps`. A 0.6 endpoint echoes the comm
 Each `task` frame carries a normalized transition and wire UUID. A request UUID doubles as the task identifier. Subsequent transitions refer to the current revision, also a UUID. The recipient validates role, fields, phase, local deadline and limits. It persists the step before replying `stored`, or replies `rejected`. Duplicate transitions with matching fingerprints do not append events. Open work expires according to the local clock. Keep clocks synchronized. Concurrent requester cancellation wins over unseen assignee work. Both ledgers retain the audit trail. The confirmed projection is `room_state.tasks`. Evidence is an unverified claim. Acceptance grants no permissions and performs no work.
 
 After negotiation, a heartbeat may inspect up to 16 uncertain local transition IDs. Only the matching stored IDs return in `known`. A validated dependent step can also confirm its base. No history transfer, command replay or automatic retry. A missing transition is rejected locally. A fresh decision needs a fresh nonce and current revision. This reconciliation covers task steps only. An ordinary message with lost confirmation stays uncertain.
+
+## Opt-in extensions in 0.6.1
+
+Each owner enables the outbox independently. Both ends must negotiate `outbox/1` once before using the local MCP tool `queue_message` with a stable nonce and plain text (chat or question). It stores up to 100 pending entries. On subsequent connections each heartbeat checks at most one UUID with `probe` and `stored`. Content is sent only for missing IDs after fresh negotiation. Never enqueue tool calls, task transitions or model input. A queued message remains on its sender until both endpoints are online. Direct messages keep the old behavior.
+
+The optional resident Codex listener uses an owner-selected UUID, binary and trusted session lifecycle hooks. It shares the durable notice cursor with the older adapters. It groups unread root chat, questions and pending requests and commits the cursor before dispatch. The local heartbeat, session attachment and owner-attested wake are independent fields in `room_state.monitor`. No target ID, executable path, hook payload or proof crosses the peer link. [Setup and limitations](C02.md).
 
 ## Local interfaces
 

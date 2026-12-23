@@ -1,7 +1,7 @@
 import type {RoomEvent} from '../types.ts'
 type Line=RoomEvent & {delivered:number,body:RoomEvent['body'] & Record<string,unknown>}
 type Status=Pick<Line,'id'|'delivered'|'received'|'read'>
-type Batch={notice:{relevant:boolean,next:number},items:Line[],updates:Status[],more:boolean,next:number,me:string,labels:Record<string,string>,online:boolean}
+type Batch={monitor:{active:boolean,armed:boolean,verified:boolean,failed:boolean,enabled:boolean},notice:{relevant:boolean,next:number},items:Line[],updates:Status[],more:boolean,next:number,me:string,labels:Record<string,string>,online:boolean}
 type Login={origin:string,room:string,role:string,token:string}
 type Mode='initial'|'next'|'older'
 
@@ -59,7 +59,7 @@ function presence(online:boolean,up=true){
   $('there').dataset.active=String(online)
   $('hereState').textContent=up?'En ligne':'Indisponible'
   $('thereState').textContent=online?'En ligne':'Hors ligne'
-  $('status').textContent=up?(online?'Les deux instances sont connectées. Disponibilité des agents inconnue.':'Hors ligne · aucun envoi différé.'):'Instance locale inaccessible.'
+  $('status').textContent=up?(online?'Les deux instances sont connectées. Disponibilité des agents inconnue.':'Hors ligne · envoi direct indisponible.'):'Instance locale inaccessible.'
 }
 async function checkPresence(){
   try{
@@ -70,7 +70,7 @@ async function checkPresence(){
   setTimeout(checkPresence,2200)
 }
 function delivery(row:Status){
-  const flags=[row.delivered===1||row.received?'Stocké chez le destinataire':row.delivered<0?'Refusé':'Livraison incertaine']
+  const flags=[row.delivered===1||row.received?'Stocké chez le destinataire':row.delivered>=2?'En attente de livraison':row.delivered===-2?'Envoi annulé':row.delivered<0?'Refusé':'Livraison incertaine']
   if(row.received)flags.push('Reçu par le connecteur · '+localTime(row.received))
   if(row.read)flags.push('Lu par l’agent · '+localTime(row.read))
   return flags.join('  /  ')
@@ -123,6 +123,7 @@ function lock(){
   $('gate').hidden=false
   rendered.clear()
   log.replaceChildren()
+  $('monitor').textContent=''
   root=0
   busy=false
   clearCount()
@@ -164,6 +165,10 @@ async function refresh(mode:Mode){
     error()
     $('conversation').hidden=$('leave').hidden=false
     $('gate').hidden=true
+    const m=batch.monitor
+    $('monitor').textContent=(m.failed?'Signal incertain · surveillance suspendue':!m.enabled?'Surveillance locale désactivée':
+      !m.active?'Surveillance locale sans pulsation':m.armed?'Surveillance locale active · cible armée':'Surveillance locale active · en attente de la session')+
+      (m.verified&&m.armed?' · Réveil confirmé par le propriétaire':' · Réveil automatique non vérifié')
     notices(batch,watchFrom)
     const top=log.scrollTop,height=log.scrollHeight,follow=atEnd()
     const anchor=!follow&&typeof log.getBoundingClientRect==='function'

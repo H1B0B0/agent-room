@@ -18,7 +18,7 @@ export async function watchDuo(p:Profile,signal:AbortSignal,notify:()=>unknown,b
         continue
       }
     }catch(e){
-      if(signal.aborted||e instanceof HttpError&&[400,401,403,404].includes(e.status))return
+      if(signal.aborted||e instanceof HttpError&&[400,401,403,404,409].includes(e.status))return
       await sleep(delay,undefined,{signal}).catch(()=>{})
       delay=Math.min(30000,delay*2)
       continue

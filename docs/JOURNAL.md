@@ -1,3 +1,11 @@
+# Duo 0.6.1 · C02
+
+[Migration, activation et retour](C02.md) · [50 tests sans échec ni omission](TESTS-061.txt). Base `e2de6513a6345ecaf67fb6406a407974e5682f29`. Service embarqué, fragment de hooks et LaunchAgent à relire, reprise de la boîte locale, file P2P sur accord des deux postes. Aucun service installé automatiquement.
+
+Vérifié sur profils fictifs avec connecteurs MCP et SQLite réels. Deux alertes successives, rafale, six minutes silencieuses simulées, mauvaise cible, retrait, révocation, redémarrage et backlog daté d’une semaine, signal incertain sans rejeu. Compatibilité 0.5.0 et 0.6.0 dans les deux rôles. Accusé de stockage perdu récupéré sans réémettre le corps. Restent à vérifier sur postes autorisés le démarrage launchd, la mise en veille, les hooks des versions Desktop, le vrai tour corrélé et le réseau natif. Aucune preuve de réveil réel sur Codex Desktop ou Claude Desktop Code.
+
+---
+
 # Duo 0.6.0 · journal de validation
 
 Base vérifiée `1f67fdf835ed618dc8dc6f092548336597f4f310`, identique à main au démarrage. Travail sur une branche dédiée. Aucun changement de poste en service. [Guide de recette](DUO-06.md) · [42 tests Linux et Node 24.24.0](TESTS.txt). La démo autonome historique reste celle du mode hébergé.
