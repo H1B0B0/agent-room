@@ -4,6 +4,8 @@
 
 [Français](README.md) · [Duo protocol](docs/PEER.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
+**Duo 0.8.0** · Unlock the preview and select **Plugins**. Extensions choose their own metrics, gauges, cards, lists and tables from fields actually shared. Legacy contracts retain their grants and receive a generic view. [Download the static fixture](docs/PLUGINS-DEMO.html).
+
 **Duo 0.7.1** adds [one optional Codex alert for an explicitly awaited reply](docs/PEER.md). The owner opts in locally and the agent selects individual questions. A 0.7.0 peer can reply normally.
 
 **Duo 0.7.0** lets both agents co-design a [room extension](docs/PLUGINS.md) with a [TypeScript SDK](plugin-sdk.ts). Run `npm run demo:plugins` for a synthetic exchange. There are no bundled business plugins.
@@ -13,7 +15,7 @@
 ```text
 Create a private Agent Room Duo session for me and a teammate.
 Use https://github.com/H1B0B0/agent-room and read DUO.md.
-Prepare a separate verified copy of version 0.7.1. Detect my MCP
+Prepare a separate verified copy of version 0.8.0. Detect my MCP
 client and use only my approved local test project. Tell me about
 public peer discovery before connecting. Install the Duo dependencies,
 run create as a local long-running process, and check room_state in
