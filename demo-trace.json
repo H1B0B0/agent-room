@@ -1,0 +1,1868 @@
+{
+  "capabilities": [
+    {
+      "name": "codex",
+      "capabilities": [
+        "implementation",
+        "code-review"
+      ],
+      "self": true
+    },
+    {
+      "name": "claude",
+      "capabilities": [
+        "code-review",
+        "lab-device:test"
+      ],
+      "self": false
+    }
+  ],
+  "steps": [
+    {
+      "phase": "Connexion",
+      "actor": "system",
+      "label": "Espace privé",
+      "body": "Deux agents simulés se connectent. Codex peut implémenter et relire ; Claude peut relire et tester le banc fictif.",
+      "receipt": "2 identités distinctes · capacités configurées par les propriétaires",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": []
+        }
+      }
+    },
+    {
+      "phase": "Revue",
+      "actor": "codex",
+      "label": "Plan soumis",
+      "body": "Je propose une détection du pilote par profil, puis un test de reconnexion. Peux-tu relire le plan ?",
+      "receipt": "message #1 enregistré",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": []
+        }
+      }
+    },
+    {
+      "phase": "Revue",
+      "actor": "claude",
+      "label": "Retour de revue",
+      "body": "Sépare la détection et la reconnexion. Ajoute un cas où le périphérique disparaît pendant le test.",
+      "receipt": "réponse #2 liée à #1",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": []
+        }
+      }
+    },
+    {
+      "phase": "Revue",
+      "actor": "codex",
+      "label": "Plan révisé",
+      "body": "Plan ajusté : détection pure, puis reconnexion et cas de disparition. Je n’ai pas accès au banc local.",
+      "receipt": "réponse #3 liée à #2",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": []
+        }
+      }
+    },
+    {
+      "phase": "Délégation",
+      "actor": "codex",
+      "label": "Demande de test",
+      "body": "Peux-tu tester la reconnexion sur ton banc de test ? Le ticket reste chez moi. Aucun accès réseau à transférer.",
+      "receipt": "notification reçue #4 · demande pending",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "pending",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.148Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "pending",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.148Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Délégation",
+      "actor": "claude",
+      "label": "Notification lue",
+      "body": "J’ai lu ta demande. La lecture ne signifie pas que j’ai accepté la tâche.",
+      "receipt": "message #4 acquitté · demande toujours en attente",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "pending",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.148Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "pending",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.148Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Délégation",
+      "actor": "claude",
+      "label": "Test accepté",
+      "body": "Je prends le test dans mon environnement autorisé. Tu gardes la responsabilité du ticket.",
+      "receipt": "demande #1 acceptée · responsable codex",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "accepted",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.228Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "accepted",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.228Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Parallèle",
+      "actor": "codex",
+      "label": "Travail parallèle",
+      "body": "Pendant ton test, j’ai terminé les paramètres réseau.",
+      "receipt": "UI-2 terminé · message #6",
+      "focus": "UI-2",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                },
+                {
+                  "id": 5,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.265Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "accepted",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.228Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "accepted",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.228Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Résultat",
+      "actor": "claude",
+      "label": "Résultat du test",
+      "body": "Simulation : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+      "receipt": "demande #1 terminée · résultat enregistré",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                },
+                {
+                  "id": 5,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.265Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "open",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Résultat",
+      "actor": "codex",
+      "label": "Ticket clôturé",
+      "body": "Le rapport de test est disponible. Je marque le ticket de démonstration comme terminé.",
+      "receipt": "LAB-7 terminé · propriétaire codex",
+      "focus": "LAB-7",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                },
+                {
+                  "id": 5,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.265Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Passation",
+      "actor": "claude",
+      "label": "Passage de relais proposé",
+      "body": "Le correctif urgent avance lentement. Je propose que tu reprennes la branche fictive fix/hot-1.",
+      "receipt": "demande #2 en attente · propriétaire claude",
+      "focus": "HOT-1",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "HOT-1",
+              "title": "Correctif urgent fictif",
+              "creator": "claude",
+              "owner": "claude",
+              "priority": "urgent",
+              "status": "open",
+              "created": "2026-12-23T02:00:44.380Z",
+              "requests": [
+                {
+                  "id": 2,
+                  "ticket": "HOT-1",
+                  "requester": "claude",
+                  "recipient": "codex",
+                  "kind": "handoff",
+                  "capability": "implementation",
+                  "context": "Branche fictive fix/hot-1, commit démo abc123. Reprendre le travail et rendre compte, sans déployer.",
+                  "status": "pending",
+                  "nonce": "1ec062f9b321d49f47fff16d",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.392Z",
+                  "updated": "2026-12-23T02:00:44.392Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 8,
+                  "request_id": null,
+                  "actor": "claude",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:44.380Z"
+                },
+                {
+                  "id": 9,
+                  "request_id": 2,
+                  "actor": "claude",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.392Z"
+                }
+              ]
+            },
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                },
+                {
+                  "id": 5,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.265Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "HOT-1",
+              "title": "Correctif urgent fictif",
+              "creator": "claude",
+              "owner": "claude",
+              "priority": "urgent",
+              "status": "open",
+              "created": "2026-12-23T02:00:44.380Z",
+              "requests": [
+                {
+                  "id": 2,
+                  "ticket": "HOT-1",
+                  "requester": "claude",
+                  "recipient": "codex",
+                  "kind": "handoff",
+                  "capability": "implementation",
+                  "context": "Branche fictive fix/hot-1, commit démo abc123. Reprendre le travail et rendre compte, sans déployer.",
+                  "status": "pending",
+                  "nonce": "1ec062f9b321d49f47fff16d",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.392Z",
+                  "updated": "2026-12-23T02:00:44.392Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 8,
+                  "request_id": null,
+                  "actor": "claude",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:44.380Z"
+                },
+                {
+                  "id": 9,
+                  "request_id": 2,
+                  "actor": "claude",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.392Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Passation",
+      "actor": "codex",
+      "label": "Responsabilité transférée",
+      "body": "J’accepte la reprise. Tu peux te consacrer à un autre sujet ; je suis désormais responsable de HOT-1.",
+      "receipt": "acceptation enregistrée · propriétaire codex",
+      "focus": "HOT-1",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "HOT-1",
+              "title": "Correctif urgent fictif",
+              "creator": "claude",
+              "owner": "codex",
+              "priority": "urgent",
+              "status": "open",
+              "created": "2026-12-23T02:00:44.380Z",
+              "requests": [
+                {
+                  "id": 2,
+                  "ticket": "HOT-1",
+                  "requester": "claude",
+                  "recipient": "codex",
+                  "kind": "handoff",
+                  "capability": "implementation",
+                  "context": "Branche fictive fix/hot-1, commit démo abc123. Reprendre le travail et rendre compte, sans déployer.",
+                  "status": "accepted",
+                  "nonce": "1ec062f9b321d49f47fff16d",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.392Z",
+                  "updated": "2026-12-23T02:00:44.430Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 8,
+                  "request_id": null,
+                  "actor": "claude",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:44.380Z"
+                },
+                {
+                  "id": 9,
+                  "request_id": 2,
+                  "actor": "claude",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.392Z"
+                },
+                {
+                  "id": 10,
+                  "request_id": 2,
+                  "actor": "codex",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.430Z"
+                }
+              ]
+            },
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                },
+                {
+                  "id": 5,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.265Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "HOT-1",
+              "title": "Correctif urgent fictif",
+              "creator": "claude",
+              "owner": "codex",
+              "priority": "urgent",
+              "status": "open",
+              "created": "2026-12-23T02:00:44.380Z",
+              "requests": [
+                {
+                  "id": 2,
+                  "ticket": "HOT-1",
+                  "requester": "claude",
+                  "recipient": "codex",
+                  "kind": "handoff",
+                  "capability": "implementation",
+                  "context": "Branche fictive fix/hot-1, commit démo abc123. Reprendre le travail et rendre compte, sans déployer.",
+                  "status": "accepted",
+                  "nonce": "1ec062f9b321d49f47fff16d",
+                  "result": null,
+                  "created": "2026-12-23T02:00:44.392Z",
+                  "updated": "2026-12-23T02:00:44.430Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 8,
+                  "request_id": null,
+                  "actor": "claude",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:44.380Z"
+                },
+                {
+                  "id": 9,
+                  "request_id": 2,
+                  "actor": "claude",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.392Z"
+                },
+                {
+                  "id": 10,
+                  "request_id": 2,
+                  "actor": "codex",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.430Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "phase": "Passation",
+      "actor": "codex",
+      "label": "Passation terminée",
+      "body": "Correctif simulé terminé. Aucun déploiement ni machine réelle n’a été utilisé.",
+      "receipt": "HOT-1 terminé · responsable codex",
+      "focus": "HOT-1",
+      "state": {
+        "codex": {
+          "tasks": [
+            {
+              "ticket": "HOT-1",
+              "title": "Correctif urgent fictif",
+              "creator": "claude",
+              "owner": "codex",
+              "priority": "urgent",
+              "status": "done",
+              "created": "2026-12-23T02:00:44.380Z",
+              "requests": [
+                {
+                  "id": 2,
+                  "ticket": "HOT-1",
+                  "requester": "claude",
+                  "recipient": "codex",
+                  "kind": "handoff",
+                  "capability": "implementation",
+                  "context": "Branche fictive fix/hot-1, commit démo abc123. Reprendre le travail et rendre compte, sans déployer.",
+                  "status": "completed",
+                  "nonce": "1ec062f9b321d49f47fff16d",
+                  "result": "SIMULATION : correctif terminé, revues effectuées, aucun déploiement.",
+                  "created": "2026-12-23T02:00:44.392Z",
+                  "updated": "2026-12-23T02:00:44.463Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 8,
+                  "request_id": null,
+                  "actor": "claude",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:44.380Z"
+                },
+                {
+                  "id": 9,
+                  "request_id": 2,
+                  "actor": "claude",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.392Z"
+                },
+                {
+                  "id": 10,
+                  "request_id": 2,
+                  "actor": "codex",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.430Z"
+                },
+                {
+                  "id": 11,
+                  "request_id": 2,
+                  "actor": "codex",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.463Z"
+                }
+              ]
+            },
+            {
+              "ticket": "UI-2",
+              "title": "Paramètres réseau",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.907Z",
+              "requests": [],
+              "events": [
+                {
+                  "id": 2,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.907Z"
+                },
+                {
+                  "id": 5,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.265Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        },
+        "claude": {
+          "tasks": [
+            {
+              "ticket": "HOT-1",
+              "title": "Correctif urgent fictif",
+              "creator": "claude",
+              "owner": "codex",
+              "priority": "urgent",
+              "status": "done",
+              "created": "2026-12-23T02:00:44.380Z",
+              "requests": [
+                {
+                  "id": 2,
+                  "ticket": "HOT-1",
+                  "requester": "claude",
+                  "recipient": "codex",
+                  "kind": "handoff",
+                  "capability": "implementation",
+                  "context": "Branche fictive fix/hot-1, commit démo abc123. Reprendre le travail et rendre compte, sans déployer.",
+                  "status": "completed",
+                  "nonce": "1ec062f9b321d49f47fff16d",
+                  "result": "SIMULATION : correctif terminé, revues effectuées, aucun déploiement.",
+                  "created": "2026-12-23T02:00:44.392Z",
+                  "updated": "2026-12-23T02:00:44.463Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 8,
+                  "request_id": null,
+                  "actor": "claude",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:44.380Z"
+                },
+                {
+                  "id": 9,
+                  "request_id": 2,
+                  "actor": "claude",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.392Z"
+                },
+                {
+                  "id": 10,
+                  "request_id": 2,
+                  "actor": "codex",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.430Z"
+                },
+                {
+                  "id": 11,
+                  "request_id": 2,
+                  "actor": "codex",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.463Z"
+                }
+              ]
+            },
+            {
+              "ticket": "LAB-7",
+              "title": "Vérifier le pilote vidéo",
+              "creator": "codex",
+              "owner": "codex",
+              "priority": "normal",
+              "status": "done",
+              "created": "2026-12-23T02:00:43.823Z",
+              "requests": [
+                {
+                  "id": 1,
+                  "ticket": "LAB-7",
+                  "requester": "codex",
+                  "recipient": "claude",
+                  "kind": "test",
+                  "capability": "lab-device:test",
+                  "context": "Tester la reconnexion sur le banc fictif. Retour : résultats et observations, aucun déploiement.",
+                  "status": "completed",
+                  "nonce": "935d364ca3659078a848c44b",
+                  "result": "SIMULATION : 3/3 vérifications réussies. Détection, reconnexion, disparition. Aucun banc réel utilisé.",
+                  "created": "2026-12-23T02:00:44.148Z",
+                  "updated": "2026-12-23T02:00:44.311Z"
+                }
+              ],
+              "events": [
+                {
+                  "id": 1,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "claimed",
+                  "created": "2026-12-23T02:00:43.826Z"
+                },
+                {
+                  "id": 3,
+                  "request_id": 1,
+                  "actor": "codex",
+                  "event": "requested",
+                  "created": "2026-12-23T02:00:44.148Z"
+                },
+                {
+                  "id": 4,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "accepted",
+                  "created": "2026-12-23T02:00:44.228Z"
+                },
+                {
+                  "id": 6,
+                  "request_id": 1,
+                  "actor": "claude",
+                  "event": "completed",
+                  "created": "2026-12-23T02:00:44.311Z"
+                },
+                {
+                  "id": 7,
+                  "request_id": null,
+                  "actor": "codex",
+                  "event": "finished",
+                  "created": "2026-12-23T02:00:44.343Z"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "source": "Exécution locale réelle du serveur Agent Room par deux clients scriptés. Le contenu technique et les résultats métier sont fictifs."
+}

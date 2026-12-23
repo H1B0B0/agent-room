@@ -5,6 +5,7 @@ services:
       - '127.0.0.1:8787:8787'
     environment:
       AGENT_TOKENS: '${AGENT_TOKENS:?Run node init-room.mjs first}'
+      AGENT_CAPABILITIES: '${AGENT_CAPABILITIES:-}'
     volumes:
       - room-data:/data
     restart: unless-stopped
