@@ -10,6 +10,7 @@ import {privateFile} from './client.ts'
 import {validFingerprint} from './pairing.ts'
 import {openDB,RelayError} from './store.ts'
 import {admissions,roomName} from './duo/access.ts'
+import {viewer} from './viewer.ts'
 import {PeerRoom} from './duo/peer.ts'
 import {connect,engine} from './duo/wire.ts'
 import type {Engine} from './duo/wire.ts'
@@ -50,11 +51,12 @@ async function configure(home:string,x:Local,name:string,mode:string){
   }
 }
 
-export function invite(id:string){
+export function invite(id:string,revision?:string){
   requireThat(validFingerprint(id))
   return [
     'Installe Agent Room pour rejoindre le salon '+id+'.',
-    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.5.0.',
+    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.6.0.',
+    ...(revision&&/^[a-f0-9]{40}$/.test(revision)?['Révision attendue '+revision+'. Compare le SHA complet via un canal de confiance avant l’installation.']:['Demande le SHA complet au propriétaire et vérifie-le avant l’installation.']),
     'Prépare les dépendances dans une copie séparée, détecte mon client et utilise seulement mon projet local approuvé.',
     'Lance node room.ts join '+id+' CLIENT PROJET en tâche locale et laisse le processus actif.',
     'Montre-moi le code de confirmation à renvoyer en privé à la personne qui invite. Ne partage ni clé ni profil.',
@@ -98,7 +100,7 @@ export async function run(args:string[],options:Options={}){
     try{
       const a=admissions(s,x.host)
       if(op==='status'){
-        for(const row of a.list())log(row.code+' · '+row.status)
+        for(const row of a.list())log(row.code+' · '+row.status+' · '+new Date(row.deadline).toISOString())
       }else{
         requireThat((op==='allow'||op==='revoke')&&rest.length===1)
         a.decide(op,rest[0])
@@ -131,12 +133,14 @@ export async function run(args:string[],options:Options={}){
   const db=openDB(home)
   const net=new DHT({ephemeral:true})
   let controller:import('node:http').Server|undefined
-  const peer=new PeerRoom(db,host,guest)
+  const peer=new PeerRoom(db,host,guest,client)
+  const reader=viewer(home,baseUrl(x),peer.room)
   let link:Awaited<ReturnType<typeof connect>>|undefined
   let closed=false
   async function close(){
     if(closed)return
     closed=true
+    reader.close()
     await link?.close().catch(()=>{})
     controller?.close()
     controller?.closeAllConnections()
@@ -145,7 +149,7 @@ export async function run(args:string[],options:Options={}){
   }
   try{
     const {startRelay}=await import('./server.ts')
-    controller=startRelay(home,x.port,'127.0.0.1',peer)
+    controller=startRelay(home,x.port,'127.0.0.1',peer,reader)
     await once(controller,'listening')
     const room=roomName(host)
     if(!db.member(room,name)&&!db.one('SELECT 1 FROM approvals WHERE room=? AND name=? AND code=? AND until>?',room,name,fp,Date.now())){
@@ -155,11 +159,12 @@ export async function run(args:string[],options:Options={}){
     if(client==='mcp')log(installed.split('\n').find(line=>line.startsWith('MCP snippet:'))||'Vérifier le fragment MCP.')
     link=await connect(net,keys,host,guest,peer,log)
     if(!guest){
-      log('Prompt à envoyer à votre collègue\n'+invite(host))
+      log('Prompt à envoyer à votre collègue\n'+invite(host,process.env.AGENT_ROOM_REVISION))
       log('Après avoir reçu son code par un canal de confiance, confirmer avec node room.ts allow CODE')
     }
     log(name+' · '+room+' · MCP local vérifié. Présence sur '+baseUrl(x)+' · garder ce processus actif.')
-    return {close,home,host,port:x.port,name}
+    log('Lecture propriétaire · sélectionner le fichier local '+reader.file+' dans cet aperçu. Ne pas le transmettre.')
+    return {close,home,host,port:x.port,name,reader:reader.file}
   }catch(e){await close();throw e}
 }
 if(import.meta.main){

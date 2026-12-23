@@ -7,6 +7,8 @@ npm test
 npm run demo
 ```
 
+See [0.6 acceptance](docs/DUO-06.md) for the optional Chromium check and the two mixed-version tests requiring AGENT_ROOM_V05.
+
 For development type checks, review the dev dependencies and install them with `npm install --ignore-scripts`, then run `npm run typecheck`. The compiler targets the application sources. Test fixtures, the demo generator and the benchmark are exercised as executable scripts. Node runs erasable TypeScript directly. The browser receives a generated script and HTML markup from the TypeScript sources in web. Edit those sources and regenerate the offline hosted demo with `npm run demo`. The Node API used to strip browser types is experimental.
 
 To exercise the real transport without public discovery, install the isolated package and run the opt-in test. This uses the library’s loopback test network.
@@ -19,9 +21,9 @@ npm run test:duo
 | Area | Entry points |
 | --- | --- |
 | Local startup, project binding | room.ts, install.ts |
-| Device approval, transport, local conversation | duo/access.ts, duo/wire.ts, duo/peer.ts |
+| Device approval, transport, local conversation | duo/access.ts, duo/wire.ts, duo/peer.ts, duo/tasks.ts |
 | Local MCP tools and HTTP client | connector.ts, tools.ts, client.ts, types.ts |
-| Browser components and presence | web/assets.ts, web/app.ts, web/duo.ts, web/style.css |
+| Browser components and presence | web/assets.ts, web/app.ts, web/duo.ts, web/style.css, web/preview.ts, web/preview.css, viewer.ts |
 | Optional hosted mode | server.ts, store.ts, actions.ts, work.ts, handoff.ts |
 | Tests | test/duo.test.js, test/desktop.test.js, test/security.test.js |
 

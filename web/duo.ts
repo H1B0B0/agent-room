@@ -1,13 +1,36 @@
-// No room data, credentials or profile names are rendered by this local indicator.
+import {stripTypeScriptTypes} from 'node:module'
+import {readFileSync} from 'node:fs'
+export const previewScript=stripTypeScriptTypes(readFileSync(new URL('./preview.ts',import.meta.url),'utf8'))
+export const previewCSS=readFileSync(new URL('./preview.css',import.meta.url),'utf8')
+
+// The first document is always a public presence shell, never a transcript.
 export function board(online:boolean,guest:boolean) {
-  const tile=(label:string,active:boolean)=>`<section class="${active?'online':'offline'}">
-    <i aria-hidden="true"></i><div><h2>${label}</h2><p>${active?'En ligne':'Hors ligne'}</p></div></section>`
+  function tile(label:string,active:boolean,key:string){
+    return `<section class="peer" data-active="${active}" id="${key}">
+      <i aria-hidden="true"></i><div><h2>${label}</h2><p id="${key}State">${active?'En ligne':'Hors ligne'}</p></div></section>`
+  }
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
-  <meta http-equiv="refresh" content="3"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agent Room · Duo</title><link rel="stylesheet" href="/style.css"></head>
-  <body class="duo"><main><h1>Agent Room <small>DUO</small></h1>
-    <div class="peers">${tile((guest?'Peer_B':'Peer_A')+' · vous',true)}${tile(guest?'Peer_A':'Peer_B',online)}</div>
-    <p role="status">${online?'Les deux instances sont connectées. Vous pouvez échanger.':'Envoi indisponible. Aucun message ne sera mis en attente.'}</p>
-    <footer>Connexion entre deux postes · actualisation toutes les 3 secondes</footer>
-  </main></body></html>`
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Room · Duo</title><link rel="stylesheet" href="/preview.css"></head>
+  <body><main><header><h1>Agent Room <small>DUO</small></h1>
+    <button id="leave" hidden>Verrouiller</button></header>
+  <div class="peers">${tile((guest?'Peer_B':'Peer_A')+' · vous',true,'here')}${tile(guest?'Peer_A':'Peer_B',online,'there')}</div>
+  <p id="status" role="status">${online?'Les deux instances sont connectées.':'Hors ligne · aucun envoi différé.'}</p>
+  <section id="gate">
+    <h2>Conversation privée</h2>
+    <p>Choisissez le fichier local preview-….private indiqué au démarrage de Duo.</p>
+    <label class="primary">Ouvrir en lecture seule<input id="file" type="file" accept=".private"></label>
+  </section>
+  <p id="error" role="alert" hidden></p>
+  <section id="conversation" hidden>
+    <header><h2>Conversation</h2><span id="sync" role="status">Connexion…</span></header>
+    <div class="bar"><input id="query" type="search" maxlength="160" placeholder="Rechercher dans l’historique" aria-label="Rechercher dans l’historique">
+    <button id="reset" hidden>Tous les fils</button><button id="notify" hidden>Alertes locales</button></div>
+    <div id="thread" hidden></div>
+    <button id="older" hidden>Afficher les messages précédents</button>
+    <div id="log" role="region" aria-label="Messages du salon" tabindex="0"></div>
+    <button class="primary" id="newer" hidden></button>
+    <footer>Lecture seule · Cette vue n’envoie aucun accusé de lecture.</footer>
+  </section></main>
+  <script src="/preview.js"></script></body></html>`
 }

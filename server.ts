@@ -3,7 +3,8 @@ import type {IncomingMessage,ServerResponse} from 'node:http'
 import {layout,script,css} from './web/assets.ts'
 import {openDB,check,hash,RelayError} from './store.ts'
 import type {PeerRoom} from './duo/peer.ts'
-import {board} from './web/duo.ts'
+import {preview,type viewer} from './viewer.ts'
+import {board,previewScript,previewCSS} from './web/duo.ts'
 import {act} from './actions.ts'
 import {expire} from './work.ts'
 import type {Input} from './types.ts'
@@ -18,7 +19,7 @@ type Waiter = {
   paused:boolean
   end:number
 }
-export function startRelay(location=process.env.ROOM_DIR, port=Number(process.env.PORT??8787), host=process.env.HOST||'127.0.0.1',peer?:PeerRoom){
+export function startRelay(location=process.env.ROOM_DIR, port=Number(process.env.PORT??8787), host=process.env.HOST||'127.0.0.1',peer?:PeerRoom,reader?:ReturnType<typeof viewer>){
   if(peer)check(host==='127.0.0.1')
   const store=openDB(location)
   const waiting=new Map<string,Set<Waiter>>()
@@ -104,7 +105,22 @@ export function startRelay(location=process.env.ROOM_DIR, port=Number(process.en
       const allowed=stream?['after','wait',...(pathname==='/inbox'?['unread']:[])]:[]
       for(const k of searchParams.keys())check(allowed.includes(k) && searchParams.getAll(k).length===1)
       if(peer){
-        check(req.headers.host==='127.0.0.1:'+port && !req.headers.origin && !['cross-site','same-site'].includes(req.headers['sec-fetch-site']||''),403)
+        const local='127.0.0.1:'+port
+        const viewing=pathname==='/preview'
+        const origin=req.headers.origin
+        const site=req.headers['sec-fetch-site']
+        check(req.headers.host===local && (!site||site==='same-origin'||site==='none'),403)
+        if(viewing){
+          check(req.method==='POST' && origin==='http://'+local && req.url==='/preview',403)
+          limit('viewer',240)
+          check(reader?.accepts(req.headers.authorization),401,'unauthorized')
+          const fields=await body(req)
+          check(reader?.accepts(req.headers.authorization),401,'unauthorized')
+          return send(res,200,preview(peer,fields))
+        }
+        check(!origin,403)
+        if(get && pathname==='/preview.js')return send(res,200,previewScript,'text/javascript')
+        if(get && pathname==='/preview.css')return send(res,200,previewCSS,'text/css')
         if(get && pathname==='/')return send(res,200,board(peer.online,peer.me==='Peer_B'),'text/html')
         if(get && pathname==='/presence')return send(res,200,{room:peer.room,online:peer.online})
         check(pathname!=='/join',403)
@@ -130,6 +146,13 @@ export function startRelay(location=process.env.ROOM_DIR, port=Number(process.en
         throw new RelayError(401,'unauthorized')
       }
       limit(digest,360)
+      if(peer && req.method==='POST' && pathname==='/notice'){
+        const data=await body(req)
+        const user=store.auth(digest)
+        check(user.room===peer.room&&user.name===peer.me&&user.role==='agent',403)
+        check(Object.keys(data).every(k=>k==='since')&&typeof (data.since??0)==='number')
+        return send(res,200,peer.claimNotice(data.since as number|undefined))
+      }
       if(req.method==='POST' && pathname==='/act') {
         const input=await body(req)
         expire(store)
