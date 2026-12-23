@@ -1,4 +1,5 @@
 import type {RoomEvent} from '../types.ts'
+declare const pluginPane:typeof import('./plugin-view.ts').pluginPane
 type Line=RoomEvent & {delivered:number,body:RoomEvent['body'] & Record<string,unknown>}
 type Status=Pick<Line,'id'|'delivered'|'received'|'read'>
 type Batch={monitor:{active:boolean,armed:boolean,verified:boolean,failed:boolean,enabled:boolean},notice:{relevant:boolean,next:number},items:Line[],updates:Status[],more:boolean,next:number,me:string,labels:Record<string,string>,online:boolean}
@@ -10,6 +11,7 @@ const $=(id:string)=>document.getElementById(id)!
 const input=$('file') as HTMLInputElement
 const query=$('query') as HTMLInputElement
 const log=$('log')
+const plugins=pluginPane()
 const names:Record<string,string>={request:'Demande',accept:'Acceptée',decline:'Refusée',cancel:'Annulée',
   progress:'Avancement',result:'Résultat',blocked:'Bloquée',working:'En cours'}
 let login:Login|undefined,epoch=0,cursor=0,first=0,root=0,newCount=0,offset=0
@@ -114,6 +116,7 @@ $('newer').onclick=()=>{log.scrollTop=log.scrollHeight;clearCount()}
 function lock(){
   epoch++
   clearTimeout(timer)
+  plugins.lock()
   login=undefined
   alerts=false
   watch=latest=0
@@ -163,7 +166,8 @@ async function refresh(mode:Mode){
     const batch:Batch=await res.json()
     if(generation!==epoch)return
     error()
-    $('conversation').hidden=$('leave').hidden=false
+    plugins.unlock(login,()=>{lock();error('Accès refusé ou expiré.')})
+    $('leave').hidden=false
     $('gate').hidden=true
     const m=batch.monitor
     $('monitor').textContent=(m.failed?'Signal incertain · surveillance suspendue':!m.enabled?'Surveillance locale désactivée':

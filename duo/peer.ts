@@ -5,7 +5,7 @@ import type {Store,Member,Input,State} from '../types.ts'
 import {taskLog,uuid,normalize,operations} from './tasks.ts'
 import {outbox,feature} from './outbox.ts'
 import {extensions} from './plugins.ts'
-import {protocol} from '../plugin-sdk.ts'
+import {protocol,visualProtocol} from '../plugin-sdk.ts'
 import {binding} from './listener.ts'
 import {roomName} from './access.ts'
 
@@ -79,7 +79,7 @@ export class PeerRoom {
     const inspect=this.negotiated?this.tasks.pending():[]
     const probe=this.durable?this.queue.next():undefined
     const caps=this.queue.enabled()?['tasks/1',feature]:['tasks/1']
-    caps.push(protocol)
+    caps.push(protocol,visualProtocol)
     this.probes.set(id,{sent:now,inspect,probe})
     this.write?.({kind:'ping',id,client:this.client,caps,probe,...(inspect.length?{inspect}:{})})
   }
@@ -156,6 +156,7 @@ export class PeerRoom {
       const stored=caps.includes(feature)&&b.probe!==undefined?this.queue.has(b.probe):undefined
       const supportsPlugins=Array.isArray(b.caps)&&b.caps.includes(protocol)
       if(supportsPlugins)caps.push(protocol)
+      if(supportsPlugins&&Array.isArray(b.caps)&&b.caps.includes(visualProtocol))caps.push(visualProtocol)
       const plugins=supportsPlugins?this.plugins.advertise():undefined
       this.write({kind:'pong',id:wire,client:this.client,caps,known,stored,plugins})
       return false

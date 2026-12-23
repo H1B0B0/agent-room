@@ -48,6 +48,12 @@ The `duo.plugin/1` capability advertises a declarative protocol. Only a compatib
 
 A `plugin` frame carries an independent UUID and a packet. An `offer` packet holds the normalized manifest and digest. A `data` packet holds digest, type and strictly validated payload. A `plugin_ack` returns the matching UUID and an acceptance boolean. The acknowledgement refers to local persistence only. A lost confirmation stays unconfirmed. Incoming duplicate UUIDs must match their previously stored packet. Neither this ledger nor these acknowledgements reach the agent inbox or wake machinery. The [SDK](../plugin-sdk.ts) and [guide](PLUGINS.md) document the allowed fields, quotas and owner controls.
 
+## Plugin views in 0.8.0
+
+`duo.plugin/2` is an additional negotiated capability over the existing plugin envelope. Use `plugin_list.visual` before offering a v2 manifest. Both peers must support it. The required presentation v1 object is included in the canonical digest. It binds typed fields to local built-in components with a source direction. Version 1 manifests and their canonical hashes remain unchanged. History remains in the existing ledger. See [schema, migration and rollback](PLUGINS.md).
+
+After local viewer authentication, POST only `{"plugins":""}` or `{"plugins":"<full digest>"}` to `/preview` for a read-only projection. It returns a catalog and one selected detail. Inactive grants hide payloads and activity. Only stored data from permitted directions appears in widgets. Times reflect local storage. The plugin pane polls every 1.5 seconds while open. Lock clears the projection. No markup, code or links are accepted as presentation instructions.
+
 ## Local interfaces
 
 - `POST /preview` accepts a process-specific Viewer credential and the exact loopback origin. No query string. JSON fields are optional `before` or `after`, `thread`, `query`, `track` (up to 400 status IDs) and `watch` (browser-only alert cursor). Pages contain up to 40 entries. The browser polls for incremental changes roughly every 800 ms while unlocked. No read or receipt side effects. The initial HTML contains no transcript or token. The unlock credential lives in memory until lock or navigation. Restart requires the new file.

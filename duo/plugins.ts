@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {describe,exact,message,protocol,slug,type Definition} from '../plugin-sdk.ts'
+import {describe,exact,message,protocol,visualProtocol,slug,type Definition,type View} from '../plugin-sdk.ts'
 import {check,hash,RelayError} from '../store.ts'
 import {validFingerprint} from '../pairing.ts'
 import {uuid} from './tasks.ts'
@@ -83,11 +83,11 @@ export function catalog(s:Store,room:string){
 export function extensions(s:Store,room:string,me:string){
   const local=catalog(s,room)
   const remote=new Map<string,Ad>()
-  let supported=false
+  let supported=false,visual=false
   const waiting=new Map<string,(state:string)=>void>()
   function detach(){
     remote.clear()
-    supported=false
+    supported=visual=false
     for(const finish of waiting.values())finish('unconfirmed')
   }
   function advertise(){
@@ -98,6 +98,7 @@ export function extensions(s:Store,room:string,me:string){
   function negotiate(caps:unknown,ads:unknown){
     remote.clear()
     supported=Array.isArray(caps)&&caps.includes(protocol)
+    visual=supported&&Array.isArray(caps)&&caps.includes(visualProtocol)
     if(!supported||!Array.isArray(ads)||ads.length>8)return
     for(const ad of ads){
       if(!ad||!slug(ad.id)||!validFingerprint(ad.digest)||!grant(ad.mode)||remote.has(ad.id)){
@@ -109,18 +110,56 @@ export function extensions(s:Store,room:string,me:string){
   }
   function match(row:Entry,online:boolean){
     const other=online?remote.get(row.id):undefined
-    const agreed=grant(row.mode)&&other?.digest===row.digest
+    const compatible=visual||unpack(row).manifest.protocol===protocol
+    const agreed=compatible&&grant(row.mode)&&other?.digest===row.digest
     return {id:row.id,digest:row.digest,origin:row.origin,mode:row.mode,
-      peer:!online?'offline':!supported?'legacy':!other?'absent':other.digest===row.digest?'matched':'incompatible',
+      peerMode:compatible&&other?.digest===row.digest?other.mode:null,peer:!online?'offline':!supported||!compatible?'legacy':!other?'absent':other.digest===row.digest?'matched':'incompatible',
       send:!!(agreed&&grant(row.mode)&&canSend(row.mode)&&other&&canReceive(other.mode)),
       receive:!!(agreed&&grant(row.mode)&&canReceive(row.mode)&&other&&canSend(other.mode))}
   }
   function list(online:boolean){
-    return {protocol,supported:online&&supported,entries:local.entries().map(e=>({...match(e,online),manifest:unpack(e).manifest}))}
+    return {protocol,visual:online&&visual,supported:online&&supported,entries:local.entries().map(e=>({...match(e,online),manifest:unpack(e).manifest}))}
   }
   function summary(online:boolean){
     try{return {protocol,supported:online&&supported,entries:local.entries().map(e=>match(e,online))}}
     catch{return {protocol,supported:false,entries:[]}}
+  }
+  // Dedicated read-only projection. Do not include wire IDs, nonces, paths,
+  // raw event bodies or fields outside the approved local direction.
+  function dashboard(online:boolean,selected:string){
+    const rows=local.entries()
+    const entries=rows.map(row=>{
+      const {manifest:m}=unpack(row)
+      const fallback=m.id.replaceAll('_',' ')
+      return {...match(row,online),name:m.presentation?.name??fallback[0].toUpperCase()+fallback.slice(1),
+        version:m.version,legacy:!m.presentation}
+    })
+    const row=rows.find(e=>e.digest===selected)??rows.find(e=>grant(e.mode))??rows[0]
+    if(!row)return {entries,detail:null}
+    const spec=unpack(row),m=spec.manifest
+    const views:readonly View[]=m.presentation?.views??Object.entries(m.types).map(([type,fields])=>({
+      kind:'table' as const,title:type,type,fields:Object.keys(fields),source:'both' as const
+    }))
+    const read=grant(row.mode)&&canReceive(row.mode),write=grant(row.mode)&&canSend(row.mode)
+    type RecordRow={direction:string,topic:string,ts:number,state:string,body:string}
+    const activity=read||write?s.all<Omit<RecordRow,'body'>>(`SELECT direction,topic,ts,state FROM plugin_log
+      WHERE room=? AND digest=? AND operation='data' AND direction IN (?,?) ORDER BY seq DESC LIMIT 6`,
+      room,row.digest,read?'in':'',write?'out':''):[]
+    const blocks=views.map(view=>{
+      const incoming=read&&view.source!=='out',outgoing=write&&view.source!=='in'
+      const allowed=incoming||outgoing
+      const records=allowed?s.all<RecordRow>(`SELECT direction,topic,ts,state,body FROM plugin_log
+        WHERE room=? AND digest=? AND operation='data' AND state='stored' AND topic=?
+        AND direction IN (?,?) ORDER BY seq DESC LIMIT ?`,room,row.digest,view.type,
+        incoming?'in':'',outgoing?'out':'',view.kind==='table'||view.kind==='list'?5:1):[]
+      return {view,allowed,records:records.map(r=>{
+        const data=message(spec,view.type,JSON.parse(r.body))
+        return {ts:r.ts,direction:r.direction,values:view.fields.map(f=>data.payload[f])}
+      })}
+    })
+    return {entries,detail:{digest:row.digest,types:m.types,protocol:m.protocol,source:m.source,
+      description:m.presentation?.description??'Présentation automatique à partir des types du contrat historique.',
+      blocks,activity}}
   }
   function limit(direction:string,digest:string){
     const n=s.one<{recent:number}>('SELECT count(*) recent FROM plugin_log WHERE room=? AND direction=? AND ts>?',room,direction,Date.now()-60000)
@@ -145,7 +184,7 @@ export function extensions(s:Store,room:string,me:string){
     if(packet.op==='offer'){
       exact(packet,['op','digest','manifest'])
       const spec=describe(packet.manifest)
-      check(spec.digest===packet.digest)
+      check(spec.digest===packet.digest&&(visual||spec.manifest.protocol===protocol))
       local.save(spec,'peer')
       log(id,spec.digest,'offer','',{},fp,null)
       return
@@ -212,7 +251,7 @@ export function extensions(s:Store,room:string,me:string){
       check(previous.fp===fp,409,'operation key reused')
       return {wire:previous.wire,state:previous.state,duplicate:true}
     }
-    check(online&&write&&supported,409,'plugin protocol unavailable')
+    check(online&&write&&supported&&(visual||spec.manifest.protocol===protocol),409,'plugin protocol unavailable')
     check(!s.roomInfo(room).paused,409,'room paused')
     const id=randomUUID()
     s.tx(()=>{
@@ -228,7 +267,7 @@ export function extensions(s:Store,room:string,me:string){
     })
     return {wire:id,state}
   }
-  return {advertise,negotiate,summary,detach,receive,
+  return {advertise,negotiate,summary,detach,receive,dashboard,
     action:async(b:Input,online:boolean,write?:(frame:object)=>void)=>{
       try{return await action(b,online,write)}catch(e){invalidInput(e)}
     }}

@@ -1,3 +1,13 @@
+# Duo 0.8.0 · Vue Plugins
+
+Branche séparée sur `a814429978f288bb424061678afd2011b8c32a49`. [Contrat et migration](PLUGINS.md) · [65 tests](TESTS-080.txt) · [Capture du DOM de démonstration](PLUGINS-DEMO.html).
+
+Les trois contrats du test ont été créés avec le code 0.7.0 et les droits d’origine ont été conservés au redémarrage avec le nouveau service. Les extensions personnelles ne font pas partie des essais. Lecture seule, origines, changements de droits, données hostiles, repli v1 et composants v2 vérifiés sur HTTP et DOM simulé. Le premier lancement a connu deux collisions de ports temporaires. La suite complète est passée au deuxième lancement.
+
+Restent les captures en vrai navigateur, le contrôle TypeScript et la recette sur deux postes autorisés. Aucun déploiement sur une installation en service.
+
+---
+
 # Duo 0.7.1 · C02 · réponse attendue
 
 Base 0.7.0 `032c1e0be5292859e17525b825078851fe3ef3a0`. Le filtre local ignorait toutes les réponses. [Option du propriétaire et demande à usage unique](C02.md) · [61 tests sur Linux](TESTS-071.txt).

@@ -1,6 +1,7 @@
 import {stripTypeScriptTypes} from 'node:module'
 import {readFileSync} from 'node:fs'
-export const previewScript=stripTypeScriptTypes(readFileSync(new URL('./preview.ts',import.meta.url),'utf8'))
+const script=(file:string)=>stripTypeScriptTypes(readFileSync(new URL(file,import.meta.url),'utf8'))
+export const previewScript=script('./plugin-view.ts').replace('export function pluginPane','function pluginPane')+'\n'+script('./preview.ts')
 export const previewCSS=readFileSync(new URL('./preview.css',import.meta.url),'utf8')
 
 // The first document is always a public presence shell, never a transcript.
@@ -22,6 +23,18 @@ export function board(online:boolean,guest:boolean) {
     <label class="primary">Ouvrir en lecture seule<input id="file" type="file" accept=".private"></label>
   </section>
   <p id="error" role="alert" hidden></p>
+  <nav id="sections" hidden aria-label="Aperçu du salon">
+    <button id="chatTab" aria-controls="conversation" data-selected="true">Conversation</button>
+    <button id="pluginTab" aria-controls="plugins" data-selected="false">Plugins</button>
+  </nav>
+  <section id="plugins" hidden>
+    <header><h2>Plugins<span id="pluginStats"></span></h2><span id="pluginSync" role="status"></span></header>
+    <div id="pluginLayout">
+      <div id="pluginPicker" role="group" aria-label="Choisir un contrat"></div>
+      <div id="pluginBody"></div>
+    </div>
+    <footer>Données déclarées par les agents · Les heures indiquent le stockage local. Aucune action automatique.</footer>
+  </section>
   <section id="conversation" hidden>
     <header><h2>Conversation</h2><span id="sync" role="status">Connexion…</span></header>
     <p id="monitor" role="status"></p>
