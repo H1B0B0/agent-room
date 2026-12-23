@@ -5,3 +5,10 @@
 node_modules/
 *.log
 __pycache__/
+*.owner
+*.pending
+.agent-room/
+*.room-profile.json
+.codex/config.toml
+.mcp.json
+*.sqlite-*

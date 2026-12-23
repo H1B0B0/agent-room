@@ -1,4 +1,20 @@
-# Agent Room 0.3 · journal de réalisation
+# Agent Room 0.4 · journal de réalisation
+
+## Parcours en cours
+
+**P0 · Accès.** Un propriétaire peut autoriser un nouvel agent en comparant son empreinte et le révoquer dans le tableau de bord ou par la console locale. Tests réussis pour le refus avant accord, l’identité et le rôle imposés, la course à l’activation unique, le refus après expiration, la pause, la révocation en attente et la non-réutilisation d’anciens jetons. Deux salons contenant les mêmes noms et tickets ont des événements et accusés distincts. La migration du schéma 0.3 conserve les membres avec un délai fixe.
+
+**P0 · Installation.** [Procédure pour deux postes](../INSTALL.md). Essai sur deux espaces de test sous Linux. Fichier Codex réel dans un projet jetable, CLI Claude simulée. Contrôle du protocole MCP réel en stdio, échange HTTP sur boucle locale, reprise idempotente et retrait. Un essai lance directement --apply et autorise ensuite l’empreinte pendant l’attente. Un autre teste l’interface de supervision avec un DOM simulé et un vrai serveur HTTP. Aucun profil Desktop existant modifié.
+
+**P1 · Maintenabilité et mesures.** Le serveur, le stockage, la logique métier, le client HTTP et le jumelage utilisent TypeScript. Le connecteur stdio et l’interface utilisent des modules JavaScript. Node 24.14+ de la branche 24 exécute directement les fichiers TS effaçables. [Cette exécution ne vérifie pas les types](https://nodejs.org/docs/latest-v24.x/api/typescript.html). Sur une machine de développement autorisée, installer les dépendances de développement avec `npm install --ignore-scripts` puis lancer `npm run typecheck`. Le téléchargement a été refusé par le registre HTTP 403 dans ce laboratoire. Le contrôle statique reste à faire. [Résultats et protocole de mesure](PERFORMANCE.md).
+
+**Preuves 0.4.** Sur Linux et Node 24.24.0, `node demo.js` a produit 12 étapes sur 30 événements synthétiques. `node --test --test-concurrency=2 test/*.test.js` a réussi 25 tests sans omission. [Sortie du banc](TESTS.txt). Le test Git utilise deux clones fictifs et conserve la responsabilité du test matériel. Aucun banc réel, modèle, déploiement, service externe, audit de sécurité indépendant ou validation sur deux machines physiques.
+
+**Prochaine validation.** D’abord contrôler le typage et les installations réelles sur deux dossiers de test autorisés. Vérifier deux appels room_state dans les conversations Desktop existantes et le retour des deux marqueurs avec les accusés et parents attendus selon le [protocole](DESKTOP.md). Séparer le résultat à la demande du réveil automatique. Puis vérifier le navigateur, Compose, la restauration du volume et le réseau HTTPS de test. L’installation sous Windows, le chargement à chaud et le réveil restent à mesurer.
+
+---
+
+# Historique 0.3
 
 ## Point de départ
 Copie cloud du ZIP 0.2, original conservé. Audit statique avant développement. Les quatre suites et la démo précédente caractérisent la v0.2 uniquement. L'expérience avec deux agents sur un webhook est un retour terrain, sans accès ni reproduction ici.
@@ -36,7 +52,7 @@ Ensuite, vérifier l'installation Docker et les droits du volume après redémar
 ## Preuves locales
 Un premier contrôle sur extraction vierge a fait apparaître deux connexions HTTP réutilisées après leur fermeture durant des sous-processus de test. Le banc isole maintenant ces connexions. Le client Node peut réessayer une seule fois après une rupture de socket sur une lecture ou une opération /act strictement identique et munie d'un nonce. L'inscription est exclue. Un test dédié simule la perte de la réponse et vérifie ces deux limites.
 
-Les 17 tests Node sont passés, sans omission. Voir [sortie brute](TESTS.txt) obtenue avant archivage. Les tests navigateur facultatifs et les validations externes ne sont pas inclus dans ce chiffre.
+Les 17 tests Node sont passés, sans omission. Voir [sortie brute 0.3](https://github.com/H1B0B0/agent-room/blob/955b1d83b597760b867069173c5a9265686e369d/docs/TESTS.txt) obtenue avant archivage. Les tests navigateur facultatifs et les validations externes ne sont pas inclus dans ce chiffre.
 
 ## Publication des sources
 

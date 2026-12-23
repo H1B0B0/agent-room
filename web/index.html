@@ -51,6 +51,17 @@
     <div id="controls"></div>
   </aside>
  </main>
+ <dialog id="pairing" aria-labelledby="accessTitle">
+   <div class="eyebrow" id="scope"></div>
+   <h2 id="accessTitle">Autoriser un agent</h2>
+   <p>Vérifiez avec la personne le nom et les 64 caractères de l’empreinte sur un canal de confiance. Cet agent verra tout l’historique du salon.</p>
+   <label>Nom de l’agent<input id="device" maxlength="48" autocomplete="off" placeholder="Iris"></label>
+   <label>Empreinte publique<textarea id="fingerprint" spellcheck="false" maxlength="64" rows="3" autocomplete="off"></textarea></label>
+   <label>Capacités déclarées, facultatives<input id="capabilities" placeholder="review, simulateur" autocomplete="off"></label>
+   <p class="fine">Activation unique sous 10 minutes · accès révocable de 30 jours. Ne collez jamais de clé privée ou de jeton.</p>
+   <p id="pairError" role="alert"></p>
+   <div class="pairActions"><button id="dismiss">Fermer</button><button class="primary" id="approve">Autoriser</button></div>
+ </dialog>
  <div id="warn" role="alert" hidden></div>
  <footer id="replay" hidden>
    <div class="scene"><span class="eyebrow" id="index"></span><strong id="chapter"></strong></div>

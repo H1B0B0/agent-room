@@ -133,3 +133,9 @@ footer .eyebrow{margin:0 0 3px;color:var(--teal)}
  .composeRow{gap:4px}
  select{font-size:12px;padding:7px 6px}
 }
+#pairing{width:min(440px,93vw);max-height:90vh;padding:24px;border:1px solid var(--line);border-radius:16px;color:var(--ink);box-shadow:0 12px 64px #0f2c3345}
+#pairing::backdrop{background:#152e3985}
+#pairing label{display:block;font-weight:600;margin:14px 0}
+#pairing input,#pairing textarea{display:block;width:100%;margin-top:5px;padding:9px 12px;border:1px solid #97ada9;border-radius:8px;font:14px/1.5 var(--mono);resize:vertical;overflow-wrap:anywhere}
+#pairError{color:#952e1e;margin-top:8px}
+.pairActions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}

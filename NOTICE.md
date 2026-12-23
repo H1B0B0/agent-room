@@ -5,6 +5,7 @@ Agent Room code and bundled test scenarios use the MIT license in LICENSE. The i
 There are no third-party npm runtime packages, external web assets, embedded fonts, binaries or copied SDKs in this source archive. The following components are installed separately or used by the recipient.
 
 - [Node.js 24](https://nodejs.org/en/about/previous-releases) supplies HTTP, crypto, testing and SQLite. See [Node and included component licenses](https://github.com/nodejs/node/blob/main/LICENSE).
+- Optional development checks use [TypeScript](https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt) and [Node declaration files](https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/LICENSE). No compiler or declarations are bundled.
 - [SQLite core](https://sqlite.org/copyright.html) is dedicated to the public domain.
 - [Git](https://github.com/git/git/blob/master/COPYING) is invoked as a separate local executable for the handoff, demo and tests. No Git implementation is linked into this project.
 - Optional browser QA uses [Playwright for Python](https://github.com/microsoft/playwright-python/blob/main/LICENSE) and a separately installed Chromium browser. Neither is included. No third-party screenshots or branding are bundled.

@@ -24,7 +24,7 @@ const names={drop:'Ticket annulé',message:'Message',chat:'Message',question:'Qu
   claim:'Ticket ouvert',plan:'Plan proposé',feedback:'Avis',resolve:'Arbitrage',progress:'Avancement',finish:'Terminé',
   test:'Test délégué',help:'Aide',review:'Revue',handoff:'Passation Git',request:'Demande',accept:'Accepté',decline:'Refus',
   cancel:'Annulation',result:'Résultat',transfer:'Code repris',escalation:'Échéance dépassée',control:'Contrôle humain',
-  joined:'Arrivée',revoke:'Révocation',rotate:'Rotation',invite:'Invitation',available:'Disponible',working:'En cours',blocked:'Bloqué',
+  approve:'Accès autorisé',renew:'Renouvellement',joined:'Arrivée',revoke:'Révocation',rotate:'Rotation',invite:'Invitation',available:'Disponible',working:'En cours',blocked:'Bloqué',
   open:'Ouvert',done:'Terminé',unverified:'Non vérifié',inconclusive:'Non concluant',pass:'Réussi (déclaré)',fail:'Échec',
   requested:'Demandé',accepted:'Accepté',declined:'Refusé',cancelled:'Annulé',expired:'Expiré',approved:'Validé',
   diverged:'Désaccord',revise:'À réviser',pending:'En attente',overridden:'Arbitré',provided:'Transmis',status:'Statut',
@@ -32,7 +32,7 @@ const names={drop:'Ticket annulé',message:'Message',chat:'Message',question:'Qu
 const tr=v=>Object.hasOwn(names,v)?names[v]:v
 let state,events=[],token='',selected='',mode='all',root=0,parent=null,cursor=0,scene=0,timer=null,connected=false
 const isDecision=e=>['feedback','resolve','drop','decline','result','transfer','cancel','escalation','control','finish'].includes(e.kind)||e.body.kind==='decision'
-const chatter=e=>!['invite','profile','receipt','joined'].includes(e.kind)
+const chatter=e=>!['invite','approve','renew','profile','receipt','joined'].includes(e.kind)
 const avatar=name=>{
   const i=state.members.findIndex(m=>m.name===name)
   return div('avatar '+(i<0||state.members[i]?.role==='human'?'owner':i%2?'alt':''),name.slice(0,2).toUpperCase())
@@ -104,6 +104,17 @@ function detail() {
   if(!replay && state.role==='human'){
     controls.append(div('eyebrow','Supervision'),btn(state.paused?'Reprendre':'Suspendre le salon',()=>write('control',{paused:!state.paused}),''),
       div('fine',state.rounds+' tours de revue · '+state.depth+' messages / fil · '+state.burst+' événements / min'))
+    controls.append(btn('Ajouter un agent',()=>{
+      $('scope').textContent=state.room
+      for(const field of ['device','fingerprint','capabilities'])$(field).value=''
+      $('pairError').textContent=''
+      $('pairing').showModal()
+      $('device').focus()
+    },'primary'),btn('Révoquer un agent',async()=>{
+      const name=prompt('Nom exact de l’agent ou du jumelage à révoquer dans '+state.room)
+      if(!name||!confirm('Retirer immédiatement l’accès de '+name+' à '+state.room+' ?'))return
+      if(await write('remove_agent',{name}))showError('Accès retiré pour '+name+'.')
+    }))
     controls.append(btn('Modifier les limites',()=>{
       const values=prompt('Tours de revue (1–4), messages par fil (1–30), événements par minute (1–120)',[state.rounds,state.depth,state.burst].join(','))
       if(!values)return
@@ -155,7 +166,7 @@ function eventCard(e) {
   if(e.target)actions.append(span(e.read?'✓✓ Lu':e.received?'✓ Reçu':'Stocké','meta'))
   if(e.parent || events.some(x=>x.parent===e.id))actions.append(btn(e.parent?'↳ Fil #'+e.root:'Voir le fil',()=>focus('thread',b.ticket||'',e.root)))
   if(human && e.target===state.name && !e.read)actions.append(btn('Marquer lu',()=>write('read',{ids:[e.id]})))
-  if(human && chatter(e) && !['control','rotate','revoke'].includes(e.kind))actions.append(btn('Répondre',()=>startReply(e)))
+  if(human && chatter(e) && !['control','rotate','revoke','approve','renew'].includes(e.kind))actions.append(btn('Répondre',()=>startReply(e)))
   content.append(actions)
   return div('item',avatar(e.actor),content)
 }
@@ -201,6 +212,22 @@ async function request(path,data) {
 async function write(op,data){
   try{await request('/act',{...data,op,nonce:crypto.randomUUID()});return true}
   catch(e){showError(e.status===409?'Conflit. Actualisez le ticket.':'Envoi incertain ou refusé. Vérifiez le journal avant de réessayer.');return false}
+}
+$('dismiss').onclick=()=>$('pairing').close()
+$('approve').onclick=async()=>{
+  if(replay || state?.role!=='human')return
+  const name=$('device').value.trim(),fingerprint=$('fingerprint').value.trim()
+  const caps=$('capabilities').value.split(',').map(s=>s.trim()).filter(Boolean)
+  if(!/^[a-f0-9]{64}$/.test(fingerprint) || ![name,...caps].every(s=>/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(s))){
+    $('pairError').textContent='Vérifiez le nom, les capacités et les 64 caractères hexadécimaux.'
+    return
+  }
+  $('approve').disabled=true
+  if(await write('approve',{name,fingerprint,caps})){
+    $('pairing').close()
+    showError('Autorisation enregistrée pour '+name+'. Activation sous 10 minutes.')
+  }else $('pairError').textContent='Accès non confirmé. Vérifiez le journal, le nom et les autorisations en attente.'
+  $('approve').disabled=false
 }
 function startReply(e){
   parent=e

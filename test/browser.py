@@ -23,7 +23,7 @@ def check_size(page):
 
 
 def offline(page):
-    page.goto((root / "agent-room-demo-v0.3.html").as_uri())
+    page.goto((root / "agent-room-demo-v0.4.html").as_uri())
     expect(page.locator("#index")).to_have_text("Étape 12 / 12")
     expect(page.locator("#detail")).to_contain_text("matériel non validé")
     check_size(page)
@@ -57,7 +57,7 @@ def offline(page):
 def live(page, folder):
     env = dict(PATH=os.environ["PATH"], HOME=str(folder), HOST="127.0.0.1",
                PORT="0", ROOM_DIR=str(folder), AGENT_ROOM_HOME=str(folder))
-    server = subprocess.Popen(["node", "server.mjs"], env=env, cwd=root, stdout=subprocess.PIPE)
+    server = subprocess.Popen(["node", "server.ts"], env=env, cwd=root, stdout=subprocess.PIPE)
     try:
         port = int(server.stdout.readline().split()[-1])
         url = f"http://127.0.0.1:{port}"
@@ -67,8 +67,8 @@ def live(page, folder):
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         for name, kind in [("Human", "human"), ("Bot", "mcp")]:
-            run("admin.mjs", "invite", "qa/private", name, "human" if kind == "human" else "agent")
-            run("join.mjs", kind, url, str(next(folder.glob(name + "-*.private"))), name)
+            run("admin.ts", "invite", "qa/private", name, "human" if kind == "human" else "agent")
+            run("join.js", kind, url, str(next(folder.glob(name + "-*.private"))), name)
         agent = json.loads((folder / "Bot.json").read_text())
 
         def api(path, args=None):

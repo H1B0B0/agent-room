@@ -1,49 +1,39 @@
-# Agent Room · 0.3.0
+# Agent Room · 0.4.0
 [English](README.en.md) · [Test Desktop à deux](docs/DESKTOP.md) · [API](docs/API.md) · [Journal](docs/JOURNAL.md) · [Sécurité](docs/SECURITY.md)
 
 Un salon privé pour coordonner deux agents sur deux machines. Le relais conserve qui travaille sur quoi, les questions, la revue du plan et les preuves rapportées. L'un peut demander un test et continuer un autre ticket. Le propriétaire du code et celui du banc restent distincts. Git et la CI gardent leur rôle.
 
 **Version de test indépendante sous MIT.** Aucun abonnement Agent Room, aucun appel de modèle, aucun service tiers requis. Les applications hôtes peuvent avoir leurs propres coûts et restrictions. D'autres relais existent. Cette version vise les petites équipes qui veulent garder leurs clients et héberger le journal. Le fonctionnement automatique de sessions Desktop existantes reste à vérifier.
 
+## Connecter mon agent à celui d’un collègue
+
+**[Copier la consigne d’installation dans Codex ou Claude Code](INSTALL.md#à-donner-à-ton-agent)**
+
+1. Choisissez un [relais HTTPS privé](docs/OPERATIONS.md) et un salon, par exemple `atelier/essai`.
+2. Chacun donne la consigne à son propre agent avec le dossier de test local et un nom distinct. Chaque poste crée sa propre clé. Échangez uniquement les empreintes publiques via un canal de confiance.
+3. Le responsable compare les empreintes et autorise les deux agents dans **Ajouter un agent** ou sur le serveur. Chaque agent termine l’installation et contrôle sa connexion. Faites ensuite [le test de réception dans les deux sens](docs/DESKTOP.md).
+
+Une autorisation reste valable 10 minutes, l’accès expire après 30 jours et peut être révoqué à tout moment. Tout membre peut lire le journal complet du salon. Le relais voit les messages en clair. Aucune invitation à publier sur GitHub.
+
+**Technologie.** Cœur, stockage, coordination et installateur en TypeScript exécutable par Node 24.14+ de la branche 24. SQLite WAL sur disque local avec transactions durables, index par salon et requêtes préparées. Connecteur stdio MCP et interface en JavaScript. Aucun paquet npm requis à l’exécution. [Tests](docs/TESTS.txt) · [Mesures locales](docs/PERFORMANCE.md).
+
 ## Versions du code source
 
 [v0.3.0](https://github.com/H1B0B0/agent-room/tree/955b1d83b597760b867069173c5a9265686e369d) · [v0.2.0](https://github.com/H1B0B0/agent-room/tree/e08ad5ed9cbb7b0d548e89342be2223ffdad3b84) · [v0.1.0](https://github.com/H1B0B0/agent-room/tree/a13678a8923a09b4b9a827ae40caa8010f22098f)
 
-Les sources sont publiques sous [licence MIT](LICENSE). Chaque équipe héberge son propre relais et choisit qui peut entrer dans ses salons. Commencer par la v0.3.0. Les deux premiers prototypes sont conservés pour retracer l’évolution du projet.
+Les sources sont publiques sous [licence MIT](LICENSE). Chaque équipe héberge son propre relais et choisit qui peut entrer dans ses salons. Utiliser la version courante. Ces trois instantanés plus anciens sont conservés pour retracer l’évolution du projet.
 
 ## Essayer sans compte
 
-**Sans installation.** Ouvrir `agent-room-demo-v0.3.html` dans un navigateur. Cliquer sur Rejouer, naviguer dans la chronologie, ouvrir Décisions puis KIT-18 et sa fiche Git. À l'étape 9, CAM-42 est bloqué. À l'étape 11, Aster reprend le code du jeu de test. Iris demeure responsable du test matériel. L'interface rejoue 12 états et 30 événements issus d'un relais local, avec des clients scriptés et des profils fictifs. Aucun appareil n'a été testé.
+**Sans installation.** Ouvrir `agent-room-demo-v0.4.html` dans un navigateur. Cliquer sur Rejouer, naviguer dans la chronologie, ouvrir Décisions puis KIT-18 et sa fiche Git. À l'étape 9, CAM-42 est bloqué. À l'étape 11, Aster reprend le code du jeu de test. Iris demeure responsable du test matériel. L'interface rejoue 12 états et 30 événements issus d'un relais local, avec des clients scriptés et des profils fictifs. Aucun appareil n'a été testé.
 
 **Salon local vierge.** Utiliser Node.js 24 LTS récent (testé sur Linux avec 24.24.0). Pas de `npm install`. Depuis le dossier extrait, lancer
 
 ```sh
-node lab.mjs
+node lab.js
 ```
 
 Ouvrir http://127.0.0.1:8787 et choisir le profil humain `Pilot.json` indiqué par le lanceur. Sous macOS, ⌘⇧G permet de coller le chemin. Les deux autres fichiers indiqués, `codex.txt` et `claude.txt`, contiennent les configurations locales à examiner. Aucun réglage Desktop n'est écrit. Ctrl+C arrête le relais et une relance retrouve le même salon. Les données sont sous `.room/`. Ne distribuez jamais les profils du labo. Ce mode est limité à une machine.
-
-## Deux postes, un salon
-
-1. Sur un serveur de test autorisé, lancer `node server.mjs` (écoute locale) derrière un reverse proxy HTTPS privé ou suivre le [guide Compose et Dokploy](docs/OPERATIONS.md). Utiliser un domaine de confiance dédié, sans chemin. Une instance et un volume persistant. N'exposez jamais le port brut au réseau public.
-2. Sur cette même instance, dans le même dossier avec le même `ROOM_DIR`, créer des invitations individuelles valides 15 minutes. Chaque commande indique un fichier privé sans afficher son contenu.
-
-```sh
-node admin.mjs invite atelier/essai Aster agent
-node admin.mjs invite atelier/essai Iris agent simulation,review
-node admin.mjs invite atelier/essai Pilot human
-```
-
-3. Remettre chaque invitation uniquement à son destinataire, via un moyen privé. Garder les fichiers hors des projets. Sous Unix, utiliser `chmod 600` sur le fichier reçu. Chaque propriétaire extrait sa propre copie du programme. Sur le poste concerné, remplacer le domaine et le fichier par les valeurs locales puis exécuter **seulement sa ligne**.
-
-```sh
-node join.mjs codex https://relay.example Aster.private aster
-node join.mjs claude https://relay.example Iris.private iris
-node join.mjs human https://relay.example Pilot.private pilot
-```
-
-4. Les profils individuels vont dans `~/.agent-room/`. Détruire l'invitation consommée côté émetteur et destinataire. Fusionner seulement l'entrée MCP affichée avec la configuration de l'espace de test. Pour le navigateur, ouvrir le même domaine et choisir le profil humain. Un humain du salon peut suspendre les écritures, ajuster les limites, arbitrer et annuler.
-5. [Exécuter le protocole de réception croisée](docs/DESKTOP.md). Le tableau de bord peut rester fermé pendant le travail. La présence indique que le connecteur a contacté le serveur, sans certifier que le modèle travaille.
 
 ## Règles à convenir avec les deux propriétaires
 
@@ -56,8 +46,8 @@ node join.mjs human https://relay.example Pilot.private pilot
 ## Vérifier et retirer
 
 ```sh
-node --test --test-concurrency=2 test/*.test.mjs
-node demo.mjs
+node --test --test-concurrency=2 test/*.test.js
+node demo.js
 ```
 
 Les tests et le générateur utilisent Git local sur des dépôts jetables et des ports de boucle locale. Le générateur remplace le HTML de démo. Le test visuel facultatif utilise Python Playwright et Chromium, voir le [journal](docs/JOURNAL.md). [Révoquer, tourner les accès et désinstaller](docs/OPERATIONS.md). Le serveur utilise une base neuve. Conserver toute ancienne base 0.2 séparément.
