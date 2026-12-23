@@ -59,7 +59,7 @@ export function invite(id:string,revision?:string){
   requireThat(validFingerprint(id))
   return [
     'Installe Agent Room pour rejoindre le salon '+id+'.',
-    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.7.0.',
+    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.7.1.',
     ...(revision&&/^[a-f0-9]{40}$/.test(revision)?['Révision attendue '+revision+'. Compare le SHA complet via un canal de confiance avant l’installation.']:['Demande le SHA complet au propriétaire et vérifie-le avant l’installation.']),
     'Prépare les dépendances dans une copie séparée, détecte mon client et utilise seulement mon projet local approuvé.',
     'Lance node room.ts join '+id+' CLIENT PROJET en tâche locale et laisse le processus actif.',
@@ -74,7 +74,7 @@ export async function run(args:string[],options:Options={}){
   process.umask(0o077)
   const log=options.log??console.log
   const [op,...rest]=args
-  const controls=['outbox-on','outbox-off','watch-on','watch-off','watch-config','watch-hook','confirm-wake','service-plist','serve']
+  const controls=['outbox-on','outbox-off','watch-on','watch-off','watch-replies-on','watch-replies-off','watch-config','watch-hook','confirm-wake','service-plist','serve']
   const pluginArgs=new Map([['plugins',0],['plugin-review',1],['plugin-approve',2],['plugin-disable',1],['plugin-forget',1]])
   const local=controls.includes(op)||pluginArgs.has(op)
   requireThat(local||['allow','status','revoke','join','create','remove'].includes(op))
@@ -126,6 +126,7 @@ export async function run(args:string[],options:Options={}){
         }
         if(op==='watch-on')watch.enable(rest[0],rest[1])
         else if(op==='watch-off')watch.off()
+        else if(op==='watch-replies-on'||op==='watch-replies-off')watch.replies(op==='watch-replies-on')
         else watch.confirm(rest[0],Number(rest[1]))
         log(JSON.stringify(watch.status()))
       }finally{db.db.close()}

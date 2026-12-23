@@ -1,3 +1,13 @@
+# Duo 0.7.1 · C02 · réponse attendue
+
+Base 0.7.0 `032c1e0be5292859e17525b825078851fe3ef3a0`. Le filtre local ignorait toutes les réponses. [Option du propriétaire et demande à usage unique](C02.md) · [61 tests sur Linux](TESTS-071.txt).
+
+Les connecteurs MCP installés ont échangé une question et une réponse sur profils fictifs avec un pair 0.7.1 puis 0.7.0. Un seul appel neutre au double de Codex ciblé, réception et lecture corrélées, aucun nouveau message du demandeur. La lecture ne suffit pas pour `confirm-wake`. Session fermée puis réarmée, retrait local, changement de cible, doublons, expiration, refus hors ligne et absence de rejeu testés. La file différée reste limitée aux chats et questions racines.
+
+Restent à vérifier sur deux postes de test autorisés le tour Desktop dans le bon UUID, la reprise physique et le réseau natif. Contrôle TypeScript en attente du compilateur.
+
+---
+
 # Duo 0.7.0 · E01
 
 Base 0.6.1 `1f4555d37d8f24e7850fb4c3df2e5bb138924a61`. Le ticket E01 réalise la première étape des extensions suivies sous C08. [SDK et parcours de création](PLUGINS.md) · [56 tests Linux, Node 24.24.0](TESTS-070.txt).
