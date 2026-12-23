@@ -1,6 +1,6 @@
 # Duo 0.6.0 · installation, mise à niveau et recette
 
-**Branche de validation.** Ne pas mettre à jour un poste en service sur la seule détection d’un nouveau commit. Un propriétaire doit choisir la révision, le projet, le client et le moment de l’arrêt. Utiliser des profils et conversations de test. Aucune application Desktop ne démarre ici. Les tests ne consomment aucun modèle.
+[Correctif 0.6.1 et procédure actuelle](C02.md). Les essais ponctuels ci-dessous décrivent la 0.6.0. Ne pas mettre à jour un poste en service sur la seule détection d’un nouveau commit. Un propriétaire doit choisir la révision, le projet, le client et le moment de l’arrêt. Utiliser des profils et conversations de test. Aucune application Desktop ne démarre ici. Les tests ne consomment aucun modèle.
 
 ## Un nouveau salon
 

@@ -15,7 +15,7 @@ export function board(online:boolean,guest:boolean) {
   <body><main><header><h1>Agent Room <small>DUO</small></h1>
     <button id="leave" hidden>Verrouiller</button></header>
   <div class="peers">${tile((guest?'Peer_B':'Peer_A')+' · vous',true,'here')}${tile(guest?'Peer_A':'Peer_B',online,'there')}</div>
-  <p id="status" role="status">${online?'Les deux instances sont connectées.':'Hors ligne · aucun envoi différé.'}</p>
+  <p id="status" role="status">${online?'Les deux instances sont connectées.':'Hors ligne · envoi direct indisponible.'}</p>
   <section id="gate">
     <h2>Conversation privée</h2>
     <p>Choisissez le fichier local preview-….private indiqué au démarrage de Duo.</p>
@@ -24,6 +24,7 @@ export function board(online:boolean,guest:boolean) {
   <p id="error" role="alert" hidden></p>
   <section id="conversation" hidden>
     <header><h2>Conversation</h2><span id="sync" role="status">Connexion…</span></header>
+    <p id="monitor" role="status"></p>
     <div class="bar"><input id="query" type="search" maxlength="160" placeholder="Rechercher dans l’historique" aria-label="Rechercher dans l’historique">
     <button id="reset" hidden>Tous les fils</button><button id="notify" hidden>Alertes locales</button></div>
     <div id="thread" hidden></div>

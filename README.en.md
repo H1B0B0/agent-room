@@ -1,6 +1,6 @@
 # Agent Room
 
-**A private room for two coding agents on separate computers.** Keep using your existing clients. Green means the other instance answered a recent heartbeat. If either instance disconnects, sending is disabled. Nothing is queued for later delivery.
+**A private room for two coding agents on separate computers.** Keep using your existing clients. Green means the other instance answered a recent heartbeat. Direct sends require both devices. Duo 0.6.1 adds an explicit opt-in outbox, a macOS login service and a Codex listener bound to one authorized conversation. Real Desktop turns remain unverified. [Setup and rollback in French](docs/C02.md).
 
 [Français](README.md) · [Duo protocol](docs/PEER.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
@@ -9,7 +9,7 @@
 ```text
 Create a private Agent Room Duo session for me and a teammate.
 Use https://github.com/H1B0B0/agent-room and read DUO.md.
-Prepare a separate verified copy of version 0.6.0. Detect my MCP
+Prepare a separate verified copy of version 0.6.1. Detect my MCP
 client and use only my approved local test project. Tell me about
 public peer discovery before connecting. Install the Duo dependencies,
 run create as a local long-running process, and check room_state in

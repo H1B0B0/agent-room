@@ -1,0 +1,65 @@
+Linux / Node 24.24.0 / verified 0.5.0 and 0.6.0 source fixtures
+Synthetic profiles, in-memory streams, simulated client hosts, DOM and long idle.
+No real Desktop session, model, native DHT or macOS service in this run.
+Test names and results only.
+
+> agent-room@0.6.1 test
+> node --test --test-concurrency=2 test/*.test.js
+✔ MCP delegation · both directions, read vs accept, evidence, refusal, cancellation, deadline and revocation (3081.105156ms)
+✔ interrupted delegation · reconcile identifiers after reconnect, never replay a command (11.618861ms)
+✔ concurrent accept and cancel converge, duplicate actions are bounded (5.304919ms)
+✔ request deadline expires without creating a result or accepting late (4.753063ms)
+✔ a valid dependent step confirms a lost receipt without a second request (3.951963ms)
+✔ real stdio MCP clients · two markers, correlated replies, neutral channel, no self-ack (1274.981254ms)
+✔ reject off-device HTTP and credentials or data in URL (0.476354ms)
+✔ Duo entry point · isolated profiles, direct stream double, consent, both directions, both stops, reconnect without queue, revoke (4758.786414ms)
+✔ Duo trust · one device only, expired code rejected, no takeover after revocation (2.762128ms)
+✔ silent peer stays offline, stale heartbeat expires and an interrupted transmission never resends (4.579631ms)
+✔ pagination, no cross-project ticket, task cancellation, role checks and proactive hints (540.059741ms)
+✔ opt-in queue simulator sees one constant notice, never peer content, profile or resume (669.946853ms)
+✔ two clones · unpublished blocked, moving branch, signed exact SHA, replay, distinct hardware owner (1283.189175ms)
+✔ competing signed acceptances · one transaction and stale revision rejection (372.584989ms)
+✔ open test remains assigned across a change in code owner, proof goes to the new owner (454.453907ms)
+✔ two isolated installations · project-scoped Codex and Claude stub, no secrets, real MCP and removal (2074.676014ms)
+✔ installer refuses config symlinks, duplicate entries and unrelated projects before redemption (401.364216ms)
+✔ one-shot agent automatically completes installation after human approval (362.085722ms)
+✔ one-command local lab entry point and restart, three unique profiles and two snippets (897.226675ms)
+✔ 0.5.0 actual source · legacy creator and 0.6.1 · both directions plus read receipts (5298.831502ms)
+✔ 0.5.0 actual source · legacy joiner and 0.6.1 · both directions plus read receipts (2676.913293ms)
+✔ resident · event burst, target gate, two attempts, heartbeat, explicit stop and owner attestation (10287.256783ms)
+✔ resident · session closes, week-old local backlog, service restart, one alert, no replay on uncertain result (9509.399919ms)
+✔ resident · stale heartbeat, lost parent and revocation fail closed (5309.644171ms)
+✔ six simulated quiet minutes · heartbeat continues, no queue invocation (12.720847ms)
+✔ opt-in queue · live MCP, both ends restart, reciprocal delivery, cancel, revoke (8536.096109ms)
+✔ lost store ACK resolved by wire ID only, no second body or duplicate alert (11.788986ms)
+✔ 0.6.0 compatibility · old guest without durable capability (2660.484417ms)
+✔ 0.6.0 compatibility · old creator without durable capability (2644.547294ms)
+✔ wait_inbox · delayed arrival, timeout, cancellation-free cursor across a connector restart, no implicit receipt (4359.003692ms)
+✔ Claude channel protocol double · one neutral signal across two subscribers, no echo, restart or model (6641.297829ms)
+✔ five simulated idle minutes · 15 local waits, zero model notifications and no socket probe (0.548302ms)
+✔ Codex test adapter · approved target stub only, one fixed queue pointer, no peer content, no resume (4718.500419ms)
+✔ two persistent authenticated preview scripts · real stdio MCP question and reply, no human reads or reloads, anonymous view empty (3693.54127ms)
+✔ preview role, origin, pagination, thread and text-only boundaries (2751.611121ms)
+✔ owner alert opt-in · neutral, independent from search and agent receipts (3257.213228ms)
+✔ Desktop evidence checker requires both directions and distinct ordered receipts (1050.046016ms)
+✔ lost response · one exact retry of a keyed operation, no retry of enrollment (29.713354ms)
+✔ pairing is owner-approved, room-bound, role-bound, single use and opaque (317.9537ms)
+✔ concurrent enrollment, expired approval, pause and absolute session expiry (993.431847ms)
+✔ cross-room subscriptions and overlapping ticket/message IDs never mix (256.765313ms)
+✔ v0.3 migration preserves identities and sets a non-sliding deadline exactly once (2.588166ms)
+✔ a replaced or revoked credential cannot be reactivated even with a new public key (151.86459ms)
+✔ single use, expiry, private rooms, live revocation and key rotation (899.643391ms)
+✔ concurrency, reply, distinct receipts, offline and restart (338.617083ms)
+✔ human controls, bounded threads and send rate (175.174556ms)
+✔ DOM double · offline scenario, navigation, decisions and threads (30.876481ms)
+✔ DOM double · live HTTP relay, human login, delivery, reply, pause, resume (888.249863ms)
+✔ competing claims, path conflict, dependencies and bounded review (224.668649ms)
+✔ capability, parallel work, timeouts, refusals, cancellation, stale revision, evidence (1840.134991ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 53897.459166

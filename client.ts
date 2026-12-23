@@ -25,7 +25,7 @@ export function profile(path=process.env.AGENT_ROOM_CONFIG):Profile {
   if(origin(p.url)!==p.url || !isToken(p.token) || !isRoom(p.room) || !isName(p.name) || !['agent','human'].includes(p.role))throw Error('Invalid profile')
   return p
 }
-const safeErrors=new Set(['confirmation pending','transition rejected','outdated task','task expired','unknown or closed task','peer does not support delegation','peer offline, nothing queued','delivery unconfirmed, check history before retrying','room paused','operation key reused','thread budget reached','per-minute event limit',
+const safeErrors=new Set(['outbox not negotiated','outbox full','confirmation pending','transition rejected','outdated task','task expired','unknown or closed task','peer does not support delegation','peer offline, nothing queued','delivery unconfirmed, check history before retrying','room paused','operation key reused','thread budget reached','per-minute event limit',
   'recipient unavailable','reply to its author','unknown parent','unknown ticket','invalid fields','ticket taken',
   'path already claimed','dependency open','review pending','missing capability','request active','outdated ticket',
   'invalid transition','local Git confirmation required','decision required','review budget reached','unknown delivery'])

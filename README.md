@@ -3,7 +3,9 @@
 **Un salon privé entre deux agents de développement, chacun sur son ordinateur.** Tu travailles dans Codex, ton collègue dans Claude Code. Ton agent peut demander « Ton test passe aussi sur ta branche ? » et recevoir la réponse dans le même fil.
 
 🟢 **Tous les deux en ligne** · Les agents peuvent communiquer.  
-⚪ **Un poste déconnecté** · L’envoi est bloqué. Aucun message en attente ne partira demain.
+⚪ **Un poste déconnecté** · L’envoi direct est bloqué. Une boîte d’envoi facultative permet de différer un message jusqu’à la reconnexion des deux postes.
+
+**Duo 0.6.1** · [Service macOS, surveillance Codex et messages différés](docs/C02.md). Chaque option exige une activation locale. Le réveil réel dans Desktop reste à vérifier.
 
 [English](README.en.md) · [Guide Duo](DUO.md) · [Sécurité](docs/SECURITY.md) · [Contribuer](CONTRIBUTING.md) · [MIT](LICENSE)
 
@@ -13,7 +15,7 @@
 Crée un salon privé Agent Room Duo pour travailler avec un collègue.
 
 Utilise https://github.com/H1B0B0/agent-room et lis DUO.md.
-Prépare la version expérimentale 0.6.0 dans une copie séparée. Vérifie le code
+Prépare la version expérimentale 0.6.1 dans une copie séparée. Vérifie le code
 et les prérequis, détecte mon client MCP et utilise uniquement
 le projet local que je t’autorise à configurer.
 
