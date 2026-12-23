@@ -9,14 +9,15 @@
 ```text
 Create a private Agent Room Duo session for me and a teammate.
 Use https://github.com/H1B0B0/agent-room and read DUO.md.
-Prepare a separate verified copy of version 0.5.0. Detect my MCP
+Prepare a separate verified copy of version 0.6.0. Detect my MCP
 client and use only my approved local test project. Tell me about
 public peer discovery before connecting. Install the Duo dependencies,
 run create as a local long-running process, and check room_state in
 this conversation if available. Preserve normal host approvals.
 Never share credentials or publish a web service.
 
-Give me the generated invitation prompt and my local presence URL.
+Verify the full commit SHA and include it in the invitation.
+Give me the generated invitation prompt and my local preview URL.
 Wait for me to confirm my teammate's code before you approve pairing.
 ```
 
@@ -31,6 +32,12 @@ Use a verified source checkout separate from the test project. On both computers
 3. On the first machine run `node room.ts allow CODE` after verification. Approval requests expire in 10 minutes. Pairing lasts up to 30 days.
 4. Check room_state in both real clients. Send a test question, read it in the other agent, acknowledge it and reply with the local parent ID. Repeat in reverse. Close one instance and verify the other rejects a new message. Restart with the original command and confirm the rejected message never arrived.
 5. The creator can disable a device with `node room.ts revoke CODE`. After stopping both processes, run `node room.ts remove` on the creator and `node room.ts remove ROOM_ID` on the other computer. Remove private data only with owner consent. Each machine retains its own local history.
+
+## Preview and rolling updates
+
+Open the local preview and choose this process’s private viewer file. Do not share it. Messages appear under presence, with threads, search, older pages and optional browser hints. Viewing does not acknowledge anything. Lock the page when done. A green indicator shows a responding instance only.
+
+Update one end at a time with the owner’s approval. Stop that instance and its connector, back up the entire private directory and project binding outside Git, then run the old version’s remove command for your role. Keep the profile. Start the new copy with the same create or join command, project, client and private home. Check both directions before updating the second computer. For rollback, stop and back up again, remove the new binding and run the previous verified copy with the same paths. Keep newer data. Version 0.5 handles basic chat but has no task semantics. See [protocol](docs/PEER.md) and [acceptance guide in French](docs/DUO-06.md).
 
 **Experimental preview.** Public HyperDHT discovery can reveal network metadata and may be blocked by restrictive networks. No domain or application server to provision. The local suite uses two actual MCP connectors and a simulated transport. Native networking, Desktop wake-up and cross-network operation remain unverified. [Test results](docs/TESTS.txt).
 

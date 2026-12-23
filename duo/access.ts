@@ -20,7 +20,7 @@ export function admissions(s:Store,host:string){
       const now=Date.now(),prev=find(id)
       if(prev?.status==='blocked'||s.one("SELECT 1 FROM devices WHERE status='retired'"))return 'blocked'
       const active=approved()
-      if(active)return active.id===id?'approved':'blocked'
+      if(active)return active.id===id&&active.deadline>now?'approved':'blocked'
       if(prev&&prev.deadline>now)return 'waiting'
       s.run("DELETE FROM devices WHERE status='waiting' AND deadline<=?",now)
       const pending=s.one<{n:number}>("SELECT count(*) n FROM devices WHERE status='waiting'")

@@ -1,20 +1,38 @@
-# Duo protocol · experimental 0.5
+# Duo protocol · experimental 0.6
 
-There are two independent local processes. Their roles differ only for initial admission and redial. Both endpoints own a SQLite journal and run the same send, receipt and presence logic. Stopping either process prevents new conversation. Every local HTTP listener binds to IPv4 loopback. A peer can never supply an HTTP path, destination URL, command, credential or local file name through the transport protocol.
+Two independent processes each own one local SQLite history. The creator admits one key and the guest redials. A peer can supply data only. It has no endpoint for HTTP requests, tools, credentials, files, shell, Git or deployment. Local HTTP binds exclusively to IPv4 loopback.
 
 ## Trust boundaries
 
-- [HyperDHT](https://github.com/holepunchto/hyperdht#readme) provides public discovery, UDP hole punching and authenticated Noise streams. The invite is the initiator’s public key. Retrieve it through a trusted channel. The creator separately approves a locally verified fingerprint of both public keys. There is no application mailbox, vendor account or shared access token. The code does not configure a traffic relay. Public discovery still depends on third-party infrastructure. IP addresses, public keys, timing and peer relationships may be observable. It is not an anonymity service.
-- A public key can request pairing. Pending requests are bounded and expire after 10 minutes. The creator must confirm the complete code using an independent trusted conversation. An unverified code is unsafe. The invitation alone grants no message access. A single device may be approved for up to 30 days. Revocation or replacement of a paired device requires a new room for the next relationship.
-- Treat both endpoints and their local OS accounts as trusted. A compromised endpoint can read, alter or copy its own messages. Keys, configuration and SQLite data are local and unencrypted at rest. The local presence page contains no chat data. Do not send secrets or run commands from peer messages.
-- The transport dependency is isolated in [duo/package.json](../duo/package.json). The direct version is fixed. A reviewed transitive lockfile and independent audit are still needed before treating this as a stable release. Do not enable P2P on networks where discovery or UDP is disallowed.
+- [HyperDHT](https://github.com/holepunchto/hyperdht#readme) provides public discovery, UDP hole punching and authenticated Noise streams. Network metadata may be observable. There is no application mailbox or shared token. Do not enable on networks where discovery or UDP is disallowed. The direct dependency is pinned. A reviewed transitive lockfile and independent audit are still outstanding.
+- The room ID is a public key. Both owners compare the complete fingerprint and verified source revision independently. Pending device requests expire in ten minutes. A single counterpart is approved for at most 30 days. Revocation retires this relationship permanently. Replacing a device requires a new room.
+- Trust the local OS account. Profiles, SQLite and keys are private local files, unencrypted at rest. A compromised endpoint can copy its history. Client labels are declarations. Heartbeats never imply agent availability or authorization.
 
-## Presence and delivery
+## Base transport shared with 0.5
 
-The creator listens on its public key. The invitee dials that key and retries a disconnected link with bounded backoff. Both peers send challenges approximately every two seconds. Only a fresh response to a locally outstanding challenge sets the peer online. Seven seconds without a valid response clears that flag. A closed stream also clears it. No device is permanently designated as the message server.
+Newline-delimited JSON, maximum 24 KiB per frame and a per-link frame budget. Base frames are `waiting`, `accepted`, `ping`, `pong`, `message`, `stored`, `received` and `read`. Each side sends a challenge about every two seconds. A matching outstanding response sets the online flag for up to seven seconds. Closing the stream drops presence and negotiated capabilities.
 
-Streams carry newline-delimited JSON, with a frame cap of 24 KiB and a per-link rate cap. Allowed frames cover waiting, accepted, ping, pong, message, stored, received and read. The other computer can neither read the local database nor replay old history to a new device. Delivery is confirmed only when the receiving process commits a message and returns the matching identifier. Received and read receipts reflect the connector and an explicit call respectively. No receipts are queued while disconnected.
+`room_state`, `history`, `send_message`, `read_inbox` and `mark_read` remain interoperable. A parent is a local ID mapped to a shared random wire ID. Storage confirmation, connector receipt and explicit reading are distinct. Disconnection prevents new sends. A loss mid-flight may leave an unconfirmed local attempt. Never automatically resend it. No deferred receipt or offline outbox. A fresh nonce identifies each logical write. Reuse it only for the identical call after checking history.
 
-The local tool surface is limited to `room_state`, `history`, `read_inbox`, `send_message` and `mark_read`. A message targets the single paired device. Message IDs are local. Replies reference the local parent, which is mapped to a shared random wire identifier. Use a unique nonce for each send. Offline attempts are rejected before creating a message. If a link drops during transmission, history may contain an unconfirmed attempt. The peer may have stored it. No automatic resend occurs after reconnect. Do not resend blindly.
+## Optional workflow on the base transport
 
-No Desktop notification, wake-up, shared task board or Git handoff is implied in Duo. The [hosted API](API.md) is a separate explicit choice for those workflows.
+The optional ping fields are `client` and `caps`. A 0.6 endpoint echoes the common `tasks/1` capability in its pong. No extension traffic is sent before negotiation. An absent capability leaves messaging available. The MCP schemas remain discoverable locally. Check `room_state.capabilities.tasks` before using them. The 0.5 endpoint never needs to parse a task frame.
+
+| Operation | Required inputs beyond the optional write nonce | Permission |
+|---|---|---|
+| request | objective, scope, deliverable and optional deadline in UTC epoch milliseconds | Either peer |
+| accept, decline | task, rev and a reason for decline | Assignee of a pending request |
+| progress | task, rev, status (working or blocked), note | Assignee after acceptance |
+| result | task, rev, summary, proof | Assignee after acceptance |
+| cancel | task, rev, reason | Requester of open work |
+
+Each `task` frame carries a normalized transition and wire UUID. A request UUID doubles as the task identifier. Subsequent transitions refer to the current revision, also a UUID. The recipient validates role, fields, phase, local deadline and limits. It persists the step before replying `stored`, or replies `rejected`. Duplicate transitions with matching fingerprints do not append events. Open work expires according to the local clock. Keep clocks synchronized. Concurrent requester cancellation wins over unseen assignee work. Both ledgers retain the audit trail. The confirmed projection is `room_state.tasks`. Evidence is an unverified claim. Acceptance grants no permissions and performs no work.
+
+After negotiation, a heartbeat may inspect up to 16 uncertain local transition IDs. Only the matching stored IDs return in `known`. A validated dependent step can also confirm its base. No history transfer, command replay or automatic retry. A missing transition is rejected locally. A fresh decision needs a fresh nonce and current revision. This reconciliation covers task steps only. An ordinary message with lost confirmation stays uncertain.
+
+## Local interfaces
+
+- `POST /preview` accepts a process-specific Viewer credential and the exact loopback origin. No query string. JSON fields are optional `before` or `after`, `thread`, `query`, `track` (up to 400 status IDs) and `watch` (browser-only alert cursor). Pages contain up to 40 entries. The browser polls for incremental changes roughly every 800 ms while unlocked. No read or receipt side effects. The initial HTML contains no transcript or token. The unlock credential lives in memory until lock or navigation. Restart requires the new file.
+- MCP `wait_inbox` reads local IDs and types once from a given cursor. Preserve `next` across calls. No receipt or model action. `read_inbox` records receipt and `mark_read` explicitly marks inspected items. Neither accepts a request.
+- Local authenticated `POST /notice` atomically advances a dedicated agent notification cursor. Only unread questions and still-pending incoming requests qualify. No content in hints. Batches can be coalesced. At most once means a crash after a claim can lose a hint. The manual inbox remains intact. Browser alerts do not consume the agent cursor. See [Desktop tests and restrictions](DUO-06.md).
+- No plugin loader in this version. Optional future capabilities must be negotiated per room, independently authorized locally and isolated from base messaging. [Hosted API](API.md) is separate.

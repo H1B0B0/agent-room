@@ -9,6 +9,9 @@
 !web/
 !web/assets.ts
 !web/duo.ts
+!web/preview.ts
+!web/preview.css
+!viewer.ts
 !web/style.css
 !web/app.ts
 !types.ts

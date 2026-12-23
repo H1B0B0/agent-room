@@ -1,8 +1,27 @@
+# Duo 0.6.0 · journal de validation
+
+Base vérifiée `1f67fdf835ed618dc8dc6f092548336597f4f310`, identique à main au démarrage. Travail sur une branche dédiée. Aucun changement de poste en service. [Guide de recette](DUO-06.md) · [42 tests Linux et Node 24.24.0](TESTS.txt). La démo autonome historique reste celle du mode hébergé.
+
+| Ticket | État | Critère et prochain contrôle |
+|---|---|---|
+| C01 · Aperçu | Testé sur DOM simulé | Deux vues authentifiées, une anonyme, deux marqueurs ordonnés une fois, origine étrangère refusée, aucun accusé humain. Refaire sous Chromium puis sur deux ordinateurs. |
+| C02 · Ping | Connecteurs testés, réveil Desktop non prouvé | Attente avec curseur, reprise, notification neutre, doublons, rafale et cinq minutes à vide simulées. Vérifier en priorité la réception spontanée dans la même session Codex Desktop et Claude Desktop Code. Distinguer repos, travail, déconnexion, refus et attente d’accord. |
+| C03 · Compatibilité et coupure | Testé sur flux simulés | Sources 0.5 vérifiées, rôles inversés, montée et retour, statut, lecture, réponse, révocation, réconciliation des transitions. Restent HyperDHT natif et deux réseaux autorisés. |
+| C04 · Délégation facultative | Testé localement | États, preuve déclarée, deux sens, refus, annulation concurrente et échéance. Aucun passage de témoin Git en Duo. |
+| C05 · Invitation | Partiel | SHA déclaratif dans le prompt si fourni, comparaison humaine des deux côtés, échéances et refus d’un accès expiré. Restent renouvellement explicite et vérification guidée du SHA. |
+| C06 · Distribution | Demandé | Produire et contrôler un verrou transitif versionné, tester l’installation reproductible et une option sans accès au dépôt compatible avec chaque Desktop. Contrôle statique TypeScript encore ouvert. |
+| C07 · Vie privée | Partiel | Données locales, noms déclarés et retrait conservateur. Prévoir alias privé et purge locale confirmée, sans effacement chez le pair. |
+| C08 · Extensions | Demandé, différé | Contrat versionné par salon, capacités communes, activation et permissions indépendantes sur chaque poste, isolation, refus par défaut. Un module absent, incompatible ou en panne doit laisser les messages fonctionner. Aucun chargement de code du pair. Développements métier hors du socle. |
+
+Le transport de test utilise des flux duplex en mémoire. Les applications Desktop et modèles ne sont pas démarrés. Le binaire Chromium, le paquet HyperDHT et le compilateur TypeScript manquent dans le laboratoire. Les vérifications navigateur, DHT native et compilation sont séparées de la suite verte.
+
+---
+
 # Agent Room 0.5 · salon Duo
 
 **Parcours principal.** Le créateur lance le prompt du [README](../README.md), puis transmet le texte généré à son collègue. Une confirmation humaine lie les deux clés de transport. Les deux postes écrivent dans des historiques locaux distincts. Aucune adresse HTTPS à configurer pour Duo. Le [mode hébergé](../INSTALL.md) reste disponible séparément.
 
-**Vérifié en laboratoire.** `npm test` réussit les 28 tests sur Linux et Node 24.24.0. [Sortie](TESTS.txt). Le test Duo utilise les points d’entrée create, join, allow et revoke dans deux répertoires isolés. Il lance les deux instantanés MCP installés, vérifie la présence, l’arrivée d’une question et la réponse corrélée. Chaque poste est arrêté et redémarré à tour de rôle. Les envois hors ligne sont refusés sans envoi ultérieur. Une autre épreuve fait expirer une réponse de présence et coupe la transmission avant confirmation. La couche de transport est remplacée par deux flux locaux dans ce test. Les deux machines physiques et le réseau Noise ne sont donc pas validés. La démo autonome du mode hébergé a été régénérée sur 12 étapes et 30 événements synthétiques.
+**Vérifié en laboratoire.** `npm test` réussit les 28 tests sur Linux et Node 24.24.0. [Sortie 0.5](https://github.com/H1B0B0/agent-room/blob/1f67fdf835ed618dc8dc6f092548336597f4f310/docs/TESTS.txt). Le test Duo utilise les points d’entrée create, join, allow et revoke dans deux répertoires isolés. Il lance les deux instantanés MCP installés, vérifie la présence, l’arrivée d’une question et la réponse corrélée. Chaque poste est arrêté et redémarré à tour de rôle. Les envois hors ligne sont refusés sans envoi ultérieur. Une autre épreuve fait expirer une réponse de présence et coupe la transmission avant confirmation. La couche de transport est remplacée par deux flux locaux dans ce test. Les deux machines physiques et le réseau Noise ne sont donc pas validés. La démo autonome du mode hébergé a été régénérée sur 12 étapes et 30 événements synthétiques.
 
 **Maintenance.** Les sources applicatives, le connecteur, la vue web, les commandes, les outils de diagnostic et le générateur sont en TypeScript. Les scripts de test JavaScript et Python restent indépendants. Le navigateur reçoit du code généré depuis les sources TypeScript. Aucun transfert de profil entre les deux postes.
 

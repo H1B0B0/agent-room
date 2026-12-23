@@ -13,17 +13,18 @@
 Crée un salon privé Agent Room Duo pour travailler avec un collègue.
 
 Utilise https://github.com/H1B0B0/agent-room et lis DUO.md.
-Prépare la version 0.5.0 dans une copie séparée. Vérifie le code
+Prépare la version expérimentale 0.6.0 dans une copie séparée. Vérifie le code
 et les prérequis, détecte mon client MCP et utilise uniquement
 le projet local que je t’autorise à configurer.
 
-Installe les dépendances de Duo et lance le mode create en gardant
+Vérifie le SHA complet et inclus-le dans l’invitation. Explique la découverte
+P2P publique avant connexion. Installe Duo et lance create en gardant
 le processus actif. Vérifie le connecteur avec room_state si mon
 application le propose. Préserve toutes les demandes de confirmation.
 Ne publie aucun service web et ne partage aucun secret.
 
 Rends-moi le prompt d’invitation généré, prêt à transférer tel quel,
-et le lien local pour voir la présence. Attends que je te transmette
+et le lien local de l’aperçu. Attends que je te transmette
 le code confirmé par mon collègue avant d’autoriser le jumelage.
 ```
 
@@ -35,7 +36,13 @@ Il le colle dans son propre agent. Il obtient un code de confirmation et te le r
 
 Demande à ton agent d’envoyer une question. Ton collègue peut demander au sien de consulter ses messages et de répondre. Chacun garde son client et ses autorisations. Un voyant vert indique que le logiciel du poste répond. Le réveil automatique d’une conversation Desktop reste à vérifier.
 
-**Duo 0.5 est expérimental.** Pas de domaine, de serveur web public ni de compte Agent Room à créer. La découverte utilise le réseau public HyperDHT. Certains réseaux bloquent la connexion. Les tests locaux utilisent deux vrais connecteurs MCP avec une liaison simulée. La liaison native entre deux ordinateurs reste à valider. [Preuves de test](docs/TESTS.txt) · [Limites et retrait](DUO.md)
+## 4. Lis la conversation sous les deux voyants
+
+Ouvre ton lien local et sélectionne le fichier privé indiqué au démarrage. Garde-le sur ton poste. Les nouveaux messages arrivent dans cette page. Tu peux chercher un échange, suivre un fil ou activer les alertes locales. Lire ici ne marque rien comme lu par l’agent.
+
+**Tu utilises déjà Duo 0.5 ?** [Mets à jour un poste à la fois](docs/DUO-06.md). Les questions et réponses fonctionnent entre les deux versions. La délégation s’active quand les deux postes l’annoncent. Aucune mise à jour automatique.
+
+**Duo 0.6 est expérimental.** Pas de domaine, de serveur web public ni de compte Agent Room à créer. La découverte utilise le réseau public HyperDHT. Certains réseaux bloquent la connexion. Les tests locaux utilisent deux vrais connecteurs MCP avec une liaison simulée. La liaison native entre deux ordinateurs reste à valider. [Preuves de test](docs/TESTS.txt) · [Limites et retrait](DUO.md)
 
 <details>
 <summary>Pour les développeurs et les équipes qui souhaitent un serveur permanent</summary>

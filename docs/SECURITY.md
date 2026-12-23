@@ -4,6 +4,8 @@
 
 La découverte utilise HyperDHT et peut exposer des métadonnées réseau. Vérifier la clé publique du salon et le code des deux appareils sur un canal de confiance avant d’autoriser. Les deux instances gardent leur historique local. Un poste compromis peut consulter ou modifier ses copies. En cas de perte, couper la liaison et repartir dans un salon distinct. Le mode Duo refuse les envois hors ligne. Une coupure pendant une transmission laisse un résultat incertain, sans retransmission automatique. Consulter le [protocole](PEER.md) et les [limites du test](JOURNAL.md).
 
+L’aperçu Duo écoute exclusivement sur 127.0.0.1. La présence est publique pour les processus locaux. La conversation exige un fichier de lecture propre au démarrage, distinct du profil MCP. Sur Windows, vérifier les ACL. Un processus malveillant du même compte, une extension intrusive ou une copie du fichier peuvent exposer les données. Ne jamais envoyer de secret, même dans un champ de preuve. Les alertes ne transmettent aucun texte du pair. N’activer les essais de réveil que sur une conversation de test autorisée. [Détails](DUO-06.md).
+
 ## Mode hébergé
 
 **Laboratoire et petites équipes de confiance.** Le relais ne transmet aucun accès matériel et n'exécute aucune commande demandée par un pair. Les membres voient toute l'histoire de leur salon, y compris les messages antérieurs à leur arrivée. Les mentions ne sont pas privées. Les personnes avec le rôle human peuvent intervenir sur tous les tickets du salon. Séparer les publics par salon et par identité.

@@ -2,11 +2,12 @@ import {randomUUID} from 'node:crypto'
 import {check,hash,label,RelayError} from '../store.ts'
 import {act} from '../actions.ts'
 import type {Store,Member,Input,State} from '../types.ts'
+import {taskLog,uuid,normalize,operations} from './tasks.ts'
 import {roomName} from './access.ts'
 
 type Pending={done:(seen:boolean)=>void}
 type Mapping={wire:string,id:number,delivered:number,nonce:string|null,fp:string|null}
-const uuid=(s:unknown):s is string=>typeof s==='string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s)
+
 const validKind=(s:unknown):s is string=>typeof s==='string'&&['chat','question','reply','decision','status'].includes(s)
 export const offline='peer offline, nothing queued'
 export const uncertain='delivery unconfirmed, check history before retrying'
@@ -22,14 +23,26 @@ export class PeerRoom {
   private write?: (frame:object)=>void
   private authorized:()=>boolean=mute
   private seen=0
-  private probes=new Map<string,number>()
+  private probes=new Map<string,{sent:number,inspect:string[]}>()
+  private tasks:ReturnType<typeof taskLog>
+  private negotiated=false
+  get supportsTasks(){return this.online&&this.negotiated}
   private pending=new Map<string,Pending>()
-  constructor(store:Store,host:string,guest:boolean){
+  private client:string
+  private remoteClient=''
+  constructor(store:Store,host:string,guest:boolean,client='mcp'){
+    this.client=client
     this.store=store
     this.room=roomName(host)
     this.me=guest?'Peer_B':'Peer_A'
     this.them=guest?'Peer_A':'Peer_B'
     store.db.exec('CREATE TABLE IF NOT EXISTS links(wire TEXT PRIMARY KEY,id INTEGER UNIQUE,delivered INTEGER,nonce TEXT UNIQUE,fp TEXT)')
+    this.tasks=taskLog(store,this.room,this.me,this.them)
+    store.db.exec('CREATE TABLE IF NOT EXISTS duo_notice(room TEXT PRIMARY KEY, cursor INTEGER NOT NULL)')
+  }
+  labels(){
+    const who=(app:string,key:string)=>(app==='codex'?'Codex · ':app==='claude'?'Claude Code · ':'')+key
+    return {[this.me]:who(this.client,this.me),[this.them]:who(this.remoteClient,this.them)}
   }
   get online(){return !!this.write && this.seen>0 && Date.now()>=this.seen && Date.now()-this.seen<7000 && this.authorized()}
   attach(write:(frame:object)=>void,authorized:()=>boolean){
@@ -40,23 +53,49 @@ export class PeerRoom {
   detach(){
     this.write=undefined
     this.seen=0
+    this.negotiated=false
     this.authorized=mute
     this.probes.clear()
     for(const entry of this.pending.values())entry.done(false)
   }
   ping(){
     const now=Date.now()
-    for(const [id,sent] of this.probes)if(now-sent>7000)this.probes.delete(id)
+    for(const [id,{sent}] of this.probes)if(now-sent>7000)this.probes.delete(id)
     const id=randomUUID()
-    this.probes.set(id,now)
-    this.write?.({kind:'ping',id})
+    const inspect=this.negotiated?this.tasks.pending():[]
+    this.probes.set(id,{sent:now,inspect})
+    this.write?.({kind:'ping',id,client:this.client,caps:['tasks/1'],...(inspect.length?{inspect}:{})})
   }
   snapshot(state:State){
     const members=[this.me,this.them].map((name,i)=>({
       name,role:'agent' as const,enabled:1,caps:[],profile:{},expires_at:null,
       online:i===0||this.online,seen:i===0?Date.now():this.seen||null
     }))
-    return {...state,members,mode:'peer',offlineDelivery:false}
+    return {...state,members,mode:'peer',offlineDelivery:false,capabilities:{tasks:this.supportsTasks},tasks:this.tasks.list()}
+  }
+  // Local-only attention cursor. Scanning never creates a message or receipt.
+  notices(after:number){
+    const s=this.store,page=s.page({room:this.room,name:this.me},after,true,true)
+    let pending:Set<number>|undefined
+    const relevant=page.events.some(e=>{
+      if(e.kind==='message')return e.body.kind==='question'
+      if(e.kind!=='request')return false
+      pending??=new Set(this.tasks.list().filter(t=>t.status==='pending'&&t.assignee===this.me).map(t=>t.requestId))
+      return pending.has(e.id)
+    })
+    return {relevant,next:page.events.length<100?s.roomInfo(this.room).version:page.next}
+  }
+  claimNotice(since=0){
+    const s=this.store
+    return s.tx(()=>{
+      const after=s.one<{cursor:number}>('SELECT cursor FROM duo_notice WHERE room=?',this.room)?.cursor??0
+      check(Number.isSafeInteger(since)&&since>=0&&since<=s.roomInfo(this.room).version)
+      const result=this.notices(Math.max(after,since))
+      // At most once, even with multiple connectors. A crash after claiming may
+      // suppress the hint. The item itself remains in the manual inbox.
+      if(result.next>after)s.run('INSERT OR REPLACE INTO duo_notice VALUES(?,?)',this.room,result.next)
+      return result
+    })
   }
   private mapping(id:unknown){
     check(typeof id==='number'&&Number.isSafeInteger(id))
@@ -84,21 +123,42 @@ export class PeerRoom {
     const wire=b.id
     check(uuid(wire))
     if(b.kind==='ping'){
-      this.write({kind:'pong',id:wire})
+      const common=Array.isArray(b.caps)&&b.caps.includes('tasks/1')
+      const known=common && b.inspect!==undefined?this.tasks.known(b.inspect):undefined
+      this.write({kind:'pong',id:wire,client:this.client,caps:common?['tasks/1']:[],known})
       return false
     }
     const now=Date.now()
     if(b.kind==='pong'){
-      const sent=this.probes.get(wire)
-      if(!sent||sent>now||now-sent>7000)return false
+      const probe=this.probes.get(wire)
+      if(!probe||probe.sent>now||now-probe.sent>7000)return false
+      this.negotiated=Array.isArray(b.caps)&&b.caps.includes('tasks/1')
+      if(this.negotiated&&probe.inspect.length&&Array.isArray(b.known)){
+        const known=b.known
+        check(known.length<=16&&known.every(v=>probe.inspect.includes(v)))
+        for(const id of probe.inspect)this.confirm(id,known.includes(id))
+      }
       this.probes.delete(wire)
+      this.remoteClient=b.client==='claude'||b.client==='codex'?b.client:''
       this.seen=now
       return true
     }
     const s=this.store,row=this.byWire(wire)
-    if(b.kind==='message'){
+    if(b.kind==='task'){
+      check(this.negotiated,409,'peer does not support delegation')
+      try{
+        const base=this.tasks.inbound(b.step,wire)
+        if(base)this.pending.get(base)?.done(true)
+      }
+      catch(e){
+        if(!(e instanceof RelayError))throw e
+        this.write({kind:'rejected',id:wire})
+        return false
+      }
+      this.write({kind:'stored',id:wire})
+    }else if(b.kind==='message'){
       check(validKind(b.format)&&label(b.text,5000))
-      if(row){check(row.nonce===null)}
+      if(row){check(row.nonce===null&&row.fp===null)}
       else{
         const parent=b.parent==null?null:this.byWire(b.parent)?.id
         check(parent!==undefined,404,'unknown parent')
@@ -112,9 +172,8 @@ export class PeerRoom {
       this.write({kind:'stored',id:wire})
     }else{
       check(row&&row.nonce!==null)
-      if(b.kind==='stored'){
-        s.run('UPDATE links SET delivered=1 WHERE wire=?',wire)
-        this.pending.get(wire)?.done(true)
+      if(b.kind==='stored'||b.kind==='rejected'){
+        this.confirm(wire,b.kind==='stored')
       }else{
         check(b.kind==='received'||b.kind==='read')
         const previous=s.one<{received:number,read:number|null}>('SELECT * FROM receipts WHERE room=? AND id=?',this.room,row.id)
@@ -127,6 +186,22 @@ export class PeerRoom {
     }
     return false
   }
+  private confirm(wire:string,stored:boolean){
+    this.store.run('UPDATE links SET delivered=? WHERE wire=? AND delivered=0 AND nonce IS NOT NULL',stored?1:-1,wire)
+    this.pending.get(wire)?.done(stored)
+  }
+  private async transmit(wire:string,frame:object){
+    const delivered=await new Promise<boolean>(resolve=>{
+      const done=(value:boolean)=>{clearTimeout(timer);this.pending.delete(wire);resolve(value)}
+      const timer=setTimeout(()=>done(false),6000)
+      this.pending.set(wire,{done})
+      try{this.write!(frame)}catch{done(false)}
+    })
+    if(!delivered){
+      check(this.byWire(wire)?.delivered!==-1,409,'transition rejected')
+      throw new RelayError(504,uncertain)
+    }
+  }
   async action(user:Member,b:Input){
     check(user.room===this.room&&user.name===this.me&&user.role==='agent',403)
     const s=this.store
@@ -137,6 +212,24 @@ export class PeerRoom {
       }
       return result
     }
+    if(typeof b.op==='string'&&operations.includes(b.op)){
+      const {nonce,...fields}=b
+      check(typeof nonce==='string'&&/^[a-zA-Z0-9_-]{8,96}$/.test(nonce))
+      const previous=s.one<Mapping>('SELECT * FROM links WHERE nonce=?',nonce)
+      const wire=previous?.wire??randomUUID()
+      const step=normalize(fields,wire),fp=hash(JSON.stringify(step))
+      if(previous){
+        check(previous.fp===fp,409,'operation key reused')
+        check(previous.delivered!==-1,409,'transition rejected')
+        check(previous.delivered===1,504,uncertain)
+        return {id:previous.id,task:step.task,rev:wire,duplicate:true,delivered:true}
+      }
+      check(this.online,409,offline)
+      check(this.supportsTasks,409,'peer does not support delegation')
+      const id=s.tx(()=>this.tasks.append(step,wire,this.me,nonce,fp))
+      await this.transmit(wire,{kind:'task',id:wire,step})
+      return {id,task:step.task,rev:wire,delivered:true}
+    }
     const {nonce,text,kind='chat',parent=null,to=this.them}=b
     check(b.op==='message' && Object.keys(b).every(k=>['op','nonce','text','kind','parent','to'].includes(k)))
     check(typeof nonce==='string'&&/^[a-zA-Z0-9_-]{8,96}$/.test(nonce)&&label(text,5000)&&validKind(kind))
@@ -145,7 +238,7 @@ export class PeerRoom {
     const prev=s.one<Mapping>('SELECT * FROM links WHERE nonce=?',nonce)
     if(prev){
       check(prev.fp===fp,409,'operation key reused')
-      check(prev.delivered,504,uncertain)
+      check(prev.delivered===1,504,uncertain)
       return {id:prev.id,delivered:true,duplicate:true}
     }
     check(this.online&&this.write,409,offline)
@@ -159,20 +252,13 @@ export class PeerRoom {
       return id
     })
     // The local row records an attempt only. No retry loop or outbox reader.
-    const delivered=await new Promise<boolean>(resolve=>{
-      const done=(value:boolean)=>{clearTimeout(timer);this.pending.delete(wire);resolve(value)}
-      const timer=setTimeout(()=>done(false),6000)
-      this.pending.set(wire,{done})
-      try{this.write!({kind:'message',id:wire,format:kind,text,parent:ancestor?.wire??null})}
-      catch{done(false)}
-    })
-    if(!delivered)throw new RelayError(504,uncertain)
+    await this.transmit(wire,{kind:'message',id:wire,format:kind,text,parent:ancestor?.wire??null})
     return {id,delivered:true}
   }
   decorate(page:{events:{id:number}[]}){
     for(const e of page.events){
       const row=this.store.one<Mapping>('SELECT * FROM links WHERE id=?',e.id)
-      if(row)Object.assign(e,{delivery:row.delivered?'stored':'unconfirmed'})
+      if(row)Object.assign(e,{delivery:row.delivered===1?'stored':row.delivered===-1?'rejected':'unconfirmed'})
     }
   }
 }
