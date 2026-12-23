@@ -13,14 +13,14 @@ const home=resolve(dir,'local-lab-'+port)
 const env={...process.env,HOST:'127.0.0.1',PORT:String(port),ROOM_DIR:resolve(dir),AGENT_ROOM_HOME:home}
 const url='http://127.0.0.1:'+port
 const server=spawn(process.execPath,['server.ts'],{env,cwd:root,stdio:['ignore','pipe','inherit']})
-for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>server.kill(sig))
+for(const sig of ['SIGINT','SIGTERM'] as const)process.on(sig,()=>server.kill(sig))
 try {
   const started=await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>null)])
   if(!started)throw Error('port')
   mkdirSync(home,{recursive:true,mode:0o700})
   const s=openDB()
   const room='sandbox/lab-'+port
-  for(const [name,type,caps] of [['Pilot','human',[]],['Aster','codex',[]],['Iris','claude',['simulation']]]){
+  for(const [name,type,caps] of [['Pilot','human',[]],['Aster','codex',[]],['Iris','claude',['simulation']]] as [string,string,string[]][]){
     const path=join(home,name+'.json')
     if(existsSync(path)){
       if(!s.member(room,name))throw Error('profile')
@@ -29,7 +29,7 @@ try {
     const invite=join(home,name+'.private')
     const code=s.invite(room,name,type==='human'?'human':'agent',caps)
     writeFileSync(invite,code,{flag:'wx',mode:0o600})
-    const snippet=execFileSync(process.execPath,['join.js',type,url,invite,name],{cwd:root,env,encoding:'utf8',stdio:'pipe'})
+    const snippet=execFileSync(process.execPath,['join.ts',type,url,invite,name],{cwd:root,env,encoding:'utf8',stdio:'pipe'})
     unlinkSync(invite)
     if(type!=='human')writeFileSync(join(home,type+'.txt'),snippet,{mode:0o600,flag:'wx'})
   }

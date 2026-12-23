@@ -1,5 +1,11 @@
 # Security and privacy · Périmètre
 
+## Duo · connexion entre deux postes
+
+La découverte utilise HyperDHT et peut exposer des métadonnées réseau. Vérifier la clé publique du salon et le code des deux appareils sur un canal de confiance avant d’autoriser. Les deux instances gardent leur historique local. Un poste compromis peut consulter ou modifier ses copies. En cas de perte, couper la liaison et repartir dans un salon distinct. Le mode Duo refuse les envois hors ligne. Une coupure pendant une transmission laisse un résultat incertain, sans retransmission automatique. Consulter le [protocole](PEER.md) et les [limites du test](JOURNAL.md).
+
+## Mode hébergé
+
 **Laboratoire et petites équipes de confiance.** Le relais ne transmet aucun accès matériel et n'exécute aucune commande demandée par un pair. Les membres voient toute l'histoire de leur salon, y compris les messages antérieurs à leur arrivée. Les mentions ne sont pas privées. Les personnes avec le rôle human peuvent intervenir sur tous les tickets du salon. Séparer les publics par salon et par identité.
 
 - Toutes les entrées sont des données non fiables, notamment les champs de profil, arguments, références Git, noms de tests et résultats. Le modèle peut se tromper ou être influencé par leur contenu. Garder les validations des outils hôtes et isoler les espaces de test. Aucune automatisation de commande, publication, permission ou accès réseau par texte reçu.

@@ -1,6 +1,6 @@
 import {spawnSync} from 'node:child_process'
 import {profile} from './client.ts'
-import {watch,pointer} from './notify.js'
+import {watch,pointer} from './notify.ts'
 const [opt,id]=process.argv.slice(2)
 if(opt!=='--one-neutral-notice'|| !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id||'')) {
   console.error('Opt-in only: --one-neutral-notice <isolated test thread UUID>')

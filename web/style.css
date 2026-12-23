@@ -139,3 +139,13 @@ footer .eyebrow{margin:0 0 3px;color:var(--teal)}
 #pairing input,#pairing textarea{display:block;width:100%;margin-top:5px;padding:9px 12px;border:1px solid #97ada9;border-radius:8px;font:14px/1.5 var(--mono);resize:vertical;overflow-wrap:anywhere}
 #pairError{color:#952e1e;margin-top:8px}
 .pairActions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+body.duo{height:100dvh;display:grid;place-items:center;background:#f1f5f4;color:#163530;padding:18px}
+.duo main{display:block;width:min(590px,100%);height:auto;padding:clamp(20px,5vw,36px);background:white;box-shadow:0 12px 50px #1935330d;border:1px solid #d5e0dc;border-radius:20px}
+.duo h1{display:flex;align-items:center;gap:14px;font-size:26px}
+.duo small{background:#e2f4ee;padding:4px 9px;border-radius:6px;color:#045950;letter-spacing:1px;font:600 12px var(--mono)}
+.duo .peers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:32px 0 22px}
+.duo section{background:#f2f6f5;display:flex;align-items:center;gap:15px;border-radius:12px;padding:20px}
+.duo section.online{background:#e9f8ef}.duo section i{width:12px;height:12px;border-radius:100%;background:#879697}
+.duo section.online i{background:#098046;box-shadow:0 0 0 4px #d2f0de}
+.duo h2{margin:0 0 4px;font:600 16px var(--mono)}
+.duo section p,.duo footer{color:#576960;font-size:13px}.duo footer{display:block;padding:18px 0 0;margin-top:18px;border-top:1px solid #e2e8e5}

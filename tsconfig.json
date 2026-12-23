@@ -10,5 +10,6 @@
     "erasableSyntaxOnly":true,
     "skipLibCheck":true
   },
-  "include":["./*.ts"]
+  "include":["./*.ts","./web/*.ts","./duo/*.ts"],
+  "exclude":["./bench.ts","./demo.ts","./duo/native.test.ts"]
 }

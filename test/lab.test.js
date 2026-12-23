@@ -19,7 +19,7 @@ test('one-command local lab entry point and restart, three unique profiles and t
   try {
     let identity
     for(let i=0;i<2;i++){
-      const child=spawn(process.execPath,['lab.js'],{env:{PATH:process.env.PATH,HOME:dir,ROOM_DIR:dir,PORT:port},
+      const child=spawn(process.execPath,['lab.ts'],{env:{PATH:process.env.PATH,HOME:dir,ROOM_DIR:dir,PORT:port},
         stdio:['ignore','pipe','inherit']})
       try {
         const [output]=await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>['failed'])])

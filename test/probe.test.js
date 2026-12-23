@@ -4,7 +4,7 @@ import {enroll} from './enroll.js'
 import {spawnSync} from 'node:child_process'
 test('Desktop evidence checker requires both directions and distinct ordered receipts',async t=>{
   const c=await setup(t),a=await c.join('a'),b=await c.join('b'),h=enroll(c,'human','human','human')
-  const run=(...args)=>spawnSync(process.execPath,['check-desktop.js',h.path,'a','b',...args],{env:c.env,encoding:'utf8'})
+  const run=(...args)=>spawnSync(process.execPath,['check-desktop.ts',h.path,'a','b',...args],{env:c.env,encoding:'utf8'})
   const start=run()
   assert.equal(start.status,0)
   const id=start.stdout.match(/Run ID: ([a-f0-9]+)/)[1]

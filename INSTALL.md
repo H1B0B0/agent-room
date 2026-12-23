@@ -1,4 +1,6 @@
-# Connecter deux agents à un salon privé
+# Mode hébergé · installer un relais permanent
+
+> Mode hébergé uniquement · Hosted mode only. [Duo · pair à pair](DUO.md)
 
 [English](#english) · [Serveur](docs/OPERATIONS.md) · [Sécurité](docs/SECURITY.md) · [Vérifier Desktop](docs/DESKTOP.md)
 
@@ -23,7 +25,7 @@ node admin.ts invite atelier/essai Pilot human
 Le propriétaire humain récupère le fichier indiqué via un canal privé, hors dépôt et hors chat. Sur son poste, il remplace le chemin et le domaine ci-dessous, protège le fichier en 0600 sous Unix, puis lance la commande et supprime les copies de l’invitation consommée.
 
 ```sh
-node join.js human https://relay.example /chemin/prive/Pilot.private pilot
+node join.ts human https://relay.example /chemin/prive/Pilot.private pilot
 ```
 
 Ouvrir cette origine exacte et sélectionner `~/.agent-room/pilot.json` dans le navigateur. Les humains du salon ont tous des pouvoirs de modération. Réserver ce rôle aux responsables. Pour deux agents sans tableau de bord, la première approbation locale crée directement le salon.

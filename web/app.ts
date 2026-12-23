@@ -1,26 +1,39 @@
+import type {State,RoomEvent,Job,Frame,Page} from '../types.ts'
+type View='all'|'decisions'|'audit'|'ticket'|'thread'
+type Child=Node|string
+type Fields={
+  file:HTMLInputElement, seek:HTMLInputElement,device:HTMLInputElement,
+  fingerprint:HTMLTextAreaElement, capabilities:HTMLInputElement, text:HTMLTextAreaElement,
+  target:HTMLSelectElement,kind:HTMLSelectElement,pairing:HTMLDialogElement,
+  post:HTMLButtonElement,approve:HTMLButtonElement,prev:HTMLButtonElement,next:HTMLButtonElement
+}
 (()=>{
 'use strict'
-const replay = null
-const $=id=>document.getElementById(id)
-const node=(tag,cls,...contents)=>{
+const replay = JSON.parse('null') as Frame[] | null
+function $<K extends string>(id:K):K extends keyof Fields ? Fields[K] : HTMLElement {
+  const el=document.getElementById(id)
+  if(!el)throw Error('Missing layout control: '+id)
+  return el as K extends keyof Fields ? Fields[K] : HTMLElement
+}
+const node=<T extends keyof HTMLElementTagNameMap>(tag:T,cls="",...contents:Child[])=>{
   const e=document.createElement(tag)
   if(cls)e.className=cls
   e.append(...contents)
   return e
 }
-const div=(cls,...args)=>node('div',cls,...args)
-const span=(text,cls)=>node('span',cls,text)
-const bold=text=>node('b','',text)
-const btn=(text,run,cls='link')=>{
+const div=(cls:string,...args:Child[])=>node('div',cls,...args)
+const span=(text:string,cls="")=>node('span',cls,text)
+const bold=(text:string)=>node('b','',text)
+const btn=(text:string,run:()=>unknown,cls='link')=>{
   const e=node('button',cls,text)
   e.onclick=run
   return e
 }
-const pill=(text,cls='')=>span(text,'pill '+cls)
-const row=(key,value)=>div('row',span(key),bold(value))
-const time=ts=>new Date(ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
-const when=ts=>new Date(ts).toLocaleString('fr-FR')
-const names={drop:'Ticket annulé',message:'Message',chat:'Message',question:'Question',decision:'Décision',reply:'Réponse',profile:'Profil',
+const pill=(text:string,cls='')=>span(text,'pill '+cls)
+const row=(key:string,value:string)=>div('row',span(key),bold(value))
+const time=(ts:number)=>new Date(ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})
+const when=(ts:number)=>new Date(ts).toLocaleString('fr-FR')
+const names:Record<string,string>={drop:'Ticket annulé',message:'Message',chat:'Message',question:'Question',decision:'Décision',reply:'Réponse',profile:'Profil',
   claim:'Ticket ouvert',plan:'Plan proposé',feedback:'Avis',resolve:'Arbitrage',progress:'Avancement',finish:'Terminé',
   test:'Test délégué',help:'Aide',review:'Revue',handoff:'Passation Git',request:'Demande',accept:'Accepté',decline:'Refus',
   cancel:'Annulation',result:'Résultat',transfer:'Code repris',escalation:'Échéance dépassée',control:'Contrôle humain',
@@ -29,16 +42,17 @@ const names={drop:'Ticket annulé',message:'Message',chat:'Message',question:'Qu
   requested:'Demandé',accepted:'Accepté',declined:'Refusé',cancelled:'Annulé',expired:'Expiré',approved:'Validé',
   diverged:'Désaccord',revise:'À réviser',pending:'En attente',overridden:'Arbitré',provided:'Transmis',status:'Statut',
   completed:'Terminé',transferred:'Transféré'}
-const tr=v=>Object.hasOwn(names,v)?names[v]:v
-let state,events=[],token='',selected='',mode='all',root=0,parent=null,cursor=0,scene=0,timer=null,connected=false
-const isDecision=e=>['feedback','resolve','drop','decline','result','transfer','cancel','escalation','control','finish'].includes(e.kind)||e.body.kind==='decision'
-const chatter=e=>!['invite','approve','renew','profile','receipt','joined'].includes(e.kind)
-const avatar=name=>{
+const tr=(v="")=>Object.hasOwn(names,v)?names[v]:v
+let state:State,events:RoomEvent[]=[],token='',selected='',mode:View='all',root=0
+let parent:RoomEvent|null=null,cursor=0,scene=0,timer:ReturnType<typeof setInterval>|null=null,connected=false
+const isDecision=(e:RoomEvent)=>['feedback','resolve','drop','decline','result','transfer','cancel','escalation','control','finish'].includes(e.kind)||e.body.kind==='decision'
+const chatter=(e:RoomEvent)=>!['invite','approve','renew','profile','receipt','joined'].includes(e.kind)
+const avatar=(name:string)=>{
   const i=state.members.findIndex(m=>m.name===name)
   return div('avatar '+(i<0||state.members[i]?.role==='human'?'owner':i%2?'alt':''),name.slice(0,2).toUpperCase())
 }
-const lookup=ticket=>state.jobs.find(j=>j.ticket===ticket)
-const focus=(view,ticket='',thread=0)=>{
+const lookup=(ticket?:string)=>state.jobs.find(j=>j.ticket===ticket)
+const focus=(view:View,ticket='',thread=0)=>{
   mode=view;selected=ticket;root=thread
   clearReply()
   paint(true)
@@ -47,7 +61,7 @@ const selectedJob=()=>lookup(selected)||lookup(events.findLast(e=>e.body.ticket)
 function navigation(){
   const views=$('views')
   views.replaceChildren()
-  for(const [key,icon,label,filter] of [['all','#','Conversation',chatter],['decisions','◇','Décisions',isDecision],['audit','≡','Journal',()=>true]]){
+  for(const [key,icon,label,filter] of [['all','#','Conversation',chatter],['decisions','◇','Décisions',isDecision],['audit','≡','Journal',()=>true]] as const){
     const button=btn('',()=>focus(key),mode===key?'selected':'')
     button.append(span(icon,'symbol'),label,span(String(events.filter(filter).length),'count'))
     views.append(button)
@@ -58,7 +72,7 @@ function navigation(){
     const info=node('details','',node('summary','',m.role==='human'?'Humain':p.client||'Agent'),
       div('meta',[p.model,p.machine,p.pace,p.expertise,p.focus,...m.caps].filter(Boolean).join(' · ')),
       div('meta',m.seen?'Vu le '+when(m.seen):'Aucune activité'))
-    return div('person',a,div('',bold(m.name),div('meta',!m.enabled?'Révoqué':m.online?tr(p.status||'available'):'Hors ligne'),info))
+    return div('person',a,div('',bold(m.name),div('meta',!m.enabled?'Accès inactif':m.online?tr(p.status||'available'):'Hors ligne'),info))
   }))
   $('tickets').replaceChildren(...state.jobs.map(j=>{
     const b=btn('',()=>focus('ticket',j.ticket),'job '+(j.ticket===selected?'selected':''))
@@ -106,7 +120,7 @@ function detail() {
       div('fine',state.rounds+' tours de revue · '+state.depth+' messages / fil · '+state.burst+' événements / min'))
     controls.append(btn('Ajouter un agent',()=>{
       $('scope').textContent=state.room
-      for(const field of ['device','fingerprint','capabilities'])$(field).value=''
+      for(const field of ['device','fingerprint','capabilities'] as const)$(field).value=''
       $('pairError').textContent=''
       $('pairing').showModal()
       $('device').focus()
@@ -126,23 +140,23 @@ function detail() {
     if(['diverged','revise','pending'].includes(j?.plan?.state))controls.append(btn('Arbitrer le plan',()=>explain('resolve',j)))
   }
 }
-function explain(op,j,request){
+function explain(op:string,j:Job,request?:number){
   const reason=prompt(op==='resolve'?'Autoriser la poursuite malgré la revue. Motif ?':'Motif d’annulation ?')
   if(reason?.trim())void write(op,{ticket:j.ticket,rev:j.rev,request,reason})
 }
-function describe(e){
+function describe(e:RoomEvent){
   const b=e.body
-  if(e.kind==='receipt')return (b.state==='read'?'Lu':'Reçu')+' · '+b.ids.map(v=>'#'+v).join(', ')
+  if(e.kind==='receipt')return (b.state==='read'?'Lu':'Reçu')+' · '+(b.ids??[]).map(v=>'#'+v).join(', ')
   if(e.kind==='control')return b.paused?'Salon en pause':'Salon actif · '+b.rounds+' tours de revue'
-  if(e.kind==='transfer')return 'Code repris par @'+b.owner+' au commit '+b.sha.slice(0,10)+'.'
+  if(e.kind==='transfer')return 'Code repris par @'+b.owner+' au commit '+b.sha?.slice(0,10)+'.'
   if(e.kind==='accept')return 'Demande de '+tr(b.kind).toLowerCase()+' acceptée.'
   if(e.kind==='feedback')return tr(b.state)+' · '+b.reason
   if(e.kind==='result')return tr(b.outcome)+' · '+b.summary
   return b.text||b.note||b.reason||b.title||b.context||b.name||[b.client,b.model,tr(b.status)].filter(Boolean).join(' · ')
 }
-function eventCard(e) {
+function eventCard(e:RoomEvent) {
   const b=e.body, human=!replay&&state.role==='human'
-  const tag=['request','message'].includes(e.kind)?b.kind:e.kind
+  const tag=['request','message'].includes(e.kind)?b.kind??e.kind:e.kind
   const head=div('author',bold(e.actor),pill(tr(tag),isDecision(e)?'green':e.kind==='request'?'violet':''))
   if(b.ticket)head.append(btn(b.ticket,()=>focus('ticket',b.ticket),'link ticketId'))
   const stamp=span(time(e.ts),'time')
@@ -198,20 +212,20 @@ function paint(jump=false) {
 $('reset').onclick=()=>focus('all')
 $('leave').onclick=()=>location.reload()
 
-function showError(message) {
+function showError(message:string) {
   $('warn').hidden=false
   $('warn').textContent=message
   setTimeout(()=>$('warn').hidden=true,6000)
 }
-async function request(path,data) {
+async function request<T=unknown>(path:string,data?:object):Promise<T> {
   const r=await fetch(path,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
     body:data?JSON.stringify(data):undefined,redirect:'error',signal:AbortSignal.timeout(30000)})
   if(!r.ok)throw Object.assign(Error(),{status:r.status})
   return r.json()
 }
-async function write(op,data){
+async function write(op:string,data:object){
   try{await request('/act',{...data,op,nonce:crypto.randomUUID()});return true}
-  catch(e){showError(e.status===409?'Conflit. Actualisez le ticket.':'Envoi incertain ou refusé. Vérifiez le journal avant de réessayer.');return false}
+  catch(e){showError((e as {status?:number}).status===409?'Conflit. Actualisez le ticket.':'Envoi incertain ou refusé. Vérifiez le journal avant de réessayer.');return false}
 }
 $('dismiss').onclick=()=>$('pairing').close()
 $('approve').onclick=async()=>{
@@ -229,7 +243,7 @@ $('approve').onclick=async()=>{
   }else $('pairError').textContent='Accès non confirmé. Vérifiez le journal, le nom et les autorisations en attente.'
   $('approve').disabled=false
 }
-function startReply(e){
+function startReply(e:RoomEvent){
   parent=e
   $('reply').hidden=false
   $('reply').replaceChildren('Réponse à '+e.actor+' · #'+e.id+' ',btn('Annuler',clearReply))
@@ -261,8 +275,8 @@ async function follow(){
   let delay=1000
   while(token){
     try{
-      const data=await request('/events?after='+cursor+'&wait='+(connected?18000:0))
-      const snapshot=await request('/state')
+      const data=await request<Page>('/events?after='+cursor+'&wait='+(connected?18000:0))
+      const snapshot=await request<State>('/state')
       const first=!connected
       const changed=data.events.length || first || state.version!==snapshot.version
       state=snapshot
@@ -270,9 +284,9 @@ async function follow(){
       for(const e of data.events){
         events.push(e)
         if(e.target===state.name && !e.received)received.push(e.id)
-        if(e.kind==='receipt')for(const id of e.body.ids){
+        if(e.kind==='receipt')for(const id of e.body.ids??[]){
           const original=events.find(x=>x.id===id)
-          if(original)original[e.body.state]=e.ts
+          if(original && (e.body.state==='received'||e.body.state==='read'))original[e.body.state]=e.ts
         }
       }
       cursor=data.next
@@ -282,7 +296,7 @@ async function follow(){
       else navigation()
       if(received.length)await write('received',{ids:received})
     }catch(e){
-      if(e.status===401){location.reload();return}
+      if((e as {status?:number}).status===401){location.reload();return}
       connected=false
       paint()
       await new Promise(resolve=>setTimeout(resolve,delay))
@@ -296,10 +310,10 @@ function enter(){
 }
 $('file').onchange=async()=>{
   try{
-    const p=JSON.parse(await $('file').files[0].text())
+    const p=JSON.parse(await $('file').files![0].text())
     if(p.role!=='human'||p.url!==location.origin||!/^[a-zA-Z0-9_-]{43}$/.test(p.token))throw Error()
     token=p.token
-    state=await request('/state')
+    state=await request<State>('/state')
     if(state.role!=='human')throw Error()
     enter()
     void follow()
@@ -313,16 +327,16 @@ if(replay){
   enter()
   $('replay').hidden=false
   const last=replay.length-1,seek=$('seek')
-  seek.max=last
+  seek.max=String(last)
   function stop(){
-    clearInterval(timer)
+    if(timer)clearInterval(timer)
     timer=null
     $('play').textContent=scene===last?'Rejouer':'Lire'
   }
-  function show(n){
+  function show(n:number){
     scene=Math.max(0,Math.min(last,n))
-    seek.value=scene
-    const frame=replay[scene]
+    seek.value=String(scene)
+    const frame=replay![scene]
     state=frame.state
     events=frame.events
     $('index').textContent='Étape '+(scene+1)+' / '+(last+1)
@@ -331,7 +345,7 @@ if(replay){
     $('next').disabled=scene===last
     if(!timer||scene===last)stop()
     focus('all')
-    $('detail').parentElement.scrollTop=0
+    $('detail').parentElement!.scrollTop=0
   }
   $('play').onclick=()=>{
     if(timer){stop();return}

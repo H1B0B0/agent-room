@@ -38,7 +38,7 @@ function init(html,script,globals={}){
   return nodes
 }
 test('DOM double · offline scenario, navigation, decisions and threads',()=>{
-  const html=readFileSync('agent-room-demo-v0.4.html','utf8')
+  const html=readFileSync('agent-room-demo-v0.5.html','utf8')
   const ui=init(html,html.match(/<script>([\s\S]+)<\/script>/)[1])
   assert.match(ui.index.textContent,/12 \/ 12/)
   assert.match(ui.detail.textContent,/matériel non validé/)

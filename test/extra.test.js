@@ -1,7 +1,7 @@
 import test from 'node:test'
 import {setup,assert,room} from './env.js'
 import {attention} from '../attention.ts'
-import {pointer} from '../notify.js'
+import {pointer} from '../notify.ts'
 import {enroll} from './enroll.js'
 import {join} from 'node:path'
 import {writeFileSync} from 'node:fs'
@@ -39,7 +39,7 @@ test('opt-in queue simulator sees one constant notice, never peer content, profi
   const thread='00000000-0000-0000-0000-000000000001'
   // PATH contains only this stub. No real CLI, user session or model can be reached.
   writeFileSync(join(c.dir,'codex'),'#!/bin/sh\n[ "$#" = 5 ] && [ "$1" = queue ] && [ "$2" = --thread ] && [ "$3" = "'+thread+'" ] && [ "$4" = --message ] && [ "$5" = "'+pointer+'" ] && [ -z "$AGENT_ROOM_CONFIG" ] || exit 3\n',{mode:0o700})
-  const run=args=>spawnSync(process.execPath,['codex-watch.js',...args],{env:{...c.env,PATH:c.dir,AGENT_ROOM_CONFIG:device.path},timeout:18000,encoding:'utf8'})
+  const run=args=>spawnSync(process.execPath,['codex-watch.ts',...args],{env:{...c.env,PATH:c.dir,AGENT_ROOM_CONFIG:device.path},timeout:18000,encoding:'utf8'})
   assert.equal(run([thread]).status,2)
   const queued=run(['--one-neutral-notice',thread])
   assert.equal(queued.status,0)

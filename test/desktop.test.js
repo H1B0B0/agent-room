@@ -3,13 +3,13 @@ import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {setup,assert} from './env.js'
 import {origin} from '../client.ts'
-import {pointer} from '../notify.js'
+import {pointer} from '../notify.ts'
 
 import {enroll} from './enroll.js'
 async function mcp(t,c,name,type,channel=false) {
   const {path,p,snippet,env}=enroll(c,type,name)
-  assert.ok(snippet.includes(path) && snippet.includes('connector.js'))
-  const child=spawn(process.execPath,['connector.js'],{env:{...env,AGENT_ROOM_CONFIG:path,AGENT_ROOM_CLAUDE_CHANNEL:channel?'1':'0'}})
+  assert.ok(snippet.includes(path) && snippet.includes('connector.ts'))
+  const child=spawn(process.execPath,['connector.ts'],{env:{...env,AGENT_ROOM_CONFIG:path,AGENT_ROOM_CLAUDE_CHANNEL:channel?'1':'0'}})
   t.after(()=>child.kill())
   const pending=new Map(),notices=[]
   let id=0

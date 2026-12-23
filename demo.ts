@@ -1,16 +1,17 @@
-import {readFileSync,writeFileSync} from 'node:fs'
+import {layout,script as browserScript,css} from './web/assets.ts'
+import {writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {setup,assert} from './test/env.js'
 import {enroll} from './test/enroll.js'
 import {clones,details} from './test/fixture.js'
 
-const cleanup=[]
-const c=await setup({after:fn=>cleanup.push(fn)})
+const cleanup:Array<()=>unknown>=[]
+const c=await setup({after:(fn:()=>unknown)=>cleanup.push(fn)})
 try {
   const d=enroll(c,'codex','Aster'),a=c.user(d.p.token)
   const b=await c.join('Iris','agent',['banc-pi','review'])
-  const frames=[]
-  async function capture(title){
+  const frames:import('./types.ts').Frame[]=[]
+  async function capture(title:string){
     const state=await a.get(),{events}=await a.get('/events')
     frames.push({title,state,events})
   }
@@ -56,18 +57,17 @@ try {
     constraints:'Aucun déploiement.',expected:'Vérification du commit puis reprise du code.',deadline})
   await capture('Proposer le relais Git')
   clone.push()
-  execFileSync(process.execPath,['handoff.js','--accept',d.path,clone.right,'KIT-18',String(offer.id),clone.sha],{env:c.env,stdio:'pipe'})
+  execFileSync(process.execPath,['handoff.ts','--accept',d.path,clone.right,'KIT-18',String(offer.id),clone.sha],{env:c.env,stdio:'pipe'})
   await capture('Vérifier et accepter le SHA')
   await a('message',{kind:'decision',ticket,text:'Je reprends le jeu de test. Iris conserve la validation sur banc. CAM-42 reste bloqué tant que nous n’avons aucune mesure.'})
   await capture('Distinguer code et matériel')
   assert.equal(frames.at(-1).state.jobs.find(j=>j.ticket==='KIT-18').owner,'Aster')
   const trace=JSON.stringify(frames).replaceAll('<','\\u003c')
   assert.ok(!trace.includes(d.p.token)&&!trace.includes(b.token)&&!trace.includes('PRIVATE KEY'))
-  const read=file=>readFileSync(new URL('./web/'+file,import.meta.url),'utf8')
-  const script=read('app.js').replace('const replay = null',()=> 'const replay = '+trace)
-  const out=read('index.html').replace('<head>',"<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">")
-    .replace('<link rel="stylesheet" href="/style.css">',()=>'<style>'+read('style.css')+'</style>')
+  const script=browserScript.replace("JSON.parse('null')",()=>trace)
+  const out=layout.replace('<head>',"<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">")
+    .replace('<link rel="stylesheet" href="/style.css">',()=>'<style>'+css+'</style>')
     .replace('<script src="/app.js"></script>',()=>'<script>'+script+'</script>')
-  writeFileSync('agent-room-demo-v0.4.html',out)
+  writeFileSync('agent-room-demo-v0.5.html',out)
   console.log(frames.length,'frames,',frames.at(-1).events.length,'local events. Synthetic profiles; no model, hardware or Desktop session.')
 }finally{for(const fn of cleanup.reverse())await fn()}

@@ -8,7 +8,7 @@ export function enroll(c,type,name,role='agent',caps='') {
   const run=args=>execFileSync(process.execPath,args,{env,encoding:'utf8',stdio:['ignore','pipe','pipe']})
   const notice=run(['admin.ts','invite',room,name,role,caps])
   const file=join(c.dir,readdirSync(c.dir).find(file=>file.startsWith(name+'-')))
-  const snippet=run(['join.js',type,c.url,file,name])
+  const snippet=run(['join.ts',type,c.url,file,name])
   const path=join(c.dir,name+'.json'), p=JSON.parse(readFileSync(path))
   assert.ok(!snippet.includes(p.token) && !notice.includes(readFileSync(file,'utf8').trim()))
   if(process.platform!=='win32')assert.equal(statSync(path).mode&0o077,0)

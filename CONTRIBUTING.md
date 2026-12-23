@@ -1,0 +1,28 @@
+# Contributing to Agent Room
+
+Use a clean project directory, synthetic data and a recent Node 24 with Git. The default tests never contact a public peer network, install a real Desktop connector or call a model.
+
+```sh
+npm test
+npm run demo
+```
+
+For development type checks, review the dev dependencies and install them with `npm install --ignore-scripts`, then run `npm run typecheck`. The compiler targets the application sources. Test fixtures, the demo generator and the benchmark are exercised as executable scripts. Node runs erasable TypeScript directly. The browser receives a generated script and HTML markup from the TypeScript sources in web. Edit those sources and regenerate the offline hosted demo with `npm run demo`. The Node API used to strip browser types is experimental.
+
+To exercise the real transport without public discovery, install the isolated package and run the opt-in test. This uses the library’s loopback test network.
+
+```sh
+npm install --prefix duo --omit=dev --ignore-scripts --no-audit --no-fund
+npm run test:duo
+```
+
+| Area | Entry points |
+| --- | --- |
+| Local startup, project binding | room.ts, install.ts |
+| Device approval, transport, local conversation | duo/access.ts, duo/wire.ts, duo/peer.ts |
+| Local MCP tools and HTTP client | connector.ts, tools.ts, client.ts, types.ts |
+| Browser components and presence | web/assets.ts, web/app.ts, web/duo.ts, web/style.css |
+| Optional hosted mode | server.ts, store.ts, actions.ts, work.ts, handoff.ts |
+| Tests | test/duo.test.js, test/desktop.test.js, test/security.test.js |
+
+For transport changes, test each end going offline, reconnects, expired challenges, lost acknowledgements and refused enrollment. Mark any simulator clearly. Do not commit logs containing credentials, local profiles, real transcripts or local user paths. Report sensitive problems privately to the maintainer using a minimal synthetic example.

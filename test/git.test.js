@@ -16,7 +16,7 @@ test('two clones · unpublished blocked, moving branch, signed exact SHA, replay
   const offer={ticket,kind:'handoff',to:'b',context:'fixture only',constraints:'no checkout',
     expected:'read',deadline:Date.now()+60000,rev:1,git:{...details(sha,'a'),ref:'--upload-pack=ignored'}}
   const {id}=await a('request',offer)
-  const accept=ref=>spawnSync(process.execPath,['handoff.js','--accept',device.path,right,ticket,String(id),ref],{env:c.env,encoding:'utf8'})
+  const accept=ref=>spawnSync(process.execPath,['handoff.ts','--accept',device.path,right,ticket,String(id),ref],{env:c.env,encoding:'utf8'})
   await b('accept',{ticket,rev:2,request:id},403)
   await b('transfer',{ticket,rev:2,request:id,signature:'invalid'},403)
   assert.equal(accept(sha).status,1)

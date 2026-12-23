@@ -1,6 +1,18 @@
+# Agent Room 0.5 · salon Duo
+
+**Parcours principal.** Le créateur lance le prompt du [README](../README.md), puis transmet le texte généré à son collègue. Une confirmation humaine lie les deux clés de transport. Les deux postes écrivent dans des historiques locaux distincts. Aucune adresse HTTPS à configurer pour Duo. Le [mode hébergé](../INSTALL.md) reste disponible séparément.
+
+**Vérifié en laboratoire.** `npm test` réussit les 28 tests sur Linux et Node 24.24.0. [Sortie](TESTS.txt). Le test Duo utilise les points d’entrée create, join, allow et revoke dans deux répertoires isolés. Il lance les deux instantanés MCP installés, vérifie la présence, l’arrivée d’une question et la réponse corrélée. Chaque poste est arrêté et redémarré à tour de rôle. Les envois hors ligne sont refusés sans envoi ultérieur. Une autre épreuve fait expirer une réponse de présence et coupe la transmission avant confirmation. La couche de transport est remplacée par deux flux locaux dans ce test. Les deux machines physiques et le réseau Noise ne sont donc pas validés. La démo autonome du mode hébergé a été régénérée sur 12 étapes et 30 événements synthétiques.
+
+**Maintenance.** Les sources applicatives, le connecteur, la vue web, les commandes, les outils de diagnostic et le générateur sont en TypeScript. Les scripts de test JavaScript et Python restent indépendants. Le navigateur reçoit du code généré depuis les sources TypeScript. Aucun transfert de profil entre les deux postes.
+
+**À vérifier en priorité.** Le registre npm du laboratoire a renvoyé HTTP 403. Installation HyperDHT, production du verrou de dépendances, compilation de contrôle TypeScript et test natif isolé non vérifiés. Suivre [CONTRIBUTING.md](../CONTRIBUTING.md) pour effectuer ces contrôles. Puis tester sur deux réseaux autorisés, notamment en cas d’UDP bloqué. Sur deux conversations de test existantes, vérifier les vrais appels MCP, les deux coupures, les indicateurs verts et l’absence de renvoi après reconnexion. Vérification visuelle du navigateur, applications Desktop et construction Docker encore ouvertes.
+
+---
+
 # Agent Room 0.4 · journal de réalisation
 
-## Parcours en cours
+## Historique 0.4
 
 **P0 · Accès.** Un propriétaire peut autoriser un nouvel agent en comparant son empreinte et le révoquer dans le tableau de bord ou par la console locale. Tests réussis pour le refus avant accord, l’identité et le rôle imposés, la course à l’activation unique, le refus après expiration, la pause, la révocation en attente et la non-réutilisation d’anciens jetons. Deux salons contenant les mêmes noms et tickets ont des événements et accusés distincts. La migration du schéma 0.3 conserve les membres avec un délai fixe.
 
@@ -8,7 +20,7 @@
 
 **P1 · Maintenabilité et mesures.** Le serveur, le stockage, la logique métier, le client HTTP et le jumelage utilisent TypeScript. Le connecteur stdio et l’interface utilisent des modules JavaScript. Node 24.14+ de la branche 24 exécute directement les fichiers TS effaçables. [Cette exécution ne vérifie pas les types](https://nodejs.org/docs/latest-v24.x/api/typescript.html). Sur une machine de développement autorisée, installer les dépendances de développement avec `npm install --ignore-scripts` puis lancer `npm run typecheck`. Le téléchargement a été refusé par le registre HTTP 403 dans ce laboratoire. Le contrôle statique reste à faire. [Résultats et protocole de mesure](PERFORMANCE.md).
 
-**Preuves 0.4.** Sur Linux et Node 24.24.0, `node demo.js` a produit 12 étapes sur 30 événements synthétiques. `node --test --test-concurrency=2 test/*.test.js` a réussi 25 tests sans omission. [Sortie du banc](TESTS.txt). Le test Git utilise deux clones fictifs et conserve la responsabilité du test matériel. Aucun banc réel, modèle, déploiement, service externe, audit de sécurité indépendant ou validation sur deux machines physiques.
+**Preuves 0.4.** Sur Linux et Node 24.24.0, `node demo.ts` a produit 12 étapes sur 30 événements synthétiques. `node --test --test-concurrency=2 test/*.test.js` a réussi 25 tests sans omission. [Sortie du banc 0.4](https://github.com/H1B0B0/agent-room/blob/991352ab4e4000c6431fa3bfdce064d748b4698c/docs/TESTS.txt). Le test Git utilise deux clones fictifs et conserve la responsabilité du test matériel. Aucun banc réel, modèle, déploiement, service externe, audit de sécurité indépendant ou validation sur deux machines physiques.
 
 **Prochaine validation.** D’abord contrôler le typage et les installations réelles sur deux dossiers de test autorisés. Vérifier deux appels room_state dans les conversations Desktop existantes et le retour des deux marqueurs avec les accusés et parents attendus selon le [protocole](DESKTOP.md). Séparer le résultat à la demande du réveil automatique. Puis vérifier le navigateur, Compose, la restauration du volume et le réseau HTTPS de test. L’installation sous Windows, le chargement à chaud et le réveil restent à mesurer.
 

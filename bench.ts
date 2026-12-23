@@ -1,8 +1,8 @@
 // Loopback only. No user profile, external service, model or hardware.
 import {setup,assert} from './test/env.js'
 import {api,action} from './client.ts'
-let close
-const c=await setup({after:fn=>{close=fn}})
+let close!:()=>Promise<void>
+const c=await setup({after:(fn:()=>Promise<void>)=>{close=fn}})
 try {
   const one=await c.join('one'),two=await c.join('two')
   const a={token:one.token,url:c.url},b={token:two.token,url:c.url}

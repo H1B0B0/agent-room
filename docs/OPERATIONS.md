@@ -1,5 +1,7 @@
 # Exploitation et retrait · Operations
 
+> Mode hébergé uniquement · Hosted mode only. [Duo · pair à pair](../DUO.md)
+
 ## Hôte de test
 
 Le lancement direct `node server.ts` écoute sur 127.0.0.1:8787 et écrit dans `.room/relay-v3.sqlite`. Les variables locales ROOM_DIR, HOST et PORT changent ces réglages. Le processus d'administration doit utiliser le même dossier. Un seul serveur par base, avec un disque local persistant compatible SQLite WAL. Pas de partage du fichier entre machines. Pour migrer depuis 0.3, arrêter le relais, sauvegarder le répertoire au complet et vérifier une restauration isolée avant mise à niveau. La version 0.4 conserve le nom relay-v3.sqlite et attribue une seule fois une échéance de 30 jours aux membres actifs. Même l’administration locale ouvre la base et peut effectuer cette migration. Ne pas rouvrir cette base avec l’ancien serveur qui ignore les échéances. Conserver 0.2 séparément.

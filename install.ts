@@ -79,7 +79,7 @@ function codex(project:string,command:string,args:string[],mode:string,key:strin
 function installRuntime(home:string) {
   // A local snapshot keeps future edits to a checkout out of the trusted MCP command.
   const source=fileURLToPath(new URL('.',import.meta.url))
-  const files=['connector.js','attention.ts','types.ts','client.ts','pairing.ts','notify.js','tools.js']
+  const files=['connector.ts','attention.ts','types.ts','client.ts','pairing.ts','notify.ts','tools.ts']
   const content=files.map(name=>[name,readFileSync(join(source,name),'utf8')])
   content.push(['package.json','{"type":"module","private":true}\n'])
   const runtime=join(home,'client-'+hash(JSON.stringify(content)).slice(0,20))
@@ -89,7 +89,7 @@ function installRuntime(home:string) {
     if(!stat(path))save(path,value)
     guard(privateFile(path)===value,'Local runtime differs from its manifest.')
   }
-  return join(runtime,'connector.js')
+  return join(runtime,'connector.ts')
 }
 
 // Run a real MCP client exchange, verifying the room and identity without printing
@@ -120,7 +120,7 @@ async function doctor(args:string[],p:Profile) {
         }else bad()
       }catch{bad()}
     })
-    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.4.0'}}})
+    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.5.0'}}})
   }).finally(()=>child.kill())
 }
 
@@ -169,7 +169,7 @@ async function main(){
   const pub=createPublicKey(privateFile(owner)).export({type:'spki',format:'pem'}).toString()
   const code=fingerprint(room,name,pub,p.token)
   const runtime=installRuntime(home)
-  const args=[runtime,'--profile',path]
+  const args=[runtime,'--profile',path,...(process.env.AGENT_ROOM_DUO==='1'?['--duo']:[])]
   const command=process.execPath
   const spec={command,args}
   if(linked)guard(linked.command===command && JSON.stringify(linked.args)===JSON.stringify(args),'Installed runtime changed. Remove the old binding before updating.')

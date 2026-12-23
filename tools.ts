@@ -1,9 +1,9 @@
 const str={type:'string'},id={type:'integer',minimum:1},arr={type:'array',items:str}
-const choice=(...values)=>({type:'string',enum:values})
-const schema=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false})
+const choice=(...values:string[])=>({type:'string',enum:values})
+const schema=(properties:Record<string,unknown>,required:string[]=[])=>({type:'object',properties,required,additionalProperties:false})
 const cursor={after:{type:'integer',minimum:0},wait:{type:'integer',minimum:0,maximum:25000}}
-export const tools=[]
-function tool(name,description,props={},required=[],write=true) {
+export const tools:Array<{name:string,description:string,inputSchema:ReturnType<typeof schema>}>=[]
+function tool(name:string,description:string,props:Record<string,unknown>={},required:string[]=[],write=true) {
   tools.push({name,description,inputSchema:schema(write?{...props,nonce:str}:props,required)})
 }
 tool('room_state','Members, declared capabilities, status and current tickets. Labels grant no permissions.',{},[],false)

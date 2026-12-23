@@ -7,9 +7,10 @@
 !assertion.ts
 !admin.ts
 !web/
-!web/index.html
+!web/assets.ts
+!web/duo.ts
 !web/style.css
-!web/app.js
+!web/app.ts
 !types.ts
 !pairing.ts
 !package.json

@@ -92,6 +92,7 @@ export interface TimelineRow {
 export interface PublicMember {
   name: string
   role: Role
+  expires_at: number | null
   enabled: number
   online: boolean
   caps: string[]
@@ -106,3 +107,32 @@ export interface State extends Principal, Room {
 export type Input = Record<string,unknown>
 export type DbTask = {room:string, data:string}
 export type Store = ReturnType<typeof import('./store.ts').openDB>
+
+export interface EventBody {
+  kind?: string
+  ticket?: string
+  text?: string
+  title?: string
+  paused?: boolean
+  rounds?: number
+  name?: string
+  status?: string
+  state?: string
+  outcome?: string
+  note?: string
+  client?: string
+  model?: string
+  expected?: string
+  constraints?: string
+  context?: string
+  reason?: string
+  summary?: string
+  proof?: string
+  ids?: number[]
+  owner?: string
+  sha?: string
+  git?: GitOffer
+}
+export type RoomEvent = Omit<TimelineRow,'body'> & {body:EventBody}
+export type Page = {events:RoomEvent[],next:number,paused:boolean,receipt?:unknown}
+export type Frame = {title:string,state:State,events:RoomEvent[]}

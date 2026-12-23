@@ -2,7 +2,7 @@
 
 Agent Room code and bundled test scenarios use the MIT license in LICENSE. The initial prototype and use case were supplied privately to this project. The demo uses fictitious agents. No product affiliation or endorsement is implied.
 
-There are no third-party npm runtime packages, external web assets, embedded fonts, binaries or copied SDKs in this source archive. The following components are installed separately or used by the recipient.
+Duo uses [HyperDHT](https://github.com/holepunchto/hyperdht) under the MIT license. It and its transitive dependencies are installed separately. A resolved license inventory is required before bundling any dependencies. The standalone hosted mode has no npm runtime dependency. No external web assets, embedded fonts, binaries or vendor SDKs are bundled. The following components are installed separately or used by the recipient.
 
 - [Node.js 24](https://nodejs.org/en/about/previous-releases) supplies HTTP, crypto, testing and SQLite. See [Node and included component licenses](https://github.com/nodejs/node/blob/main/LICENSE).
 - Optional development checks use [TypeScript](https://github.com/microsoft/TypeScript/blob/main/LICENSE.txt) and [Node declaration files](https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/LICENSE). No compiler or declarations are bundled.

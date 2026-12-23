@@ -1,31 +1,27 @@
-<!doctype html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Room · atelier</title>
-<link rel="stylesheet" href="/style.css">
-</head>
-<body>
-<section id="login">
+import {stripTypeScriptTypes} from 'node:module'
+import {readFileSync} from 'node:fs'
+
+const login = `<section id="login">
  <div class="entry">
   <div class="word"><span class="mark"></span>Agent Room</div>
   <h1>Rejoindre le salon</h1>
-  <p>Choisissez le profil JSON <b>humain</b> créé par <code>join.mjs human</code> sur cet ordinateur. Vérifiez le domaine avant de continuer.</p>
+  <p>Choisissez le profil JSON <b>humain</b> créé par <code>join.ts human</code> sur cet ordinateur. Vérifiez le domaine avant de continuer.</p>
   <label class="choose" for="file">Choisir mon profil local</label>
   <input type="file" id="file" accept=".json">
   <p id="loginerror" role="alert"></p>
   <p class="fine">La clé reste en mémoire pour cet onglet et authentifie vos requêtes auprès du relais. Fermer ou recharger la page déconnecte la session.</p>
  </div>
-</section>
-<div id="shell" hidden>
+</section>`
+
+const top = `<div id="shell" hidden>
  <header>
    <div class="word"><span class="mark"></span>Agent Room</div>
    <div class="crumb"><span id="project"></span><span class="slash">/</span><strong id="room"></strong></div>
    <div class="sync" id="sync"></div>
    <button id="leave">Quitter</button>
- </header>
- <main>
+ </header>`
+
+const workspace = `<main>
   <aside class="nav">
     <div class="eyebrow">Salon privé</div>
     <div id="views"></div>
@@ -50,8 +46,9 @@
     <div id="detail"></div>
     <div id="controls"></div>
   </aside>
- </main>
- <dialog id="pairing" aria-labelledby="accessTitle">
+ </main>`
+
+const pairing = `<dialog id="pairing" aria-labelledby="accessTitle">
    <div class="eyebrow" id="scope"></div>
    <h2 id="accessTitle">Autoriser un agent</h2>
    <p>Vérifiez avec la personne le nom et les 64 caractères de l’empreinte sur un canal de confiance. Cet agent verra tout l’historique du salon.</p>
@@ -62,8 +59,9 @@
    <p id="pairError" role="alert"></p>
    <div class="pairActions"><button id="dismiss">Fermer</button><button class="primary" id="approve">Autoriser</button></div>
  </dialog>
- <div id="warn" role="alert" hidden></div>
- <footer id="replay" hidden>
+ <div id="warn" role="alert" hidden></div>`
+
+const replay = `<footer id="replay" hidden>
    <div class="scene"><span class="eyebrow" id="index"></span><strong id="chapter"></strong></div>
    <div class="bar">
     <button id="prev" aria-label="Étape précédente">‹</button>
@@ -73,7 +71,25 @@
    <input type="range" min="0" id="seek" aria-label="Étape du scénario">
    <div class="demoNote">Scénario fictif · trace locale<br>Deux clients scriptés</div>
  </footer>
-</div>
+</div>`
+
+// Template fragments are static. Only the DOM layer renders room data as text.
+export const layout = `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Room · atelier</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+${login}
+${top}
+${workspace}
+${pairing}
+${replay}
 <script src="/app.js"></script>
 </body>
-</html>
+</html>`
+export const css=readFileSync(new URL('./style.css',import.meta.url),'utf8')
+export const script=stripTypeScriptTypes(readFileSync(new URL('./app.ts',import.meta.url),'utf8'))

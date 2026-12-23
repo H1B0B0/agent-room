@@ -23,7 +23,7 @@ def check_size(page):
 
 
 def offline(page):
-    page.goto((root / "agent-room-demo-v0.4.html").as_uri())
+    page.goto((root / "agent-room-demo-v0.5.html").as_uri())
     expect(page.locator("#index")).to_have_text("Étape 12 / 12")
     expect(page.locator("#detail")).to_contain_text("matériel non validé")
     check_size(page)
@@ -68,7 +68,7 @@ def live(page, folder):
 
         for name, kind in [("Human", "human"), ("Bot", "mcp")]:
             run("admin.ts", "invite", "qa/private", name, "human" if kind == "human" else "agent")
-            run("join.js", kind, url, str(next(folder.glob(name + "-*.private"))), name)
+            run("join.ts", kind, url, str(next(folder.glob(name + "-*.private"))), name)
         agent = json.loads((folder / "Bot.json").read_text())
 
         def api(path, args=None):

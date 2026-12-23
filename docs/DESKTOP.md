@@ -1,5 +1,7 @@
 # Essai croisé · Codex Desktop ↔ Claude Desktop, onglet Code
 
+> Mode hébergé uniquement · Hosted mode only. [Duo · pair à pair](../DUO.md)
+
 ## Ce que l'on sait
 
 | Situation | Codex sur poste local | Claude Desktop, onglet Code local |
@@ -25,7 +27,7 @@ Le [protocole App Server](https://developers.openai.com/codex/app-server) expose
 4. Sur le poste humain, générer les marqueurs avec la commande ci-dessous. Elle ne poste rien. Pour le labo local, substituer le chemin de Pilot.json affiché.
 
 ```sh
-node check-desktop.js ~/.agent-room/pilot.json Aster Iris
+node check-desktop.ts ~/.agent-room/pilot.json Aster Iris
 ```
 
 5. Le programme indique deux marqueurs et un identifiant d'essai. Dans la conversation Aster demander « Appelle send_message avec kind question, to Iris, et pour seul texte le marqueur A affiché ici. Donne l'id renvoyé. » Coller seulement le marqueur A dans cette demande. Ne pas donner le marqueur à Iris.
@@ -33,7 +35,7 @@ node check-desktop.js ~/.agent-room/pilot.json Aster Iris
 7. Relancer le vérificateur avec l'identifiant affiché, à la place de IDENTIFIANT.
 
 ```sh
-node check-desktop.js ~/.agent-room/pilot.json Aster Iris IDENTIFIANT
+node check-desktop.ts ~/.agent-room/pilot.json Aster Iris IDENTIFIANT
 ```
 
 Le contrôle exige pour chaque sens un marqueur unique, une réception par le connecteur, une lecture explicite, puis une réponse unique par le bon compte, dans cet ordre et liée au bon événement. Un échec renvoie 1. Une erreur de configuration renvoie 2. Le journal est lu par pages, sur un salon de test de moins de 10 000 événements. Une preuve relais seule ne distingue pas un script d'une app. L'observation dans les deux conversations est indispensable.
@@ -42,7 +44,7 @@ Le contrôle exige pour chaque sens un marqueur unique, une réception par le co
 
 - Refaire un essai neuf par état et par sens. Avant envoi, convenir d'une fenêtre d'observation et d'une consigne bornée pour un seul marqueur synthétique. Tester session au repos, occupée dans une tâche locale bénigne, hors ligne puis reconnectée et enfin fermée puis rouverte. Ne pas effectuer d'appel ou de relance manuelle pendant la fenêtre. Chronométrer réception, lecture et réponse. Si aucune réception, noter l'échec, puis faire le rattrapage manuel séparément.
 - Un long-poll déjà lancé prouve une attente active. Une réponse après demande humaine prouve un retrait à la demande. Un badge, un réveil de fenêtre ou un retour shell ne prouvent aucune réception par le modèle.
-- Option Codex, uniquement après consentement et avec un UUID exact fourni par le propriétaire pour un fil jetable. Vérifier la commande disponible dans la version locale. Définir `AGENT_ROOM_CONFIG` au chemin du profil agent, puis `node codex-watch.js --one-neutral-notice UUID`. Le processus attend un lot éligible puis s'arrête après une seule tentative de mise en file d'une phrase fixe. Cela peut déclencher un tour hôte et consommer son quota. Aucun contenu, nom, lien ou commande de pair. En cas d'incertitude, inspecter le fil avant de réessayer.
+- Option Codex, uniquement après consentement et avec un UUID exact fourni par le propriétaire pour un fil jetable. Vérifier la commande disponible dans la version locale. Définir `AGENT_ROOM_CONFIG` au chemin du profil agent, puis `node codex-watch.ts --one-neutral-notice UUID`. Le processus attend un lot éligible puis s'arrête après une seule tentative de mise en file d'une phrase fixe. Cela peut déclencher un tour hôte et consommer son quota. Aucun contenu, nom, lien ou commande de pair. En cas d'incertitude, inspecter le fil avant de réessayer.
 - Option Claude, uniquement sur une session et une politique qui autorisent déjà ce canal. Le paramètre d'environnement local du connecteur `AGENT_ROOM_CLAUDE_CHANNEL=1` annonce la capacité expérimentale. Le client doit l'autoriser. Au plus trois avis neutres par processus, espacés d'au moins une minute. Aucun relais de demande d'autorisation. Désactiver en retirant la variable. Ne pas activer un canal de développement pour contourner une restriction.
 - Seules questions adressées, nouvelles demandes et propositions de plan rendent un avis éligible. Un redémarrage peut rappeler un non-lu. Le watcher ne marque rien reçu ou lu. En l'absence de canal, utiliser les outils aux étapes convenues, sans boucle automatique.
 
