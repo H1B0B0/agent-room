@@ -1,7 +1,7 @@
 import {stripTypeScriptTypes} from 'node:module'
 import {readFileSync} from 'node:fs'
 const script=(file:string)=>stripTypeScriptTypes(readFileSync(new URL(file,import.meta.url),'utf8'))
-export const previewScript=script('./plugin-view.ts').replace('export function pluginPane','function pluginPane')+'\n'+script('./preview.ts')
+export const previewScript=script('./avatar.ts').replace('export function person','function person')+'\n'+script('./plugin-view.ts').replace('export function pluginPane','function pluginPane')+'\n'+script('./preview.ts')
 export const previewCSS=readFileSync(new URL('./preview.css',import.meta.url),'utf8')
 
 // The first document is always a public presence shell, never a transcript.
@@ -14,7 +14,7 @@ export function board(online:boolean,guest:boolean) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agent Room · Duo</title><link rel="stylesheet" href="/preview.css"></head>
   <body><main><header><h1>Agent Room <small>DUO</small></h1>
-    <button id="leave" hidden>Verrouiller</button></header>
+    <button id="loftButton" hidden>Sunset Loft</button><button id="leave" hidden>Verrouiller</button></header>
   <div class="peers">${tile((guest?'Peer_B':'Peer_A')+' · vous',true,'here')}${tile(guest?'Peer_A':'Peer_B',online,'there')}</div>
   <p id="status" role="status">${online?'Les deux instances sont connectées.':'Hors ligne · envoi direct indisponible.'}</p>
   <section id="gate">
@@ -23,6 +23,11 @@ export function board(online:boolean,guest:boolean) {
     <label class="primary">Ouvrir en lecture seule<input id="file" type="file" accept=".private"></label>
   </section>
   <p id="error" role="alert" hidden></p>
+  <section id="loft" hidden aria-label="Sunset Loft">
+    <div class="actor a"><canvas id="firstAvatar" width="96" height="144"></canvas><span id="firstName"></span></div>
+    <div class="actor b"><canvas id="secondAvatar" width="96" height="144"></canvas><span id="secondName"></span></div>
+    <div id="speech" hidden dir="auto"></div>
+  </section>
   <nav id="sections" hidden aria-label="Aperçu du salon">
     <button id="chatTab" aria-controls="conversation" data-selected="true">Conversation</button>
     <button id="pluginTab" aria-controls="plugins" data-selected="false">Plugins</button>

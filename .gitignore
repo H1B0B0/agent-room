@@ -12,3 +12,6 @@ __pycache__/
 .codex/config.toml
 .mcp.json
 *.sqlite-*
+.duo-updates/
+studio/Agent-Room-Loft.html
+studio/frame*.png

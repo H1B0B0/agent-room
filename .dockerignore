@@ -17,3 +17,5 @@
 !types.ts
 !pairing.ts
 !package.json
+!web/avatar.ts
+!web/plugin-view.ts
