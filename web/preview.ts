@@ -1,5 +1,5 @@
 import type {RoomEvent} from '../types.ts'
-declare const person:typeof import('./avatar.ts').person
+declare const liveLoft:typeof import('./loft.ts').liveLoft
 declare const pluginPane:typeof import('./plugin-view.ts').pluginPane
 type Line=RoomEvent & {delivered:number,body:RoomEvent['body'] & Record<string,unknown>}
 type Status=Pick<Line,'id'|'delivered'|'received'|'read'>
@@ -10,43 +10,7 @@ type Mode='initial'|'next'|'older'
 ;(()=>{
 const $=(id:string)=>document.getElementById(id)!
 // Read only. No extra poll, receipt or model action. The transcript remains authoritative.
-const loft=$('loft'),toggle=$('loftButton')
-const bubble=$('speech')
-let side='',last=0
-function clearLoft(){
-  last=0
-  side=''
-  bubble.textContent=''
-  bubble.hidden=true
-  $('firstName').textContent=$('secondName').textContent=''
-  loft.hidden=toggle.hidden=true
-  toggle.textContent='Sunset Loft'
-}
-toggle.onclick=()=>{
-  loft.hidden=!loft.hidden
-  toggle.textContent=loft.hidden?'Sunset Loft':'Hide loft'
-  if(!loft.hidden)for(const [i,id] of ['firstAvatar','secondAvatar'].entries()){
-    const ctx=($(id) as HTMLCanvasElement).getContext?.('2d')
-    if(ctx){ctx.clearRect(0,0,96,144);person(ctx,{tone:i,hat:i,skin:i},48,139,4,i?-1:1)}
-  }
-}
-function scene(batch:Batch,mode:Mode){
-  toggle.hidden=false
-  $('firstName').textContent=batch.labels.Peer_A||'Peer A'
-  $('secondName').textContent=batch.labels.Peer_B||'Peer B'
-  loft.dataset.local=batch.me
-  loft.dataset.online=String(batch.online)
-  if(mode==='older')return
-  const row=batch.items.at(-1)
-  if(row&&row.id>last){
-    last=row.id
-    side=row.actor
-    const excerpt=String(row.kind==='message'?row.body.text??'':row.body.summary??row.body.objective??row.body.note??row.kind)
-    bubble.textContent=excerpt.length>92?excerpt.slice(0,89)+'…':excerpt
-    bubble.dataset.actor=side
-    bubble.hidden=false
-  }
-}
+const studio=liveLoft()
 const input=$('file') as HTMLInputElement
 const query=$('query') as HTMLInputElement
 const log=$('log')
@@ -58,7 +22,8 @@ let alerts=false,watch=0,latest=0
 const notify=$('notify')
 function alertButton(){
   notify.hidden=typeof Notification==='undefined'||!login
-  notify.textContent=alerts?'Couper les alertes':'Alertes locales'
+  notify.setAttribute('aria-pressed',String(alerts))
+  $('noticeLabel').textContent=alerts?'Couper les alertes':'Alertes'
 }
 notify.onclick=async()=>{
   if(!login)return
@@ -71,7 +36,7 @@ notify.onclick=async()=>{
     watch=latest
     alerts=true
     alertButton()
-  }catch{if(owner===login)notify.textContent='Alertes indisponibles'}
+  }catch{if(owner===login)$('noticeLabel').textContent='Alertes indisponibles'}
 }
 function notices(batch:Batch,watchFrom:number){
   latest=Math.max(latest,batch.next)
@@ -80,7 +45,7 @@ function notices(batch:Batch,watchFrom:number){
   watch=batch.notice.next
   if(!batch.notice.relevant)return
   try{new Notification('Agent Room Duo',{body:'Une question ou une demande attend votre attention.'})}
-  catch{alerts=false;notify.textContent='Alertes indisponibles'}
+  catch{alerts=false;$('noticeLabel').textContent='Alertes indisponibles'}
 }
 let timer:ReturnType<typeof setTimeout>|undefined,busy=false
 const rendered=new Map<number,{entry:HTMLElement,meta:HTMLElement,line:Line}>()
@@ -126,8 +91,7 @@ function message(row:Line,batch:Batch){
   by.append(text('strong',label),text('time',localTime(row.ts)))
   const thread=text('button',row.parent?'↳ Réponse à #'+row.parent:'Fil #'+row.root)
   thread.onclick=()=>{root=row.root;query.value='';reset()}
-  by.append(thread)
-  article.append(by)
+  article.append(studio.portrait(row.actor),by)
   if(row.kind==='message')article.append(text('p',String(body.text??'')))
   else{
     article.append(text('b',names[row.kind]||row.kind))
@@ -141,7 +105,7 @@ function message(row:Line,batch:Batch){
     }
   }
   const meta=text('span',delivery(row),'meta')
-  article.append(meta)
+  article.append(thread,meta)
   rendered.set(row.id,{entry:article,meta,line:row})
   return article
 }
@@ -150,12 +114,12 @@ function clearCount(){
   $('newer').hidden=true
 }
 const atEnd=()=>log.scrollHeight-log.scrollTop-log.clientHeight<38
-log.onscroll=()=>{if(atEnd())clearCount()}
+log.onscroll=()=>{if(!$('conversation').hidden&&atEnd())clearCount()}
 $('newer').onclick=()=>{log.scrollTop=log.scrollHeight;clearCount()}
 function lock(){
   epoch++
   clearTimeout(timer)
-  clearLoft()
+  studio.lock()
   plugins.lock()
   login=undefined
   alerts=false
@@ -166,13 +130,13 @@ function lock(){
   $('gate').hidden=false
   rendered.clear()
   log.replaceChildren()
-  $('monitor').textContent=''
+  $('monitor').textContent=$('thread').textContent=$('newer').textContent=$('sync').textContent=''
   root=0
   busy=false
   clearCount()
 }
 function reset(){
-  last=0;bubble.textContent='';bubble.hidden=true
+  studio.reset()
   epoch++
   clearTimeout(timer)
   busy=false
@@ -207,7 +171,7 @@ async function refresh(mode:Mode){
     const batch:Batch=await res.json()
     if(generation!==epoch)return
     error()
-    scene(batch,mode)
+    studio.scene(batch,mode)
     plugins.unlock(login,()=>{lock();error('Accès refusé ou expiré.')})
     $('leave').hidden=false
     $('gate').hidden=true
@@ -248,7 +212,7 @@ async function refresh(mode:Mode){
     if(mode==='next'&&batch.more)wait=0
   }catch{
     if(generation!==epoch)return
-    loft.dataset.online='false'
+    studio.offline()
     $('sync').textContent='Reconnexion…'
     if(mode==='initial'){lock();error('Connexion impossible. Vérifiez le fichier local et le processus Duo.');return}
     wait=2200

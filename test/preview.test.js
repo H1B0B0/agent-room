@@ -65,8 +65,11 @@ test('two persistent authenticated preview scripts · real stdio MCP question an
   assert.equal(anon.nodes.speech.textContent,'')
   for(const p of views){
     assert.ok(!p.nodes.loftButton.hidden)
+    assert.ok(!p.nodes.loft.hidden&&!p.nodes.dock.hidden)
     p.nodes.loftButton.onclick()
-    assert.ok(!p.nodes.loft.hidden)
+    assert.equal(p.nodes.shell.dataset.wide,'true')
+    p.nodes.loftButton.onclick()
+    assert.equal(p.nodes.shell.dataset.wide,'false')
   }
   assert.equal((await fetch(l.url+'/loft.png')).headers.get('content-type'),'image/png')
   assert.equal((await fetch(l.url+'/loft.png',{headers:{Origin:r.url}})).status,403)
@@ -237,3 +240,55 @@ function capture(n){
 <div id="pluginBody">${n.pluginBody.children.map(html).join('')}</div></div></section></main></html>`
   writeFileSync(process.env.AGENT_ROOM_DOM_CAPTURE,page,{flag:'wx'})
 }
+
+test('Sunset Loft is the only Duo layout · decorations are local and cleared by lock',async t=>{
+  const {left,l,B}=await pair(t)
+  const before=(await api(l,'/events')).events
+  const {nodes:n}=await preview(t,l.url,left.reader)
+  const choose=label=>{
+    const button=n.choices.children.find(c=>c.tag==='button'&&c.textContent.startsWith(label))
+    assert.ok(button,label)
+    button.onclick()
+  }
+  assert.equal(n.shell.dataset.open,'true')
+  assert.ok(!n.loft.hidden&&!n.conversation.hidden&&!n.dock.hidden)
+  assert.equal((await fetch(l.url+'/wall.png')).status,200)
+  assert.equal((await fetch(l.url+'/wall.png',{headers:{Origin:'https://other.invalid'}})).status,403)
+  n.actorB.onclick()
+  choose('Coiffure')
+  choose('Teint')
+  choose('Tenue')
+  choose('Terminé')
+  n.rooms.onclick()
+  const hostile='<img src=x>'
+  n.choices.children.find(c=>c.tag==='input').value=hostile
+  choose('+ Créer')
+  choose('Gauche')
+  choose('Tapis')
+  choose('+ Aile')
+  assert.equal(n.place.textContent,hostile+' · 2 ▾')
+  assert.equal(n.place.querySelector('img'),undefined)
+  choose('Aile 1')
+  assert.match(n.choices.textContent,/Gauche · Canapé/)
+  assert.match(n.choices.textContent,/Tapis · Océan/)
+  choose('Terminé')
+  n.meet.onclick()
+  assert.equal(n.world.dataset.pose,'meet')
+  assert.deepEqual((await api(l,'/events')).events,before)
+  await B('send_message',{text:'from other workstation'})
+  await until(()=>n.speech.textContent==='from other workstation')
+  assert.equal(n.tail.dataset.actor,'Peer_B')
+  n.quiet.onclick()
+  assert.ok(n.tail.hidden)
+  assert.equal(n.log.children.length,1)
+  n.home.onclick()
+  assert.equal(n.world.dataset.place,'loft')
+  n.office.onclick()
+  choose('Bureau Peer_B')
+  assert.ok(!n.furniture.hidden)
+  n.leave.onclick()
+  assert.ok(n.editor.hidden&&n.dock.hidden&&n.loft.hidden)
+  assert.ok(!n.place.textContent.includes(hostile))
+  assert.equal(n.choices.children.length,0)
+  assert.equal(n.speech.textContent,'')
+})

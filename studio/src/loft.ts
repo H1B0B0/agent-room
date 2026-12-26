@@ -1,3 +1,4 @@
+import {drawRoom} from '../../web/room-art.ts'
 import {person} from '../../web/avatar.ts'
 // Agent Room • Sunset Loft. All coordinates in logical screen pixels.
 export function studio(surface:HTMLCanvasElement, backdrop:CanvasImageSource,wall:CanvasImageSource){
@@ -171,64 +172,9 @@ function inviteMembers(){
  if(11+memberPage*10<agents.length)button(584,662,130,42,'More',()=>memberPage++)
  button(827,720,240,46,'Done',()=>overlay='',true)
 }
-function prop(x:number,k:number,col:string,t:number){
- if(k===5)return
- c.save();c.translate(x,414)
- oval(0,3,118,18,'#371f374f')
- function pot(px:number,py:number,u=4){
-  pixels(px,py,['.....kk.....','..kk.kdk.kk.','.klgkkgkkglk','..kggkgkggk.','kk.kdgkgdk..','klgkkgkgkkk.','.kdggkggglk.','..kkkgkkkk..','..kkkkkkkk..','..kttttttk..','..kgrrrrrk..','...krrrrk...','...kkkkkk...'],{k:ink,d:'#226555',l:'#a6cb5d',g:'#51994f',t:'#fff6c4',r:'#bd513c'},u)
- }
- if(k===0){
-  for(const z of [-114,88]){frame(z,-52,26,68,'#864734',0);R(z+4,-44,4,50,'#bf6243')}
-  frame(-131,-72,262,36,'#a9593a');R(-126,-68,252,15,'#f9b86a');R(-126,-66,252,4,'#ffe0a2')
-  frame(-44,-100,24,36,'#4e445b');frame(-100,-165,140,93,'#443551')
-  R(-92,-157,124,70,'#192740');R(-87,-152,113,6,'#675980')
-  for(let i=0;i<5;i++)R(-82+i%2*16,-138+i*10,22+(i*29)%50,4,[hot,'#89e9c4',white][i%3])
-  if(t%1<.5)R(-54,-98,6,6,paper)
-  frame(-76,-63,96,12,'#ccb8a7',0)
-  for(let i=0;i<11;i++)R(-72+i*8,-60,5,4,ink)
-  pot(53,-113)
- }else if(k===1){
-  frame(-120,-95,240,99,col)
-  for(let i=0;i<3;i++){frame(-104+i*69,-86,68,57,col,0);R(-99+i*69,-81,54,4,'#fff0c45e')}
-  frame(-106,-40,212,37,col);R(-103,-37,206,6,'#fff0c44f')
-  for(const n of [-127,97])frame(n,-56,30,63,col)
-  frame(-87,-66,42,38,'#ffe2ac');R(-77,-51,20,6,col)
- }else if(k===2){
-  pot(-79,-180,14);pot(-116,-81,7);pot(36,-114,10)
- }else if(k===3){
-  for(let j=0;j<2;j++){
-    const dx=j*96-94
-    frame(dx,-179,92,190,'#414057');R(dx+6,-171,80,24,col)
-    for(let i=0;i<6;i++){frame(dx+8,-140+i*23,76,19,ink,0);R(dx+13,-135+i*23,30,6,'#5d5872');R(dx+63,-135+i*23,8,7,(i+t*3)%4<2?'#75f4bc':hot)}
-  }
- }else{
-   frame(-105,-155,210,164,'#854235')
-   for(let j=0;j<3;j++){
-    R(-97,-146+j*50,194,44,ink)
-    for(let i=0;i<13;i++){
-      const h=21+((i*19+j*7)%21)
-      R(-94+i*14,-102+j*50-h,12,h,[col,'#d58c45','#508279',paper,'#bf5340'][(i+j)%5])
-      R(-93+i*14,-96+j*50-h,10,3,'#ffecb3')
-    }
-   }
-   pot(30,-203)
- }
- c.restore()
-}
 function roomView(p:Space,t:number){
- const wing=p.wings[p.wing],col=palettes[wing.rug]
  c.drawImage(wall,0,0,M,816)
- frame(94,486,900,250,col,6)
- for(const j of [9,20,28]){
-  R(94+j,486+j,900-j*2,3,'#ffe4ac');R(94+j,736-j,900-j*2,3,'#ffe4ac')
-  R(94+j,486+j,3,250-j*2,'#ffe4ac');R(994-j,486+j,3,250-j*2,'#ffe4ac')
- }
- for(let i=0;i<18;i++)for(let j=0;j<7;j++){
-   const x=145+i*46,y=518+j*30
-   R(x,y,6,15,'#ffebc146');R(x-5,y+5,16,5,'#ffebc146')
- }
- wing.slots.forEach((k,i)=>prop(170+i*374,k,col,t))
+ drawRoom(c,p.wings[p.wing],t)
 }
 function roomControls(p:Space){
  badge(18,top+18,'< Loft',()=>action('back'))

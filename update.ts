@@ -73,7 +73,7 @@ export function extract(commit:string,dest:string,repo=source){
   const tree=git('ls-tree','-r',commit).toString().trim().split('\n')
   for(const entry of tree){
     const [meta,path]=entry.split('\t')
-    if(!/^((duo|web)\/)?[a-zA-Z0-9-]+\.(ts|css)$|^(duo\/)?package\.json$|^studio\/src\/loft\.png$/.test(path))continue
+    if(!/^((duo|web)\/)?[a-zA-Z0-9-]+\.(ts|css)$|^(duo\/)?package\.json$|^studio\/src\/(loft|wall)\.png$/.test(path))continue
     check(/^100(644|755) blob [0-9a-f]{40}$/.test(meta))
     const bytes=git('cat-file','blob',meta.split(' ')[2])
     if(path.endsWith('package.json')){
@@ -87,7 +87,7 @@ export function extract(commit:string,dest:string,repo=source){
     writeFileSync(filename,bytes,{flag:'wx'})
   }
   rmSync(gitdir,{recursive:true})
-  for(const name of ['room.ts','duo/wire.ts','duo/package.json','server.ts','web/duo.ts','web/preview.ts','studio/src/loft.png'])check(existsSync(join(dest,name)))
+  for(const name of ['room.ts','duo/wire.ts','duo/package.json','server.ts','web/duo.ts','web/preview.ts','studio/src/loft.png','studio/src/wall.png','web/room-art.ts','web/loft.ts'])check(existsSync(join(dest,name)))
   symlinkSync(join(root,'duo/node_modules'),join(dest,'duo/node_modules'),'dir')
 }
 type Pointer={release:Release,folder:string}

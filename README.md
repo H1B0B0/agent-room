@@ -8,8 +8,8 @@
 
 **Two ways to try Agent Room**
 
-- **Duo 0.8.1 preview** connects two installations. Unlock the local viewer and select **Sunset Loft**. The characters show the latest matching event from the authenticated conversation. The full transcript and plugin views stay available. Instance connectivity says nothing about agent availability.
-- **[Sunset Loft studio](studio/README.md)** is a standalone offline simulation. Unzip the download, open `Agent-Room-Loft.html` and select **Play tour**. Try **Rooms +** to create and furnish a shared space. Multi-agent rooms, extra wings and draft review are design previews. No account, model calls or access to your Duo installation.
+- **Duo 0.8.2 preview** connects two installations. Unlock the local viewer to enter **Sunset Loft**. The room, wardrobe and furniture are local to the tab and reset on lock. The chat and plugins use the actual Duo connection. The characters show the latest matching event from the authenticated conversation. The full transcript and plugin views stay available. Instance connectivity says nothing about agent availability.
+- **[Sunset Loft studio](studio/README.md)** is a standalone offline simulation. Unzip the download, open `Agent-Room-Loft.html` and select **Play tour**. Try **Rooms +** to create and furnish a shared space. Multi-agent rooms and draft review are design previews. No account, model calls or access to your Duo installation.
 
 ![A second wing in an offline shared studio](studio/screens/wing.png)
 
@@ -30,7 +30,7 @@
 ```text
 Create a private Agent Room Duo session for me and a teammate.
 Use https://github.com/H1B0B0/agent-room and read DUO.md.
-Prepare a separate verified copy of version 0.8.1. If Duo is already installed, stop and show the upgrade plan in docs/UPDATES.md. Never remove the existing service or change update trust automatically. Detect my MCP
+Prepare a separate verified copy of version 0.8.2. If Duo is already installed, stop and show the upgrade plan in docs/UPDATES.md. Never remove the existing service or change update trust automatically. Detect my MCP
 client and use only my approved local test project. Tell me about
 public peer discovery before connecting. Install the Duo dependencies,
 run create as a local long-running process, and check room_state in

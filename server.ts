@@ -27,7 +27,7 @@ export function startRelay(location=process.env.ROOM_DIR, port=Number(process.en
   const rates=new Map<string,{n:number,end:number}>()
   const assets=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js']].map(([path,file])=>
     [path,{data:file==='index.html'?layout:file==='app.js'?script:css,type:file.endsWith('html')?'text/html':file.endsWith('js')?'text/javascript':'text/css'}] as const))
-  let backdrop:Buffer|undefined
+  let backdrop:Buffer|undefined,wall:Buffer|undefined
   const headers={
     'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'Cross-Origin-Resource-Policy':'same-origin','X-Frame-Options':'DENY',
@@ -121,6 +121,11 @@ export function startRelay(location=process.env.ROOM_DIR, port=Number(process.en
           return send(res,200,preview(peer,fields))
         }
         check(!origin,403)
+        if(get && req.url==='/wall.png'){
+          wall??=readFileSync(new URL('./studio/src/wall.png',import.meta.url))
+          res.writeHead(200,{...headers,'Content-Type':'image/png'})
+          return res.end(wall)
+        }
         if(get && req.url==='/loft.png'){
           backdrop??=readFileSync(new URL('./studio/src/loft.png',import.meta.url))
           res.writeHead(200,{...headers,'Content-Type':'image/png'})
