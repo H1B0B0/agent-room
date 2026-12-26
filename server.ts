@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 import type {IncomingMessage,ServerResponse} from 'node:http'
 import {layout,script,css} from './web/assets.ts'
@@ -26,10 +27,11 @@ export function startRelay(location=process.env.ROOM_DIR, port=Number(process.en
   const rates=new Map<string,{n:number,end:number}>()
   const assets=new Map([['/','index.html'],['/style.css','style.css'],['/app.js','app.js']].map(([path,file])=>
     [path,{data:file==='index.html'?layout:file==='app.js'?script:css,type:file.endsWith('html')?'text/html':file.endsWith('js')?'text/javascript':'text/css'}] as const))
+  let backdrop:Buffer|undefined
   const headers={
     'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
     'Cross-Origin-Resource-Policy':'same-origin','X-Frame-Options':'DENY',
-    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
   }
   function send(res:ServerResponse,status:number,value:unknown,type='application/json') {
     if(res.destroyed||res.writableEnded)return
@@ -119,6 +121,11 @@ export function startRelay(location=process.env.ROOM_DIR, port=Number(process.en
           return send(res,200,preview(peer,fields))
         }
         check(!origin,403)
+        if(get && req.url==='/loft.png'){
+          backdrop??=readFileSync(new URL('./studio/src/loft.png',import.meta.url))
+          res.writeHead(200,{...headers,'Content-Type':'image/png'})
+          return res.end(backdrop)
+        }
         if(get && pathname==='/preview.js')return send(res,200,previewScript,'text/javascript')
         if(get && pathname==='/preview.css')return send(res,200,previewCSS,'text/css')
         if(get && pathname==='/')return send(res,200,board(peer.online,peer.me==='Peer_B'),'text/html')

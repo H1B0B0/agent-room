@@ -1,4 +1,5 @@
 import type {RoomEvent} from '../types.ts'
+declare const person:typeof import('./avatar.ts').person
 declare const pluginPane:typeof import('./plugin-view.ts').pluginPane
 type Line=RoomEvent & {delivered:number,body:RoomEvent['body'] & Record<string,unknown>}
 type Status=Pick<Line,'id'|'delivered'|'received'|'read'>
@@ -8,6 +9,44 @@ type Mode='initial'|'next'|'older'
 
 ;(()=>{
 const $=(id:string)=>document.getElementById(id)!
+// Read only. No extra poll, receipt or model action. The transcript remains authoritative.
+const loft=$('loft'),toggle=$('loftButton')
+const bubble=$('speech')
+let side='',last=0
+function clearLoft(){
+  last=0
+  side=''
+  bubble.textContent=''
+  bubble.hidden=true
+  $('firstName').textContent=$('secondName').textContent=''
+  loft.hidden=toggle.hidden=true
+  toggle.textContent='Sunset Loft'
+}
+toggle.onclick=()=>{
+  loft.hidden=!loft.hidden
+  toggle.textContent=loft.hidden?'Sunset Loft':'Hide loft'
+  if(!loft.hidden)for(const [i,id] of ['firstAvatar','secondAvatar'].entries()){
+    const ctx=($(id) as HTMLCanvasElement).getContext?.('2d')
+    if(ctx){ctx.clearRect(0,0,96,144);person(ctx,{tone:i,hat:i,skin:i},48,139,4,i?-1:1)}
+  }
+}
+function scene(batch:Batch,mode:Mode){
+  toggle.hidden=false
+  $('firstName').textContent=batch.labels.Peer_A||'Peer A'
+  $('secondName').textContent=batch.labels.Peer_B||'Peer B'
+  loft.dataset.local=batch.me
+  loft.dataset.online=String(batch.online)
+  if(mode==='older')return
+  const row=batch.items.at(-1)
+  if(row&&row.id>last){
+    last=row.id
+    side=row.actor
+    const excerpt=String(row.kind==='message'?row.body.text??'':row.body.summary??row.body.objective??row.body.note??row.kind)
+    bubble.textContent=excerpt.length>92?excerpt.slice(0,89)+'…':excerpt
+    bubble.dataset.actor=side
+    bubble.hidden=false
+  }
+}
 const input=$('file') as HTMLInputElement
 const query=$('query') as HTMLInputElement
 const log=$('log')
@@ -116,6 +155,7 @@ $('newer').onclick=()=>{log.scrollTop=log.scrollHeight;clearCount()}
 function lock(){
   epoch++
   clearTimeout(timer)
+  clearLoft()
   plugins.lock()
   login=undefined
   alerts=false
@@ -132,6 +172,7 @@ function lock(){
   clearCount()
 }
 function reset(){
+  last=0;bubble.textContent='';bubble.hidden=true
   epoch++
   clearTimeout(timer)
   busy=false
@@ -166,6 +207,7 @@ async function refresh(mode:Mode){
     const batch:Batch=await res.json()
     if(generation!==epoch)return
     error()
+    scene(batch,mode)
     plugins.unlock(login,()=>{lock();error('Accès refusé ou expiré.')})
     $('leave').hidden=false
     $('gate').hidden=true
@@ -206,6 +248,7 @@ async function refresh(mode:Mode){
     if(mode==='next'&&batch.more)wait=0
   }catch{
     if(generation!==epoch)return
+    loft.dataset.online='false'
     $('sync').textContent='Reconnexion…'
     if(mode==='initial'){lock();error('Connexion impossible. Vérifiez le fichier local et le processus Duo.');return}
     wait=2200

@@ -61,9 +61,19 @@ test('two persistent authenticated preview scripts · real stdio MCP question an
   const {left,right,l,r,A,B}=await pair(t)
   const views=await Promise.all([preview(t,l.url,left.reader),preview(t,r.url,right.reader)])
   const anon=await preview(t,l.url)
+  assert.ok(anon.nodes.loft.hidden&&anon.nodes.loftButton.hidden)
+  assert.equal(anon.nodes.speech.textContent,'')
+  for(const p of views){
+    assert.ok(!p.nodes.loftButton.hidden)
+    p.nodes.loftButton.onclick()
+    assert.ok(!p.nodes.loft.hidden)
+  }
+  assert.equal((await fetch(l.url+'/loft.png')).headers.get('content-type'),'image/png')
+  assert.equal((await fetch(l.url+'/loft.png',{headers:{Origin:r.url}})).status,403)
   const q='Codex-QR5 <img src=x onerror=throw(1)>',answer='Claude-R59'
   const sent=await A('send_message',{text:q,kind:'question'})
   await until(()=>views.every(p=>p.nodes.log.textContent.includes(q)))
+  for(const p of views)assert.equal(p.nodes.speech.textContent,q)
   const original=(await api(r,'/inbox')).events[0]
   assert.equal(original.received,null)
   assert.equal(original.read,null)
@@ -73,6 +83,7 @@ test('two persistent authenticated preview scripts · real stdio MCP question an
   await delay(200)
   for(const p of views){
     const {log}=p.nodes
+    assert.equal(p.nodes.speech.textContent,answer)
     assert.equal(log.children.length,2)
     assert.ok(log.children[0].textContent.includes(q))
     assert.ok(log.children[1].textContent.includes(answer))
@@ -98,6 +109,8 @@ test('two persistent authenticated preview scripts · real stdio MCP question an
   await until(()=>ui.log.children.length===1)
   assert.ok(ui.log.textContent.includes('reverse-marker'))
   ui.leave.onclick()
+  assert.equal(ui.speech.textContent,'')
+  assert.ok(ui.loft.hidden&&ui.loftButton.hidden)
   assert.equal(ui.log.children.length,0)
 })
 test('preview role, origin, pagination, thread and text-only boundaries',{skip:process.platform==='win32'},async t=>{

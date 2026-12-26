@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Agent Room · Sunset Loft · Offline demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#231f31;color:#fff4de;font:14px Arial,sans-serif}
+main{width:min(100%,1700px,156.25vh);margin:auto}canvas{width:100%;height:auto;display:block;touch-action:manipulation}
+footer{padding:9px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+select,button{background:#fff8e9;color:#292037;border:none;border-radius:3px;padding:8px}button{cursor:pointer}
+#info{margin-left:auto}#screen{overflow:auto}canvas:focus-visible{outline:2px solid #fb784c;outline-offset:-3px}
+@media(max-width:980px){main{width:100%}canvas{min-width:1000px}footer{font-size:12px}}
+</style></head>
+<body><main><div id="screen"><canvas width="1500" height="960" aria-label="Sunset Loft offline demo. Use the actions menu below the scene for keyboard controls." tabindex="0"></canvas></div>
+<footer><label>Actions <select id="actions"></select></label><button id="go">Go</button><button id="full">Full screen</button>
+<span id="info">Select a character or play the tour. Press Esc to close a panel.</span></footer>
+</main><script>
+__STUDIO__
+const picture=new Image()
+const walls=new Image()
+picture.onload=()=>{walls.src='data:image/png;base64,__WALL__'}
+walls.onload=()=>{
+const canvas=document.querySelector('canvas'),choices=document.getElementById('actions')
+const demo=studio(canvas,picture,walls)
+demo.setMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+demo.setPrompt((title='Your line (100 characters)',value='')=>window.prompt(title,value))
+const xy=e=>{const b=canvas.getBoundingClientRect();return [(e.clientX-b.left)*1500/b.width,(e.clientY-b.top)*960/b.height]}
+canvas.addEventListener('pointermove',e=>canvas.style.cursor=demo.point(...xy(e))?'pointer':'default')
+canvas.addEventListener('click',e=>demo.click(...xy(e)))
+canvas.addEventListener('pointerleave',()=>demo.point(-10,-10))
+window.addEventListener('keydown',e=>{if(e.key==='Escape')demo.close()})
+document.getElementById('go').onclick=()=>{if(demo.state().targets.includes(choices.value))demo.press(choices.value)}
+document.getElementById('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}
+let last=0,previous=''
+function step(time){
+ if(time-last>33){
+  demo.tick(Math.min(.1,(time-last)/1000))
+  last=time
+  const targets=demo.state().targets
+  if(previous!==targets.join('|')){
+   previous=targets.join('|');const old=choices.value
+   choices.replaceChildren(...targets.map(name=>new Option(name,name)))
+   if(targets.includes(old))choices.value=old
+  }
+ }
+ requestAnimationFrame(step)
+}
+requestAnimationFrame(step)
+return demo
+}
+picture.src="data:image/png;base64,__SCENE__"
+</script></body></html>

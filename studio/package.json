@@ -1,0 +1,14 @@
+{
+ "name": "agent-room-sunset-loft",
+ "version": "1.0.0-preview.2",
+ "private": true,
+ "license": "MIT",
+ "type": "module",
+ "engines": {"node": ">=24.14.0 <25"},
+ "scripts": {
+   "build": "node tools/build.mjs",
+   "test": "node --test tools/demo.test.mjs",
+   "screens": "node tools/render.cjs"
+ },
+ "devDependencies": {"@napi-rs/canvas": "0.1.100"}
+}
