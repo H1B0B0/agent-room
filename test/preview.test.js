@@ -242,7 +242,7 @@ function capture(n){
 }
 
 test('Sunset Loft is the only Duo layout · decorations are local and cleared by lock',async t=>{
-  const {left,l,B}=await pair(t)
+  const {left,right,l,r,A,B}=await pair(t)
   const before=(await api(l,'/events')).events
   const {nodes:n}=await preview(t,l.url,left.reader)
   const choose=label=>{
@@ -252,7 +252,15 @@ test('Sunset Loft is the only Duo layout · decorations are local and cleared by
   }
   assert.equal(n.shell.dataset.open,'true')
   assert.ok(!n.loft.hidden&&!n.conversation.hidden&&!n.dock.hidden)
-  assert.equal((await fetch(l.url+'/wall.png')).status,200)
+  const html=await (await fetch(l.url)).text()
+  for(const [id,path] of [['loftArt','loft'],['roomArt','wall']]){
+    assert.match(html,new RegExp('<img id="'+id+'"[^>]+src="/'+path+'.png"'))
+    const art=await fetch(l.url+'/'+path+'.png')
+    assert.equal(art.status,200)
+    assert.deepEqual(Buffer.from(await art.arrayBuffer()),readFileSync('studio/src/'+path+'.png'))
+  }
+  assert.ok(!n.loftArt.hidden&&n.roomArt.hidden)
+  assert.ok(!(await (await fetch(l.url+'/preview.css')).text()).includes('--backdrop'))
   assert.equal((await fetch(l.url+'/wall.png',{headers:{Origin:'https://other.invalid'}})).status,403)
   n.actorB.onclick()
   choose('Coiffure')
@@ -272,8 +280,24 @@ test('Sunset Loft is the only Duo layout · decorations are local and cleared by
   assert.match(n.choices.textContent,/Gauche · Canapé/)
   assert.match(n.choices.textContent,/Tapis · Océan/)
   choose('Terminé')
-  n.meet.onclick()
-  assert.equal(n.world.dataset.pose,'meet')
+  assert.equal(n.world.dataset.edit,'false')
+  assert.ok(!n.meet&&!n.office&&!n.home)
+  const {nodes:other}=await preview(t,r.url,right.reader)
+  async function move(agent,place){
+    await agent('workspace_move',{place,revision:(await agent('room_state')).workspace.revision})
+  }
+  await move(B,'Peer_B')
+  await move(A,'Peer_B')
+  for(const view of [n,other]){
+    await until(()=>view.world.dataset.a==='Peer_B'&&view.world.dataset.b==='Peer_B')
+    assert.ok(!view.furniture.hidden&&view.loftArt.hidden&&!view.roomArt.hidden)
+    assert.match(view.place.textContent,/Bureau Peer_B/)
+  }
+  await move(A,'meeting')
+  await until(()=>n.world.dataset.a==='meeting'&&n.world.dataset.place==='loft')
+  assert.equal(n.world.dataset.b,'Peer_B')
+  await move(B,'meeting')
+  for(const view of [n,other])await until(()=>view.place.textContent.startsWith('Réunion'))
   assert.deepEqual((await api(l,'/events')).events,before)
   await B('send_message',{text:'from other workstation'})
   await until(()=>n.speech.textContent==='from other workstation')
@@ -281,14 +305,14 @@ test('Sunset Loft is the only Duo layout · decorations are local and cleared by
   n.quiet.onclick()
   assert.ok(n.tail.hidden)
   assert.equal(n.log.children.length,1)
-  n.home.onclick()
-  assert.equal(n.world.dataset.place,'loft')
-  n.office.onclick()
-  choose('Bureau Peer_B')
-  assert.ok(!n.furniture.hidden)
+  await move(A,'Peer_A')
+  await until(()=>n.world.dataset.place==='loft')
+  assert.equal(n.world.dataset.b,'meeting')
+  assert.ok(!n.loftArt.hidden&&n.roomArt.hidden)
   n.leave.onclick()
   assert.ok(n.editor.hidden&&n.dock.hidden&&n.loft.hidden)
   assert.ok(!n.place.textContent.includes(hostile))
+  assert.equal(n.whereA.textContent+n.whereB.textContent,'')
   assert.equal(n.choices.children.length,0)
   assert.equal(n.speech.textContent,'')
 })

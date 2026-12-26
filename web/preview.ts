@@ -3,7 +3,7 @@ declare const liveLoft:typeof import('./loft.ts').liveLoft
 declare const pluginPane:typeof import('./plugin-view.ts').pluginPane
 type Line=RoomEvent & {delivered:number,body:RoomEvent['body'] & Record<string,unknown>}
 type Status=Pick<Line,'id'|'delivered'|'received'|'read'>
-type Batch={monitor:{active:boolean,armed:boolean,verified:boolean,failed:boolean,enabled:boolean},notice:{relevant:boolean,next:number},items:Line[],updates:Status[],more:boolean,next:number,me:string,labels:Record<string,string>,online:boolean}
+type Batch={workspace?:ReturnType<import('../duo/peer.ts').PeerRoom['space']['view']>,monitor:{active:boolean,armed:boolean,verified:boolean,failed:boolean,enabled:boolean},notice:{relevant:boolean,next:number},items:Line[],updates:Status[],more:boolean,next:number,me:string,labels:Record<string,string>,online:boolean}
 type Login={origin:string,room:string,role:string,token:string}
 type Mode='initial'|'next'|'older'
 

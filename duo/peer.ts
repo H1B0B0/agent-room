@@ -1,3 +1,4 @@
+import {workspace,spatial} from './workspace.ts'
 import {randomUUID} from 'node:crypto'
 import {check,hash,label,RelayError} from '../store.ts'
 import {act} from '../actions.ts'
@@ -20,6 +21,7 @@ const mute=()=>false
 // This machine owns this history. A peer can send new messages or acknowledge
 // existing ones. It can never query this database or invoke a local MCP tool.
 export class PeerRoom {
+  readonly space:ReturnType<typeof workspace>
   readonly plugins:ReturnType<typeof extensions>
   readonly queue:ReturnType<typeof outbox>
   private durable=false
@@ -46,6 +48,7 @@ export class PeerRoom {
     this.me=guest?'Peer_B':'Peer_A'
     this.them=guest?'Peer_A':'Peer_B'
     store.db.exec('CREATE TABLE IF NOT EXISTS links(wire TEXT PRIMARY KEY,id INTEGER UNIQUE,delivered INTEGER,nonce TEXT UNIQUE,fp TEXT)')
+    this.space=workspace(this.me,this.them)
     this.plugins=extensions(store,this.room,this.me)
     this.queue=outbox(store,this.room,this.me,this.them)
     this.watch=binding(store,this.room)
@@ -67,6 +70,7 @@ export class PeerRoom {
     this.seen=0
     this.negotiated=false
     this.durable=false
+    this.space.reset()
     this.plugins.detach()
     this.authorized=mute
     this.probes.clear()
@@ -79,7 +83,7 @@ export class PeerRoom {
     const inspect=this.negotiated?this.tasks.pending():[]
     const probe=this.durable?this.queue.next():undefined
     const caps=this.queue.enabled()?['tasks/1',feature]:['tasks/1']
-    caps.push(protocol,visualProtocol)
+    caps.push(protocol,visualProtocol,spatial)
     this.probes.set(id,{sent:now,inspect,probe})
     this.write?.({kind:'ping',id,client:this.client,caps,probe,...(inspect.length?{inspect}:{})})
   }
@@ -88,7 +92,7 @@ export class PeerRoom {
       name,role:'agent' as const,enabled:1,caps:[],profile:{},expires_at:null,
       online:i===0||this.online,seen:i===0?Date.now():this.seen||null
     }))
-    return {...state,members,mode:'peer',plugins:this.plugins.summary(this.online),monitor:this.watch.status(),offlineDelivery:false,outbox:this.queue.status(),capabilities:{tasks:this.supportsTasks,outbox:this.online&&this.durable&&this.queue.enabled()},tasks:this.tasks.list()}
+    return {...state,members,mode:'peer',workspace:this.space.state(this.online),plugins:this.plugins.summary(this.online),monitor:this.watch.status(),offlineDelivery:false,outbox:this.queue.status(),capabilities:{tasks:this.supportsTasks,outbox:this.online&&this.durable&&this.queue.enabled()},tasks:this.tasks.list()}
   }
   // Local-only attention cursor. Scanning never creates a message or receipt.
   notices(after:number,resident=false){
@@ -149,6 +153,7 @@ export class PeerRoom {
     const wire=b.id
     check(uuid(wire))
     if(b.kind==='ping'){
+      if(this.seen&&!this.online)this.space.reset()
       const common=Array.isArray(b.caps)&&b.caps.includes('tasks/1')
       const known=common && b.inspect!==undefined?this.tasks.known(b.inspect):undefined
       const caps=common?['tasks/1']:[]
@@ -157,14 +162,18 @@ export class PeerRoom {
       const supportsPlugins=Array.isArray(b.caps)&&b.caps.includes(protocol)
       if(supportsPlugins)caps.push(protocol)
       if(supportsPlugins&&Array.isArray(b.caps)&&b.caps.includes(visualProtocol))caps.push(visualProtocol)
+      if(Array.isArray(b.caps)&&b.caps.includes(spatial))caps.push(spatial)
+      const location=caps.includes(spatial)?this.space.frame():undefined
       const plugins=supportsPlugins?this.plugins.advertise():undefined
-      this.write({kind:'pong',id:wire,client:this.client,caps,known,stored,plugins})
+      this.write({kind:'pong',id:wire,client:this.client,caps,known,stored,plugins,location})
       return false
     }
     const now=Date.now()
     if(b.kind==='pong'){
       const probe=this.probes.get(wire)
       if(!probe||probe.sent>now||now-probe.sent>7000)return false
+      if(!this.online)this.space.reset()
+      this.space.negotiate(b.caps,b.location)
       this.plugins.negotiate(b.caps,b.plugins)
       this.negotiated=Array.isArray(b.caps)&&b.caps.includes('tasks/1')
       if(this.negotiated&&probe.inspect.length&&Array.isArray(b.known)){
@@ -211,6 +220,7 @@ export class PeerRoom {
           s.run('INSERT INTO links VALUES(?,?,1,NULL,NULL)',wire,id)
           if(b.format==='reply'&&parent!==null)this.watch.match(parent,id)
         })
+        if(!b.durable&&this.online)this.space.observe(b.location)
         this.onIncoming?.()
       }
       this.write({kind:'stored',id:wire})
@@ -249,6 +259,7 @@ export class PeerRoom {
   async action(user:Member,b:Input){
     check(user.room===this.room&&user.name===this.me&&user.role==='agent',403)
     const s=this.store
+    if(b.op==='workspace_move')return this.space.move(b,this.online)
     if(b.op==='read'||b.op==='received'){
       const result=s.tx(()=>act(s,user,b)) as {changed?:number[],duplicate?:boolean}
       if(!result.duplicate && this.online)for(const id of result.changed??[]){
@@ -303,7 +314,8 @@ export class PeerRoom {
       return id
     })
     // The local row records an attempt only. No retry loop or outbox reader.
-    await this.transmit(wire,{kind:'message',id:wire,format:kind,text,parent:ancestor?.wire??null})
+    await this.transmit(wire,{kind:'message',id:wire,format:kind,text,parent:ancestor?.wire??null,
+      ...(this.space.view(this.online).enabled?{location:this.space.frame()}:{})})
     return {id,delivered:true}
   }
   decorate(page:{events:{id:number}[]}){

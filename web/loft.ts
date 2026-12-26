@@ -5,6 +5,9 @@ declare const drawRoom:typeof import('./room-art.ts').drawRoom
 export function liveLoft(){
   const $=(key:string)=>document.getElementById(key)!
   const loft=$('loft'),world=$('world'),bubble=$('speech'),tail=$('tail')
+  const loftArt=$('loftArt') as HTMLImageElement
+  const haze=$('haze') as HTMLImageElement
+  haze.src=loftArt.src
   const editor=$('editor'),choices=$('choices'),button=$('loftButton')
   const canvas=(id:string)=>$(id) as HTMLCanvasElement
   const defaults=()=>[0,1].map(i=>({tone:i,hat:i,skin:i}))
@@ -13,6 +16,7 @@ export function liveLoft(){
   const wing=(n:number):Wing=>({slots:[0,1+n%4,2+n%3],rug:n%4})
   const room=(name:string,n=0):Place=>({name,wings:[wing(n)],index:0})
   let people=defaults(),names=['Peer_A','Peer_B'],rooms:Place[]=[],current:Place|undefined
+  let live:Place|undefined,editing=false
   let last=0,selected=0,quiet=false
   const heads=new Map<HTMLCanvasElement,number>()
   function paint(c:HTMLCanvasElement,i:number,head=false){
@@ -48,6 +52,11 @@ export function liveLoft(){
   }
   function close(){
     editor.hidden=true
+    if(editing){
+      editing=false
+      current=live
+      draw()
+    }
     choices.replaceChildren()
     $('editorTitle').textContent=''
   }
@@ -66,7 +75,10 @@ export function liveLoft(){
   }
   function draw(){
     const c=canvas('furniture')
+    world.dataset.edit=String(editing)
     c.hidden=!current
+    loftArt.hidden=!!current
+    $('roomArt').hidden=!current
     $('cat').hidden=!!current
     world.dataset.place=current?'room':'loft'
     $('place').textContent=current?current.name+' · '+(current.index+1)+' ▾':'LOFT ▾'
@@ -79,12 +91,12 @@ export function liveLoft(){
   function enter(place?:Place){
     close()
     current=place
-    world.dataset.pose='desk'
+    editing=!!place
     draw()
   }
   function arrange(p:Place){
     enter(p)
-    panel(p.name+' · Aile '+(p.index+1))
+    panel('Décor · '+p.name+' · Aile '+(p.index+1))
     const w=p.wings[p.index]
     const props=['Bureau','Canapé','Plantes','Serveurs','Bibliothèque','Vide']
     w.slots.forEach((n,j)=>{
@@ -98,9 +110,8 @@ export function liveLoft(){
   }
   function map(){
     panel('Pièces et aménagement')
-    choice('Sunset Loft',()=>enter(),!current)
+    choice('Revenir au direct',close,true)
     for(const p of rooms){
-      choice(p.name,()=>enter(p),p===current)
       choice('Aménager · '+p.name,()=>arrange(p))
     }
     const name=document.createElement('input')
@@ -111,7 +122,7 @@ export function liveLoft(){
     choice('+ Créer',()=>{
       const title=name.value.trim()||'Pièce '+(rooms.length+1)
       if(rooms.some(p=>p.name===title)||title==='Sunset Loft'){name.value='';name.placeholder='Nom déjà pris';return}
-      const p=room(title,rooms.length)
+      const p=room(title,rooms.length-1)
       rooms.push(p)
       arrange(p)
     })
@@ -132,16 +143,9 @@ export function liveLoft(){
     choice('Terminé',close,true)
   }
   $('rooms').onclick=$('place').onclick=map
-  $('office').onclick=()=>{
-    panel('Visiter un bureau')
-    for(const p of rooms.slice(0,2))choice(p.name,()=>enter(p))
-    if(current)choice('Aménager',()=>arrange(current!),true)
-  }
   $('wardrobe').onclick=()=>wardrobe(selected)
   $('actorA').onclick=()=>wardrobe(0)
   $('actorB').onclick=()=>wardrobe(1)
-  $('meet').onclick=()=>{close();world.dataset.pose='meet'}
-  $('home').onclick=()=>enter()
   $('extensions').onclick=()=>$('pluginTab').click()
   $('close').onclick=close
   $('quiet').onclick=()=>{
@@ -169,7 +173,10 @@ export function liveLoft(){
   function lock(){
     reset()
     expand(false)
+    live=undefined
     enter()
+    world.dataset.a=world.dataset.b='unknown'
+    $('whereA').textContent=$('whereB').textContent=''
     rooms=[]
     names=['Peer_A','Peer_B']
     people=defaults()
@@ -180,11 +187,32 @@ export function liveLoft(){
     $('shell').dataset.open='false'
     redraw()
   }
-  function scene(batch:{me:string,labels:Record<string,string>,online:boolean,items:import('../types.ts').RoomEvent[]},mode:string){
+  type Space=ReturnType<import('../duo/peer.ts').PeerRoom['space']['view']>
+  function follow(space?:Space){
+    const a=space?.positions.Peer_A,b=space?.positions.Peer_B
+    const describe=(place:typeof a)=>{
+      if(!space?.enabled)return 'position indisponible'
+      if(!place)return 'non déclaré'
+      if(place==='meeting')return 'réunion'
+      if(place==='loft')return 'hall'
+      return 'bureau '+names[place==='Peer_A'?0:1].split(' · ')[0]
+    }
+    world.dataset.a=a||'unknown'
+    world.dataset.b=b||'unknown'
+    $('whereA').textContent=names[0].split(' · ')[0]+' · '+describe(a)
+    $('whereB').textContent=names[1].split(' · ')[0]+' · '+describe(b)
+    live=a&&a===b&&a!=='loft'?rooms[a==='Peer_A'?0:a==='Peer_B'?1:2]:undefined
+    if(!editing&&current!==live){
+      current=live
+      draw()
+    }
+  }
+  function scene(batch:{workspace?:Space,me:string,labels:Record<string,string>,online:boolean,items:import('../types.ts').RoomEvent[]},mode:string){
     const labels=[batch.labels.Peer_A||'Peer_A',batch.labels.Peer_B||'Peer_B']
     if(loft.hidden){
       selected=batch.me==='Peer_B'?1:0
       rooms=['Peer_A','Peer_B'].map((name,i)=>room('Bureau '+name,i))
+      rooms.push(room('Réunion',2))
       loft.hidden=button.hidden=$('dock').hidden=$('portraits').hidden=false
       $('shell').dataset.open='true'
       cat()
@@ -196,6 +224,7 @@ export function liveLoft(){
     loft.dataset.local=batch.me
     loft.dataset.online=String(batch.online)
     if(mode==='older')return
+    follow(batch.workspace)
     const row=batch.items.at(-1)
     if(!row||row.id<=last)return
     last=row.id
@@ -206,5 +235,5 @@ export function liveLoft(){
     bubble.hidden=false
     tail.hidden=quiet
   }
-  return {scene,lock,reset,portrait,offline(){loft.dataset.online='false'}}
+  return {scene,lock,reset,portrait,offline(){loft.dataset.online='false';follow()}}
 }

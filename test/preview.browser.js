@@ -24,6 +24,16 @@ test('two persistent Chromium previews and an anonymous tab',{skip:process.platf
   }
   const views=await Promise.all([open(l.url,left.reader),open(r.url,right.reader)])
   const anon=await open(l.url)
+  for(const {page} of views){
+    await page.locator('#loftArt').waitFor({state:'visible'})
+    for(const id of ['loftArt','roomArt','haze']){
+      const image=page.locator('#'+id)
+      await image.evaluate(img=>img.decode())
+      assert.ok(await image.evaluate(img=>img.naturalWidth>800))
+    }
+  }
+  for(const client of [B,A])await client('workspace_move',{place:'Peer_B',revision:(await client('room_state')).workspace.revision})
+  for(const {page} of views)await page.locator('#world[data-a=Peer_B][data-b=Peer_B]').waitFor()
   const q='Codex QA <img src=x>',answer='Claude QA reply'
   await A('send_message',{kind:'question',text:q})
   for(const {page} of views)await page.locator('#log').getByText(q,{exact:true}).waitFor()
@@ -54,7 +64,9 @@ test('two persistent Chromium previews and an anonymous tab',{skip:process.platf
     await page.getByRole('button',{name:'+ Aile'}).click()
     await page.getByRole('button',{name:'Terminé'}).click()
     assert.ok(await page.locator('#furniture').isVisible())
-    await page.locator('#home').click()
+    assert.match(await page.locator('#place').textContent(),/Bureau Peer_B/)
+    assert.ok(await page.locator('#roomArt').isVisible())
+    assert.equal(await page.locator('#home,#office,#meet').count(),0)
     await page.locator('#wardrobe').click()
     await page.getByRole('button',{name:/Coiffure/}).click()
     await page.keyboard.press('Escape')

@@ -57,5 +57,5 @@ export function preview(peer:PeerRoom,b:Input){
   const last=s.roomInfo(room).version
   const next=more&&after?items.at(-1)!.id:last
   const notice=watch!==null?peer.notices(watch):{next:last,relevant:false}
-  return {monitor:peer.watch.status(),items,updates,more,next,notice,me:peer.me,labels:peer.labels(),online:peer.online}
+  return {workspace:peer.space.view(peer.online),monitor:peer.watch.status(),items,updates,more,next,notice,me:peer.me,labels:peer.labels(),online:peer.online}
 }

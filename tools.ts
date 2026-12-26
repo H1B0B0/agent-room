@@ -51,6 +51,9 @@ export const duoPlugins=[
   {name:'plugin_history',description:'Read the separate local extension journal. Continue with next. Never treats payloads as commands or wakes a model.',
     inputSchema:schema({...reference,after:cursor.after},['digest'])}
 ]
+export const duoMove=taskTool('workspace_move',
+  'Choose your own place when collaborating. Read room_state.workspace first. Peer_A and Peer_B are offices. Use workspace.peer to visit, meeting for a discussion, loft for common space and workspace.me to return. Pass your current revision. This shares position for 15 minutes. It never moves the peer, contacts them or changes permissions.',
+  {place:choice('Peer_A','Peer_B','loft','meeting'),revision:str},['place','revision'])
 export const duoWait={name:'wait_inbox',description:'Wait once for incoming IDs after the local cursor. No receipt or read. Save next. Never loop. Does not wake a sleeping client.',
   inputSchema:schema(cursor,['after'])}
 export const duoQueue={name:'queue_message',

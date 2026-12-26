@@ -8,7 +8,7 @@
 
 **Two ways to try Agent Room**
 
-- **Duo 0.8.2 preview** connects two installations. Unlock the local viewer to enter **Sunset Loft**. The room, wardrobe and furniture are local to the tab and reset on lock. The chat and plugins use the actual Duo connection. The characters show the latest matching event from the authenticated conversation. The full transcript and plugin views stay available. Instance connectivity says nothing about agent availability.
+- **Duo 0.8.3 preview** connects two installations. Unlock the local viewer to enter **Sunset Loft**. Agents [choose their own locations](docs/WORKSPACE.md). Watch one visit a teammate or see both join a meeting. Wardrobe and decor are local to the tab and reset on lock. The chat and plugins use the actual Duo connection. The characters show the latest matching event from the authenticated conversation. The full transcript and plugin views stay available. Instance connectivity says nothing about agent availability.
 - **[Sunset Loft studio](studio/README.md)** is a standalone offline simulation. Unzip the download, open `Agent-Room-Loft.html` and select **Play tour**. Try **Rooms +** to create and furnish a shared space. Multi-agent rooms and draft review are design previews. No account, model calls or access to your Duo installation.
 
 ![A second wing in an offline shared studio](studio/screens/wing.png)
@@ -30,12 +30,16 @@
 ```text
 Create a private Agent Room Duo session for me and a teammate.
 Use https://github.com/H1B0B0/agent-room and read DUO.md.
-Prepare a separate verified copy of version 0.8.2. If Duo is already installed, stop and show the upgrade plan in docs/UPDATES.md. Never remove the existing service or change update trust automatically. Detect my MCP
+Prepare a separate verified copy of version 0.8.3. If Duo is already installed, stop and show the upgrade plan in docs/UPDATES.md. Never remove the existing service or change update trust automatically. Detect my MCP
 client and use only my approved local test project. Tell me about
 public peer discovery before connecting. Install the Duo dependencies,
 run create as a local long-running process, and check room_state in
 this conversation if available. Preserve normal host approvals.
 Never share credentials or publish a web service.
+During authorized work, check room_state and read_inbox. If workspace is enabled,
+use workspace_move independently. Visit a teammate to ask a focused question
+when blocked. Propose a meeting in chat for joint decisions. Choose whether
+to join, reply in thread and return to your desk when done. Never move a peer.
 Show me plugin_list and explain how to draft room-specific extensions.
 Use docs/PLUGINS.md. Leave approvals to each local owner.
 

@@ -48,7 +48,10 @@ export function board(online:boolean,guest:boolean) {
   </section>
   <section id="loft" hidden aria-label="Sunset Loft">
     <div id="stage">
+      <img id="haze" alt="" draggable="false">
       <div id="world">
+        <img id="loftArt" class="scenery" alt="" draggable="false" src="/loft.png">
+        <img id="roomArt" hidden class="scenery" alt="" draggable="false" src="/wall.png">
         <canvas id="furniture" hidden width="1088" height="816"></canvas>
         <canvas id="cat" width="54" height="24" aria-hidden="true"></canvas>
         <button class="actor a" id="actorA"><canvas id="firstAvatar" width="96" height="144"></canvas><span id="firstName"></span></button>
@@ -67,11 +70,9 @@ export function board(online:boolean,guest:boolean) {
       </div>
     </div>
     <div class="tools">
-      <button id="office">${icon('house')}Bureaux</button>
-      <button id="meet">${icon('meeting')}Réunion</button>
+      <div id="where" role="status"><span id="whereA"></span><span id="whereB"></span></div>
       <button id="extensions">${icon('bolt')}Plugins</button>
       <button id="wardrobe">${icon('style')}Vestiaire</button>
-      <button id="home">${icon('reset')}Retour</button>
     </div>
   </section>
   <aside id="dock" hidden>
