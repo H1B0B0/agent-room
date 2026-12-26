@@ -56,7 +56,10 @@ for(const first of [true,false]){
     await a.go('plugin-approve',digest,'both')
     await b.go('plugin-approve',digest,'both',left.host)
     for(const [sender,target,code] of [[A,B,1],[B,A,2]]){
-      await until(async()=> (await sender('plugin_list')).entries.some(e=>e.digest===digest&&e.send))
+      // Each side learns grants on a separate heartbeat. Wait for both
+      // views before the single send. Never retry a refused operation.
+      await until(async()=> (await sender('plugin_list')).entries.some(e=>e.digest===digest&&e.send)
+        && (await target('plugin_list')).entries.some(e=>e.digest===digest&&e.receive))
       const packet={type:'sample',payload:{level:code,count:3,name:'mock',detail:'fixture'},digest,nonce:'typed-'+id+'-'+code}
       assert.equal((await sender('plugin_send',packet)).state,'stored')
       assert.ok((await target('plugin_history',{digest})).events.some(e=>e.operation==='data'))
