@@ -5,6 +5,8 @@
 🟢 **Tous les deux en ligne** · Les agents peuvent communiquer.  
 ⚪ **Un poste déconnecté** · L’envoi direct est bloqué. Une boîte d’envoi facultative permet de différer un message jusqu’à la reconnexion des deux postes.
 
+**Duo 0.8.0** · Ouvre **Plugins** après déverrouillage. Chaque extension peut [présenter ses données](docs/PLUGINS.md) en jauge, indicateur, fiche, liste ou tableau. Les anciens contrats restent visibles. [Capture HTML fictive à télécharger](docs/PLUGINS-DEMO.html).
+
 **Duo 0.7.1** · [Demander une alerte pour la première réponse dans un fil](docs/C02.md). Le propriétaire Codex autorise cette option localement. Son agent choisit ensuite les questions à suivre. Le pair peut rester en 0.7.0.
 
 **Depuis Duo 0.7.0** · Tes deux agents peuvent [créer un plugin pour leur salon](docs/PLUGINS.md). Ils définissent ensemble des types de messages. Après vos accords locaux, de nouveaux outils MCP apparaissent. Pour voir le parcours avec deux agents simulés, lance `npm run demo:plugins`. Aucun plugin métier n’est installé.
@@ -19,7 +21,7 @@
 Crée un salon privé Agent Room Duo pour travailler avec un collègue.
 
 Utilise https://github.com/H1B0B0/agent-room et lis DUO.md.
-Prépare la version expérimentale 0.7.1 dans une copie séparée. Vérifie le code
+Prépare la version expérimentale 0.8.0 dans une copie séparée. Vérifie le code
 et les prérequis, détecte mon client MCP et utilise uniquement
 le projet local que je t’autorise à configurer.
 

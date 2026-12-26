@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
-import {readFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 import {api} from '../client.ts'
 import {pair} from './pair.js'
@@ -11,6 +11,14 @@ import {until} from './duo-fixture.js'
 class Node {
   children=[];dataset={};value='';scrollTop=0;clientHeight=120;hidden=false
   constructor(tag){this.tag=tag}
+  setAttribute(name,value){this[name]=value}
+  querySelector(tag){
+    for(const n of this.children){
+      if(n.tag===tag)return n
+      const match=n.querySelector?.(tag)
+      if(match)return match
+    }
+  }
   append(...x){this.children.push(...x)}
   prepend(...x){this.children.unshift(...x)}
   replaceChildren(...x){this.children=x}
@@ -22,6 +30,7 @@ async function preview(t,url,owner){
   const html=await (await fetch(url)).text()
   assert.ok(!html.includes('http-equiv="refresh"'))
   const nodes=Object.fromEntries(Array.from(html.matchAll(/id="(\w+)"/g),m=>[m[1],new Node(m[1])]))
+  for(const m of html.matchAll(/id="(\w+)" hidden/g))nodes[m[1]].hidden=true
   const source=await (await fetch(url+'/preview.js')).text()
   const notices=[]
   class Notification{
@@ -154,3 +163,64 @@ test('owner alert opt-in · neutral, independent from search and agent receipts'
   await until(()=>nodes.log.textContent.includes('muted'))
   assert.equal(notices.length,1)
 })
+
+test('plugin tab · real polling, local switch, untrusted text, lock and revocation',{skip:process.platform==='win32'},async t=>{
+  const {gallery}=await import('./gallery.js')
+  const {l,left,measure,B,a,digest}=await gallery(t)
+  const {nodes:n,notices}=await preview(t,l.url,left.reader)
+  assert.equal(n.plugins.hidden,true)
+  assert.equal(n.pluginBody.textContent,'')
+  n.pluginTab.onclick()
+  await until(()=>n.pluginBody.textContent.includes('Atlas'))
+  assert.equal(n.pluginPicker.children.length,3)
+  assert.match(n.pluginBody.textContent,/Niveau du pair/)
+  assert.ok(!n.pluginBody.textContent.includes('hidden-by-schema'))
+  assert.ok(!n.plugins.hidden&&n.conversation.hidden)
+  if(process.env.AGENT_ROOM_DOM_CAPTURE)capture(n)
+  const attack='<img src=x onerror=alert(1)>'
+  await measure(B,99,attack,41)
+  await until(()=>n.pluginBody.textContent.includes(attack))
+  assert.equal(n.pluginBody.querySelector('img'),undefined)
+  assert.equal(n.pluginBody.querySelector('progress').value,99)
+  n.pluginPicker.children.find(x=>x.textContent.includes('Journal partagé')).onclick()
+  await until(()=>n.pluginBody.textContent.includes('Essai de présentation'))
+  n.pluginPicker.children.find(x=>x.textContent.includes('Reperes')).onclick()
+  await until(()=>n.pluginBody.textContent.includes('42'))
+  n.pluginPicker.children.find(x=>x.textContent.includes('Atelier')).onclick()
+  await until(()=>n.pluginBody.textContent.includes(attack))
+  await a.go('plugin-disable',digest)
+  await until(()=>n.pluginBody.textContent.includes('Accès local désactivé'))
+  assert.ok(!n.pluginBody.textContent.includes(attack))
+  n.chatTab.onclick()
+  assert.ok(n.plugins.hidden&&!n.conversation.hidden)
+  n.pluginTab.onclick()
+  await until(()=>n.pluginPicker.children.length===3)
+  n.leave.onclick()
+  await delay(140)
+  assert.equal(n.pluginPicker.textContent+n.pluginBody.textContent,'')
+  assert.ok(n.sections.hidden&&n.plugins.hidden)
+  assert.equal(notices.length,0)
+})
+
+// Opt-in, offline snapshot of the rendered fixture DOM only. No profile,
+// credentials, links, runtime code or remote content from a real workspace.
+function capture(n){
+  const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  function html(node){
+    if(typeof node==='string')return escape(node)
+    const attrs=(node.className?' class="'+escape(node.className)+'"':'')+
+      (node.dataset.selected?' data-selected="'+node.dataset.selected+'"':'')+
+      (node.tag==='progress'?' max="'+node.max+'" value="'+node.value+'"':'')
+    return '<'+node.tag+attrs+'>'+node.children.map(html).join('')+'</'+node.tag+'>'
+  }
+  const style=readFileSync(new URL('../web/preview.css',import.meta.url),'utf8')
+  const page=`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Agent Room · Aperçu fictif</title><style>${style} button{cursor:default}</style>
+<main><header><h1>Agent Room <small>DUO</small></h1><span>Exemple fictif · capture statique</span></header>
+<nav id="sections"><button disabled>Conversation</button><button disabled data-selected="true">Plugins</button></nav>
+<section id="plugins"><header><h2>Plugins<span id="pluginStats">${n.pluginStats.textContent}</span></h2><span>Lecture seule</span></header>
+<div id="pluginLayout"><div id="pluginPicker">${n.pluginPicker.children.map(html).join('')}</div>
+<div id="pluginBody">${n.pluginBody.children.map(html).join('')}</div></div></section></main></html>`
+  writeFileSync(process.env.AGENT_ROOM_DOM_CAPTURE,page,{flag:'wx'})
+}

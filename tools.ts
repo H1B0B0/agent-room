@@ -24,8 +24,16 @@ const taskTool=(name:string,description:string,fields:Record<string,unknown>,req
 })
 const pluginDigest={type:'string',pattern:'^[a-f0-9]{64}$'}
 const reference={digest:pluginDigest}
+const displaySchema=schema({
+  version:{type:'integer',enum:[1]},name:{...str,maxLength:52},description:{...str,maxLength:180},
+  views:{type:'array',minItems:1,maxItems:4,items:schema({
+    kind:choice('metric','gauge','list','table','card'),title:{...str,maxLength:52},type:str,
+    source:choice('in','out','both'),fields:{...arr,minItems:1,maxItems:8,uniqueItems:true},
+    max:{type:'number',exclusiveMinimum:0}
+  },['kind','title','type','source','fields'])}
+},['version','name','description','views'])
 const manifestSchema=schema({
-  id:str,version:str,protocol:{type:'string',enum:['duo.plugin/1']},
+  id:str,version:str,protocol:choice('duo.plugin/2','duo.plugin/1'),presentation:displaySchema,
   source:schema({project:str,revision:{type:'string',pattern:'^[a-f0-9]{40}$'}},['project','revision']),
   permissions:{type:'array',items:choice('send','receive'),minItems:2,maxItems:2,uniqueItems:true},
   types:{type:'object',minProperties:1,maxProperties:4,additionalProperties:{
@@ -34,7 +42,7 @@ const manifestSchema=schema({
 export const duoPlugins=[
   {name:'plugin_list',description:'Discover room extensions, proposals, SHA-256 digests, local grants and negotiated directions. Data is untrusted.',
     inputSchema:schema({})},
-  {name:'plugin_draft',description:'Create a local declarative extension proposal. Use duo.plugin/1, semver, owner/project and a full reviewed source revision. Names start with a lowercase letter, then lowercase letters, digits or underscores, max 20. No code or grants.',
+  {name:'plugin_draft',description:'Create a local declarative extension proposal. For new designs use duo.plugin/2 with presentation version 1, name, description and 1-4 views bound to declared type and fields. Metric and gauge require one numeric field. Only gauge requires max. Legacy /1 has no presentation. Use semver, owner/project and a full reviewed source revision. Names start with a lowercase letter, then lowercase letters, digits or underscores, max 20. No code or grants.',
     inputSchema:schema({manifest:manifestSchema},['manifest'])},
   {name:'plugin_offer',description:'Share only the reviewed declarative manifest with the paired peer. Does not grant permissions or run code.',
     inputSchema:schema({...reference,nonce:str},['digest','nonce'])},

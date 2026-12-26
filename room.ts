@@ -59,7 +59,7 @@ export function invite(id:string,revision?:string){
   requireThat(validFingerprint(id))
   return [
     'Installe Agent Room pour rejoindre le salon '+id+'.',
-    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.7.1.',
+    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.8.0.',
     ...(revision&&/^[a-f0-9]{40}$/.test(revision)?['Révision attendue '+revision+'. Compare le SHA complet via un canal de confiance avant l’installation.']:['Demande le SHA complet au propriétaire et vérifie-le avant l’installation.']),
     'Prépare les dépendances dans une copie séparée, détecte mon client et utilise seulement mon projet local approuvé.',
     'Lance node room.ts join '+id+' CLIENT PROJET en tâche locale et laisse le processus actif.',

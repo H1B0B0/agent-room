@@ -3,8 +3,15 @@ import {createHash} from 'node:crypto'
 
 export const protocol='duo.plugin/1'
 export type Field='text'|'integer'|'number'|'boolean'
-export type Manifest={
-  id:string,version:string,protocol:typeof protocol,
+export const visualProtocol='duo.plugin/2'
+export type View={
+  kind:'metric'|'gauge'|'list'|'table'|'card',title:string,type:string,
+  source:'in'|'out'|'both',fields:readonly string[],max?:number
+}
+export type Presentation={version:1,name:string,description:string,views:readonly View[]}
+export type Manifest=({protocol:typeof protocol,presentation?:never}|
+  {protocol:typeof visualProtocol,presentation:Presentation}) & {
+  id:string,version:string,
   source:{project:string,revision:string},
   permissions:readonly ('send'|'receive')[],
   types:Record<string,Record<string,Field>>
@@ -27,10 +34,45 @@ function names(v:unknown,n:number):string[]{
 }
 export const slug=(v:unknown):v is string=>typeof v==='string'&&/^[a-z][a-z0-9_]{0,19}$/.test(v)&&
   !['constructor','prototype','nonce'].includes(v)
+function title(v:unknown,n:number):asserts v is string{
+  valid(typeof v==='string'&&v.length<=n&&v.trim()===v&&/[\p{L}\p{N}]/u.test(v)&&
+    !/[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(v))
+}
+function presentation(raw:unknown,types:Manifest['types']):Presentation{
+  exact(raw,['version','name','description','views'])
+  const {version,name,description,views}=raw
+  valid(version===1)
+  title(name,52)
+  title(description,180)
+  valid(Array.isArray(views)&&views.length>0&&views.length<=4)
+  return {version,name,description,views:views.map((view:unknown):View=>{
+    valid(view&&typeof view==='object')
+    const shape=['kind','title','type','source','fields']
+    exact(view,(view as MapValue).kind==='gauge'?[...shape,'max']:shape)
+    const {kind,title:caption,type,source,fields,max}=view
+    valid(kind==='metric'||kind==='gauge'||kind==='card'||kind==='list'||kind==='table')
+    title(caption,52)
+    valid(source==='in'||source==='out'||source==='both')
+    valid(slug(type)&&Object.hasOwn(types,type))
+    valid(Array.isArray(fields)&&fields.length>0&&fields.length<=8&&new Set(fields).size===fields.length)
+    valid(fields.every(k=>slug(k)&&Object.hasOwn(types[type],k)))
+    if(kind==='metric'||kind==='gauge'){
+      valid(fields.length===1&&['integer','number'].includes(types[type][fields[0]]))
+    }
+    const result:View={kind,title:caption,type,source,fields:[...fields]}
+    if(kind==='gauge'){
+      valid(typeof max==='number'&&Number.isFinite(max)&&max>0)
+      result.max=max
+    }
+    return result
+  })}
+}
 export function describe(raw:unknown){
-  exact(raw,['id','version','protocol','source','permissions','types'])
+  const keys=['id','version','protocol','source','permissions','types']
+  const modern=!!raw&&(raw as MapValue).protocol===visualProtocol
+  exact(raw,modern?[...keys,'presentation']:keys)
   const {id,version,source,permissions}=raw
-  valid(raw.protocol===protocol&&slug(id))
+  valid((modern||raw.protocol===protocol)&&slug(id))
   valid(typeof version==='string'&&/^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$/.test(version))
   exact(source,['project','revision'])
   const {project,revision}=source
@@ -48,7 +90,9 @@ export function describe(raw:unknown){
       types[type][key]=field
     }
   }
-  const manifest:Manifest={id,version,protocol,source:{project,revision},permissions:['receive','send'],types}
+  // The exact field order below preserves every legacy digest and grant.
+  const base={id,version,protocol,source:{project,revision},permissions:['receive','send'] as const,types}
+  const manifest:Manifest=modern?{...base,protocol:visualProtocol,presentation:presentation(raw.presentation,types)}:{...base,protocol}
   const digest=createHash('sha256').update(JSON.stringify(manifest)).digest('hex')
   return {manifest,digest}
 }

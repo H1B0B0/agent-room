@@ -31,6 +31,11 @@ type Item={id:number,ts:number,actor:string,kind:string,body:string,root:number,
 const id=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0
 const pageSize=40
 export function preview(peer:PeerRoom,b:Input){
+  if(Object.hasOwn(b,'plugins')){
+    const digest=b.plugins
+    check(Object.keys(b).length===1&&typeof digest==='string'&&(digest===''||/^[a-f0-9]{64}$/.test(digest)))
+    return peer.store.tx(()=>peer.plugins.dashboard(peer.online,digest))
+  }
   const {before=0,after=0,query='',thread=0,track=[],watch=null}=b
   check(Object.keys(b).every(k=>['before','after','query','thread','track','watch'].includes(k)))
   check((watch===null||id(watch))&&id(before)&&id(after)&&id(thread)&&!(before&&after))

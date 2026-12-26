@@ -42,3 +42,38 @@ test('two persistent Chromium previews and an anonymous tab',{skip:process.platf
   assert.ok(!(await api(r,'/inbox')).events[0].read)
   assert.ok(!(await api(l,'/inbox')).events[0].received)
 })
+
+test('plugin presentation · real browser, two viewports, lock, live data and inert text',{skip:process.platform==='win32'},async t=>{
+  const {gallery}=await import('./gallery.js')
+  const {join}=await import('node:path')
+  const {chromium}=createRequire(import.meta.url)('playwright')
+  const browser=await chromium.launch()
+  t.after(()=>browser.close())
+  const {l,left,B,measure,a,digest}=await gallery(t)
+  const page=await browser.newPage({locale:'fr-FR'})
+  const external=[],errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('request',r=>{if(!r.url().startsWith(l.url+'/'))external.push(r.url())})
+  await page.goto(l.url)
+  assert.equal(await page.locator('#pluginTab').isVisible(),false)
+  await page.locator('#file').setInputFiles(left.reader)
+  await page.locator('#pluginTab').click()
+  await page.getByText('Atlas',{exact:true}).waitFor()
+  assert.equal(await page.locator('#pluginPicker button').count(),3)
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:900})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    if(process.env.ROOM_SCREENSHOTS)await page.screenshot({path:join(process.env.ROOM_SCREENSHOTS,'plugins-'+width+'.png'),fullPage:true})
+  }
+  const hostile='<img src="https://example.invalid/x" onerror=alert(1)>'
+  await measure(B,91,hostile,65)
+  await page.getByText(hostile,{exact:true}).waitFor()
+  assert.equal(await page.locator('#plugins img,#plugins script,#plugins a').count(),0)
+  await a.go('plugin-disable',digest)
+  await page.getByText('Accès local désactivé.').waitFor()
+  assert.ok(!(await page.locator('#plugins').textContent()).includes(hostile))
+  await page.locator('#leave').click()
+  assert.equal(await page.locator('#pluginBody').textContent(),'')
+  assert.deepEqual(errors,[])
+  assert.deepEqual(external,[])
+})

@@ -1,0 +1,82 @@
+Duo 0.8.0 / Linux / Node 24.24.0
+npm test with AGENT_ROOM_V05, AGENT_ROOM_V060, AGENT_ROOM_V061 and AGENT_ROOM_V070
+0.7.0 reference 032c1e0be5292859e17525b825078851fe3ef3a0
+Synthetic profiles, installed MCP stdio connectors, real loopback HTTP and SQLite.
+In-memory streams, simulated DOM, fake session hooks and CLI, no model or Desktop.
+The first run had two EADDRINUSE errors during setup. Full second run below.
+No browser screenshot or static type check. Chromium and tsc unavailable.
+PLUGINS-DEMO.html is an offline snapshot of the simulated fixture DOM.
+
+✔ MCP delegation · both directions, read vs accept, evidence, refusal, cancellation, deadline and revocation (3000.791362ms)
+✔ interrupted delegation · reconcile identifiers after reconnect, never replay a command (12.964292ms)
+✔ concurrent accept and cancel converge, duplicate actions are bounded (6.326084ms)
+✔ request deadline expires without creating a result or accepting late (5.350834ms)
+✔ a valid dependent step confirms a lost receipt without a second request (4.454133ms)
+✔ real stdio MCP clients · two markers, correlated replies, neutral channel, no self-ack (1140.678059ms)
+✔ reject off-device HTTP and credentials or data in URL (0.465386ms)
+✔ Duo entry point · isolated profiles, direct stream double, consent, both directions, both stops, reconnect without queue, revoke (4817.725954ms)
+✔ Duo trust · one device only, expired code rejected, no takeover after revocation (3.678382ms)
+✔ silent peer stays offline, stale heartbeat expires and an interrupted transmission never resends (5.043086ms)
+✔ pagination, no cross-project ticket, task cancellation, role checks and proactive hints (422.885167ms)
+✔ opt-in queue simulator sees one constant notice, never peer content, profile or resume (678.54086ms)
+✔ two clones · unpublished blocked, moving branch, signed exact SHA, replay, distinct hardware owner (1156.67002ms)
+✔ competing signed acceptances · one transaction and stale revision rejection (456.809621ms)
+✔ open test remains assigned across a change in code owner, proof goes to the new owner (409.843116ms)
+✔ two isolated installations · project-scoped Codex and Claude stub, no secrets, real MCP and removal (2015.440676ms)
+✔ installer refuses config symlinks, duplicate entries and unrelated projects before redemption (386.727992ms)
+✔ one-shot agent automatically completes installation after human approval (374.075309ms)
+✔ one-command local lab entry point and restart, three unique profiles and two snippets (893.931178ms)
+✔ 0.5.0 actual source · legacy creator and 0.8.0 · both directions plus read receipts (5358.065635ms)
+✔ 0.5.0 actual source · legacy joiner and 0.8.0 · both directions plus read receipts (2713.84924ms)
+✔ resident · event burst, target gate, two attempts, heartbeat, explicit stop and owner attestation (10310.375872ms)
+✔ resident · session closes, week-old local backlog, service restart, one alert, no replay on uncertain result (9806.59201ms)
+✔ resident · stale heartbeat, lost parent and revocation fail closed (5320.692183ms)
+✔ six simulated quiet minutes · heartbeat continues, no queue invocation (14.562725ms)
+✔ awaited reply · current peer · installed MCP, one neutral signal, no ACK or reply loop (7005.002954ms)
+✔ awaited reply · 0.7.0 peer · installed MCP, one neutral signal, no ACK or reply loop (6996.017989ms)
+✔ awaited reply · session closed, service restart and peer reconnect, burst coalesced, no replay (10695.171093ms)
+✔ awaited reply · authorization, scope, expiry, read, withdrawal and target change (7988.29995ms)
+✔ awaited reply · no flag on wire, peer flags inert, duplicate wire and unbound adapters silent (5.153946ms)
+✔ opt-in queue · live MCP, both ends restart, reciprocal delivery, cancel, revoke (8479.792694ms)
+✔ lost store ACK resolved by wire ID only, no second body or duplicate alert (5.804736ms)
+✔ 0.6.0 compatibility · old guest without durable capability (2653.944181ms)
+✔ 0.6.0 compatibility · old creator without durable capability (2573.166782ms)
+✔ wait_inbox · delayed arrival, timeout, cancellation-free cursor across a connector restart, no implicit receipt (4341.42444ms)
+✔ Claude channel protocol double · one neutral signal across two subscribers, no echo, restart or model (6508.281531ms)
+✔ five simulated idle minutes · 15 local waits, zero model notifications and no socket probe (0.494573ms)
+✔ Codex test adapter · approved target stub only, one fixed queue pointer, no peer content, no resume (3958.093854ms)
+✔ presentation contract · strict types, numeric scales, canonical digest and read-only views (11.442285ms)
+✔ owner projection · stored values, direction, withdrawal, no implied read or permission inheritance (4522.140889ms)
+✔ 0.7.0 existing room · three unchanged digests, grants and histories after service upgrade, v2 stays local (5756.474131ms)
+✔ E01 demo · independent authors, explicit owner grants, negotiated native tools and isolated history (6561.048783ms)
+✔ SDK · pinned contract, deterministic digest and generic schema without code, paths or privilege grants (0.932461ms)
+✔ direction, incompatible changes, independent approval after restart and stale tool removal (6513.496315ms)
+✔ isolated plugin frames · bad digest and payload, ACK loss, no replay, baseline chat survives (8.321106ms)
+✔ 0.6.1 without plugin runtime · legacy creator (2635.811609ms)
+✔ 0.6.1 without plugin runtime · legacy guest (2608.503149ms)
+✔ two persistent authenticated preview scripts · real stdio MCP question and reply, no human reads or reloads, anonymous view empty (3633.459529ms)
+✔ preview role, origin, pagination, thread and text-only boundaries (2818.662282ms)
+✔ owner alert opt-in · neutral, independent from search and agent receipts (3174.62493ms)
+✔ plugin tab · real polling, local switch, untrusted text, lock and revocation (5367.729414ms)
+✔ Desktop evidence checker requires both directions and distinct ordered receipts (1034.710154ms)
+✔ lost response · one exact retry of a keyed operation, no retry of enrollment (30.795755ms)
+✔ pairing is owner-approved, room-bound, role-bound, single use and opaque (285.583209ms)
+✔ concurrent enrollment, expired approval, pause and absolute session expiry (976.259515ms)
+✔ cross-room subscriptions and overlapping ticket/message IDs never mix (140.735507ms)
+✔ v0.3 migration preserves identities and sets a non-sliding deadline exactly once (1.889527ms)
+✔ a replaced or revoked credential cannot be reactivated even with a new public key (139.338315ms)
+✔ single use, expiry, private rooms, live revocation and key rotation (887.092145ms)
+✔ concurrency, reply, distinct receipts, offline and restart (268.448458ms)
+✔ human controls, bounded threads and send rate (136.57397ms)
+✔ DOM double · offline scenario, navigation, decisions and threads (61.998741ms)
+✔ DOM double · live HTTP relay, human login, delivery, reply, pause, resume (871.860271ms)
+✔ competing claims, path conflict, dependencies and bounded review (178.339021ms)
+✔ capability, parallel work, timeouts, refusals, cancellation, stale revision, evidence (1814.936069ms)
+ℹ tests 65
+ℹ suites 0
+ℹ pass 65
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 84652.596338
