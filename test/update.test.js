@@ -12,7 +12,7 @@ test('signed automatic patches · isolated Git, offline restart, rollback protec
   mkdirSync(repo)
   const git=(...args)=>execFileSync('git',['-c','user.name=Fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','-c','core.hooksPath=/dev/null',...args],{cwd:repo,env:{PATH:process.env.PATH,HOME:dir,GIT_CONFIG_NOSYSTEM:'1'}}).toString().trim()
   git('init','--quiet','--template=')
-  for(const path of ['room.ts','server.ts','web/preview.ts','web/duo.ts','duo/wire.ts','studio/src/loft.png']){
+  for(const path of ['room.ts','server.ts','web/preview.ts','web/duo.ts','duo/wire.ts','studio/src/loft.png','studio/src/wall.png','web/room-art.ts','web/loft.ts']){
     mkdirSync(resolve(repo,path,'..'),{recursive:true})
     writeFileSync(join(repo,path),'// synthetic')
   }
@@ -36,20 +36,20 @@ test('signed automatic patches · isolated Git, offline restart, rollback protec
     return {...r,signature:sign(null,signedText(r),privateKey).toString('hex')}
   }
   const attempt=release=>choose(key,{base,read:async()=>release,stage:(id,path)=>extract(id,path,repo)})
-  const sample=make('0.8.2')
+  const sample=make('0.8.3')
   await assert.rejects(choose('bad',{base}))
-  assert.equal((await attempt({...sample,signature:'0'.repeat(128)})).version,'0.8.1')
-  assert.equal((await attempt({...sample,commit:'a'.repeat(40)})).version,'0.8.1')
-  assert.equal((await attempt(make('0.9.0'))).version,'0.8.1')
+  assert.equal((await attempt({...sample,signature:'0'.repeat(128)})).version,'0.8.2')
+  assert.equal((await attempt({...sample,commit:'a'.repeat(40)})).version,'0.8.2')
+  assert.equal((await attempt(make('0.9.0'))).version,'0.8.2')
   const ok=await attempt(sample)
   assert.equal(ok.status,'updated')
   assert.equal((await attempt(sample)).status,'unchanged')
   assert.equal((await choose(key,{base,read:async()=>{throw Error()}})).current,ok.current)
-  assert.equal((await attempt(make('0.8.3',true))).current,ok.current)
-  const upgrade=await attempt(make('0.8.4'))
-  assert.equal(upgrade.version,'0.8.4')
+  assert.equal((await attempt(make('0.8.4',true))).current,ok.current)
+  const upgrade=await attempt(make('0.8.5'))
+  assert.equal(upgrade.version,'0.8.5')
   assert.ok(existsSync(join(ok.current,'room.ts')))
-  assert.equal((await attempt(sample)).version,'0.8.4')
+  assert.equal((await attempt(sample)).version,'0.8.5')
   writeFileSync(join(upgrade.current,'room.ts'),'changed')
   await assert.rejects(attempt(sample))
 })

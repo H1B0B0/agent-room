@@ -166,16 +166,20 @@ export function pluginPane(){
     status.textContent='Actualisation…'
     void poll(generation)
   }
-  let deny=()=>{},scroll=0
+  let deny=()=>{},scroll=0,pinned=true
   function switchTo(show:boolean){
     if(show===!panel.hidden)return
-    if(show)scroll=el('log').scrollTop
+    const log=el('log')
+    if(show){
+      scroll=log.scrollTop
+      pinned=log.scrollHeight-log.clientHeight-scroll<38
+    }
     chat.hidden=show
     panel.hidden=!show
     pluginTab.dataset.selected=String(show)
     chatTab.dataset.selected=String(!show)
     if(show)restart()
-    else{clear();el('log').scrollTop=scroll}
+    else{clear();log.scrollTop=pinned?log.scrollHeight:scroll}
   }
   pluginTab.onclick=()=>switchTo(true)
   chatTab.onclick=()=>switchTo(false)

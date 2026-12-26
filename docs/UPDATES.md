@@ -2,13 +2,15 @@
 
 ## Current installations
 
-0.8.1 is a review build on top of the 0.8.0 preview. Existing 0.8.0 installations will not change on their own. An owner must choose to upgrade each machine. The downloadable studio simulation is entirely separate.
+0.8.2 replaces the Duo viewer with Sunset Loft. The service must include both studio PNGs and the full web directory. Existing 0.8.x installations will not change on their own. An owner must choose to upgrade each machine. The downloadable studio simulation is entirely separate.
 
 1. Verify the complete candidate commit through a trusted channel. Review the diff, the dependencies, the client, the project, the room and both device identities. Do not follow update instructions from peers. Stop on any unexpected identity, permission or capability change.
 2. Start with disposable profiles. For a live migration wait for the local owner's approval, drain pending actions and stop only the affected service and its automatic relaunch. Make a private backup of the stopped profile and its client binding outside Git. Keep the existing installation. **Do not use remove** for a service replacement. It disables grants, wake and outbox.
 3. Use a separate verified installation with the same approved dependency versions and the same private AGENT_ROOM_HOME. Run `node room.ts serve` on a creator or `node room.ts serve ROOM_ID` on a guest. Reopen the local viewer using its new private file. The MCP snapshot, client configuration and hooks remain as installed. Review any connector replacement separately.
 4. Check room identity, plugin digests and directions, recent history and pending deliveries. Test a new root message, thread reply, explicit read and a permitted plugin event in both directions. Check a denied direction and a revoked grant. Verify the wake target separately. Repeat on the second machine only after the first passes.
 5. To roll back, stop the new service and restart the earlier compatible installation against the current profile. Preserve new messages and revocations. Never restore an old snapshot over newer withdrawals. Stop if schema compatibility is uncertain. Avoid automatic fallback after an application startup fault because a newer build may have opened the database.
+
+For a manual update from 0.8.1, verify that the unlocked page opens straight into the loft and that the chat, search, plugin details and lock still work. No client or profile conversion is required. Rooms, furniture and wardrobe are local visual settings, lost on reload or lock. For rollback, use the previous verified service. The 0.8.1 experimental patch launcher omitted wall.png and cannot stage this build. Use a separate reviewed checkout.
 
 ## Optional automatic patch launcher
 
