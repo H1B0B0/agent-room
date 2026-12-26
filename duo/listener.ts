@@ -25,13 +25,50 @@ function attached(row:Watch){
 export function binding(s:Store,room:string){
   s.db.exec(`CREATE TABLE IF NOT EXISTS local_watch(room TEXT PRIMARY KEY,generation TEXT,
     target TEXT,bin TEXT,identity TEXT,pid INTEGER,boot INTEGER,beat INTEGER,last INTEGER,
-    item INTEGER,verified INTEGER,failed INTEGER)`)
+    item INTEGER,verified INTEGER,failed INTEGER);
+    CREATE TABLE IF NOT EXISTS reply_policy(room TEXT PRIMARY KEY,generation TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS reply_wait(room TEXT,question INTEGER,generation TEXT NOT NULL,
+      expires INTEGER NOT NULL,reply INTEGER,PRIMARY KEY(room,question),UNIQUE(room,reply))`)
   const read=()=>s.one<Watch>('SELECT * FROM local_watch WHERE room=?',room)
+  const allowed=(generation:string)=>!!s.one('SELECT 1 FROM reply_policy WHERE room=? AND generation=?',room,generation)
+  function clearReplies(){
+    s.run('DELETE FROM reply_policy WHERE room=?',room)
+    s.run('DELETE FROM reply_wait WHERE room=?',room)
+  }
+  function replies(on:boolean){
+    s.tx(()=>{
+      if(!on)return clearReplies()
+      const row=read()
+      check(row&&!row.failed,409,'Enable the resident listener first')
+      s.run('INSERT OR REPLACE INTO reply_policy VALUES(?,?)',room,row.generation)
+    })
+  }
+  // Called inside the send transaction, before the question can go on the wire.
+  function expect(question:number){
+    const row=read()
+    check(row&&status().armed&&allowed(row.generation)&&!s.roomInfo(room).paused,403,'reply alerts not armed')
+    const now=Date.now()
+    prune(0,now)
+    s.run('INSERT INTO reply_wait VALUES(?,?,?,?,NULL)',room,question,row.generation,now+86400000)
+  }
+  // Pin the first direct reply at ingestion, even when read before dispatch.
+  // A retry, later reply or re-registration must never resurrect a spent wait.
+  function match(question:number,reply:number){
+    s.run(`UPDATE reply_wait SET reply=? WHERE room=? AND question=? AND reply IS NULL
+      AND expires>? AND generation=(SELECT generation FROM local_watch WHERE room=?)`,reply,room,question,Date.now(),room)
+  }
+  function expected(reply:number){
+    return !!s.one(`SELECT 1 FROM reply_wait JOIN reply_policy USING(room,generation)
+      JOIN local_watch USING(room,generation) WHERE room=? AND reply=? AND expires>?`,room,reply,Date.now())
+  }
+  function prune(cursor:number,now=Date.now()){
+    s.run('DELETE FROM reply_wait WHERE room=? AND (expires<=? OR reply<=?)',room,now,cursor)
+  }
   function status(){
     const r=read(),age=r?Date.now()-r.beat:Infinity
     const active=!!r&&age>=0&&age<8000&&!r.failed
     const armed=active&&!!r&&attached(r)
-    return {enabled:!!r,active,heartbeat:r?.beat||null,armed,
+    return {enabled:!!r,replies:!!r&&allowed(r.generation),active,heartbeat:r?.beat||null,armed,
       verified:armed&&!!r?.verified,failed:!!r?.failed,lastAttempt:r?.last||null}
   }
   function enable(target:string,path:string){
@@ -64,8 +101,11 @@ export function binding(s:Store,room:string){
     check(proof,409,'Receipt, read and stored reply required')
     s.run('UPDATE local_watch SET verified=1 WHERE generation=?',row.generation)
   }
-  const off=()=>s.run('DELETE FROM local_watch WHERE room=?',room)
-  return {read,status,enable,hook,confirm,off}
+  const off=()=>s.tx(()=>{
+    clearReplies()
+    s.run('DELETE FROM local_watch WHERE room=?',room)
+  })
+  return {read,status,enable,hook,confirm,off,replies,expect,match,expected,prune}
 }
 
 // The resident process owns the HTTP port. Incoming frames signal it directly.
@@ -96,6 +136,7 @@ export function listen(peer:PeerRoom){
         const cursor=s.one<{cursor:number}>('SELECT cursor FROM duo_notice WHERE room=?',room)?.cursor??0
         const batch=peer.notices(cursor,true)
         if(batch.next>cursor)s.run('INSERT OR REPLACE INTO duo_notice VALUES(?,?)',room,batch.next)
+        watch.prune(batch.next)
         if(!batch.item)return false
         // Commit before dispatch. A lost or ambiguous outcome cannot replay.
         s.run('UPDATE local_watch SET last=?,item=? WHERE generation=?',Date.now(),batch.item,row.generation)

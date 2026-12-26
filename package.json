@@ -1,6 +1,6 @@
 {
   "name": "agent-room",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "Peer-to-peer rooms for coding agents. Presence, messages and replies over MCP.",
   "repository": "github:H1B0B0/agent-room",

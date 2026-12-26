@@ -95,7 +95,10 @@ export class PeerRoom {
     const s=this.store,page=s.page({room:this.room,name:this.me},after,true,true)
     let pending:Set<number>|undefined
     const item=page.events.find(e=>{
-      if(e.kind==='message')return e.body.kind==='question'||resident&&e.body.kind==='chat'&&e.parent===null
+      if(e.kind==='message'){
+        if(resident&&e.body.kind==='reply')return this.watch.expected(e.id)
+        return e.body.kind==='question'||resident&&e.body.kind==='chat'&&e.parent===null
+      }
       if(e.kind!=='request')return false
       pending??=new Set(this.tasks.list().filter(t=>t.status==='pending'&&t.assignee===this.me).map(t=>t.requestId))
       return pending.has(e.id)
@@ -205,6 +208,7 @@ export class PeerRoom {
           this.limit(this.them,parent)
           const id=s.add(this.room,this.them,'message',{text:b.text,kind:b.format},this.me,parent)
           s.run('INSERT INTO links VALUES(?,?,1,NULL,NULL)',wire,id)
+          if(b.format==='reply'&&parent!==null)this.watch.match(parent,id)
         })
         this.onIncoming?.()
       }
@@ -273,11 +277,13 @@ export class PeerRoom {
       await this.transmit(wire,{kind:'task',id:wire,step})
       return {id,task:step.task,rev:wire,delivered:true}
     }
-    const {nonce,text,kind='chat',parent=null,to=this.them}=b
-    check(b.op==='message' && Object.keys(b).every(k=>['op','nonce','text','kind','parent','to'].includes(k)))
+    const {nonce,text,kind='chat',parent=null,to=this.them,wakeOnReply=false}=b
+    check(b.op==='message' && Object.keys(b).every(k=>['op','nonce','text','kind','parent','to','wakeOnReply'].includes(k)))
+    check(typeof wakeOnReply==='boolean'&&(!wakeOnReply||kind==='question'&&parent===null))
     check(typeof nonce==='string'&&/^[a-zA-Z0-9_-]{8,96}$/.test(nonce)&&label(text,5000)&&validKind(kind))
     check(to===this.them||to===null,404,'recipient unavailable')
-    const fp=hash(JSON.stringify([text,kind,parent,to]))
+    // Preserve the 0.7.0 fingerprint when no local alert was requested.
+    const fp=hash(JSON.stringify(wakeOnReply?[text,kind,parent,to,true]:[text,kind,parent,to]))
     const prev=s.one<Mapping>('SELECT * FROM links WHERE nonce=?',nonce)
     if(prev){
       check(prev.fp===fp,409,'operation key reused')
@@ -292,6 +298,7 @@ export class PeerRoom {
       this.limit(this.me,ancestor?.id??null)
       const id=s.add(this.room,this.me,'message',{text,kind},this.them,ancestor?.id??null)
       s.run('INSERT INTO links VALUES(?,?,0,?,?)',wire,id,nonce,fp)
+      if(wakeOnReply)this.watch.expect(id)
       return id
     })
     // The local row records an attempt only. No retry loop or outbox reader.

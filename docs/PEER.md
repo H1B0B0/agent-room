@@ -36,6 +36,12 @@ Each owner enables the outbox independently. Both ends must negotiate `outbox/1`
 
 The optional resident Codex listener uses an owner-selected UUID, binary and trusted session lifecycle hooks. It shares the durable notice cursor with the older adapters. It groups unread root chat, questions and pending requests and commits the cursor before dispatch. The local heartbeat, session attachment and owner-attested wake are independent fields in `room_state.monitor`. No target ID, executable path, hook payload or proof crosses the peer link. [Setup and limitations](C02.md).
 
+## C02 · one awaited reply in 0.7.1
+
+The owner of an existing local Codex binding may enable reply alerts with `node room.ts watch-replies-on` (append the room ID for guests). This is off by default. With both `room_state.monitor.replies` and `armed` true, a local MCP caller may explicitly set `wakeOnReply: true` on a new root question in `send_message`. Invalid requests fail before transmission. Keep the same nonce and intent on exact retries. Nothing changes on the wire. A 0.7.0 peer sends a normal `reply` with the question's local ID as parent.
+
+The sender stores a 24-hour wait in the same transaction as its question, scoped to the room and listener generation. Only the first direct reply can match, even if read before dispatch. The resident groups unread matches with existing notices, subject to the same cursor, cooldown and session checks. No wake on a closed target. Reopening the same thread can recover unread local matches before expiry. One-shot adapters ignore these replies. `watch-replies-off` revokes pending waits. Disabling or replacing the binding requires fresh consent. No peer can set, renew or transfer this option.
+
 ## E01 · optional room contracts
 
 The `duo.plugin/1` capability advertises a declarative protocol. Only a compatible peer receives a list of active digest and direction grants on fresh pongs. A disconnect clears remote grants. The base protocol never depends on them. Local grants are keyed by room and SHA-256 digest of the complete canonical manifest, including source revision. This identifies a contract without authenticating its author.
