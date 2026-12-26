@@ -20,7 +20,7 @@ type Waiter = {
   paused:boolean
   end:number
 }
-export function startRelay(location=process.env.ROOM_DIR, port=Number(process.env.PORT??8787), host=process.env.HOST||'127.0.0.1',peer?:PeerRoom,reader?:ReturnType<typeof viewer>){
+export function startRelay(location=process.env.ROOM_DIR, port=Number(process.env.PORT??8787), host=process.env.HOST||'127.0.0.1',peer?:PeerRoom,reader?:ReturnType<typeof viewer>,updates?:import('./duo/manager.ts').Control){
   if(peer)check(host==='127.0.0.1')
   const store=openDB(location)
   const waiting=new Map<string,Set<Waiter>>()
@@ -112,13 +112,25 @@ export function startRelay(location=process.env.ROOM_DIR, port=Number(process.en
         const origin=req.headers.origin
         const site=req.headers['sec-fetch-site']
         check(req.headers.host===local && (!site||site==='same-origin'||site==='none'),403)
+        if(pathname==='/maintenance'){
+          check(req.method==='POST'&&origin==='http://'+local&&req.url==='/maintenance',403)
+          limit('maintenance',24)
+          const allowed=()=>updates?.accepts(req.headers.authorization)&&reader?.accepts(req.headers['x-duo-viewer'] as string)
+          check(updates&&allowed(),401,'unauthorized')
+          const fields=await body(req)
+          check(allowed(),401,'unauthorized')
+          try{updates.request(fields)}catch{check(false,409,'update unavailable')}
+          return send(res,202,{accepted:true})
+        }
         if(viewing){
           check(req.method==='POST' && origin==='http://'+local && req.url==='/preview',403)
           limit('viewer',240)
           check(reader?.accepts(req.headers.authorization),401,'unauthorized')
           const fields=await body(req)
           check(reader?.accepts(req.headers.authorization),401,'unauthorized')
-          return send(res,200,preview(peer,fields))
+          const value=preview(peer,fields)
+          if(updates&&!Object.hasOwn(fields,'plugins'))Object.assign(value,{maintenance:updates.status()})
+          return send(res,200,value)
         }
         check(!origin,403)
         if(get && req.url==='/wall.png'){

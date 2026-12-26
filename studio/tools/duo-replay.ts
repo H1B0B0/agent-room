@@ -69,6 +69,7 @@ const data=JSON.stringify({frames,panels}).replaceAll('<','\\u003c')
 const policy="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
 const page=board(true,false)
   .replace('<link rel="stylesheet" href="/preview.css">',()=>'<meta http-equiv="Content-Security-Policy" content="'+policy+'"><style>'+previewCSS.replace('url(/loft.png)','#241e32')+'</style>')
+  .replace(/<section id="upgradePanel"[\s\S]*?<\/section>/,'')
   .replace('lang="fr"','lang="en"')
   .replace('<small>DUO</small>','<small>OFFLINE REPLAY</small>')
   .replace(/<section id="gate">[\s\S]*?<\/section>/,'<section id="gate"><h2>Offline replay</h2><button id="restart">Replay</button><input id="file" hidden><span id="error" hidden></span></section>')

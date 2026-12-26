@@ -191,3 +191,19 @@ article p{white-space:pre-wrap;margin:4px 0}
 }
 @media(max-width:390px){.top h1 svg{display:none}.top h1{width:52px}.peers{gap:5px}}
 @media(max-height:650px) and (min-width:741px){.tools{height:48px}.top{min-height:50px;padding-block:6px}#dock>header{padding-top:7px}}
+/* Local service controls, separate from the read-only conversation. */
+#duoFoot{grid-column:1/-1;background:var(--ink);display:flex;align-items:center;padding:2px 8px;gap:6px}
+#status{flex:1}
+#upgrades{color:var(--gold);font:bold 12px ui-monospace,monospace;padding:6px}
+#upgrades:hover,#upgrades[data-ready=true]{background:var(--gold);color:var(--ink)}
+#upgradePanel{position:fixed;left:12px;bottom:42px;width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 60px);overflow:auto;z-index:8;background:var(--paper);border:3px solid;box-shadow:4px 5px var(--ink);padding:16px;overflow-wrap:anywhere}
+#upgradePanel header{margin-bottom:14px}
+#closeUpgrades{font-size:24px;width:32px}
+#buildInfo,#candidate,#upgradeDate{font:bold 12px/1.5 ui-monospace,monospace}
+#candidate,#upgradeFeedback{color:var(--accent)}
+#upgradePanel p,#adminPrompt{margin:10px 0;font-size:14px}
+#adminPrompt{display:block;background:var(--gold);padding:12px}
+#adminFile{display:block;margin-top:8px;max-width:100%}
+#upgradeActions{display:flex;flex-wrap:wrap;gap:11px}
+#upgradeActions button:disabled{opacity:.55;cursor:wait}
+@media(max-width:740px){#upgrades{font-size:10px;max-width:42vw}#duoFoot{padding:1px 3px}}

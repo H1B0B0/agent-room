@@ -2,7 +2,7 @@ import {stripTypeScriptTypes} from 'node:module'
 import {readFileSync} from 'node:fs'
 
 const script=(file:string)=>stripTypeScriptTypes(readFileSync(new URL(file,import.meta.url),'utf8'))
-export const previewScript=['avatar','room-art','loft','plugin-view','preview']
+export const previewScript=['avatar','room-art','loft','plugin-view','updates','preview']
   .map(name=>script('./'+name+'.ts').replace(/^export function /gm,'function ')).join('\n')
 export const previewCSS=readFileSync(new URL('./preview.css',import.meta.url),'utf8')
 
@@ -96,6 +96,24 @@ export function board(online:boolean,guest:boolean) {
       <footer><b id="sync" role="status">Connexion…</b><p id="monitor" role="status"></p></footer>
     </section>
   </aside>
+  <footer id="duoFoot">
+  <button id="upgrades" hidden aria-controls="upgradePanel"></button>
   <p id="status" role="status">${online?'Les deux instances sont connectées.':'Hors ligne · envoi direct indisponible.'}</p>
+  </footer>
+  <section id="upgradePanel" hidden aria-labelledby="upgradeTitle">
+    <header><h2 id="upgradeTitle">Mises à jour</h2><button id="closeUpgrades" aria-label="Fermer les mises à jour">×</button></header>
+    <b id="buildInfo"></b>
+    <p id="upgradeStatus" role="status"></p><p id="candidate"></p><p id="upgradeDate"></p>
+    <p>Source · H1B0B0/agent-room sur GitHub. Le mode auto vérifie les correctifs 0.8.x toutes les 6 h. Il autorise le téléchargement de code et le redémarrage du service. Le connecteur MCP reste inchangé.</p>
+    <label id="adminPrompt">Pour gérer ce poste, ouvrez <b>updates.private</b> à côté de votre fichier de lecture. Gardez ces fichiers privés.
+      <input id="adminFile" type="file" accept=".private"></label>
+    <div id="upgradeActions" hidden>
+      <button id="checkPatch" class="tile">Vérifier sur GitHub</button>
+      <button id="automatic" class="tile"></button>
+      <button id="installPatch" hidden class="primary">Mettre à jour</button>
+      <button id="rollback" hidden class="tile"></button>
+    </div>
+    <p id="upgradeFeedback" role="alert"></p>
+  </section>
   </main><script src="/preview.js"></script></body></html>`
 }

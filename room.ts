@@ -59,7 +59,7 @@ export function invite(id:string,revision?:string){
   requireThat(validFingerprint(id))
   return [
     'Installe Agent Room pour rejoindre le salon '+id+'.',
-    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.8.3.',
+    'Utilise uniquement https://github.com/H1B0B0/agent-room et son guide DUO.md pour la version 0.8.4.',
     ...(revision&&/^[a-f0-9]{40}$/.test(revision)?['Révision attendue '+revision+'. Compare le SHA complet via un canal de confiance avant l’installation.']:['Demande le SHA complet au propriétaire et vérifie-le avant l’installation.']),
     'Prépare les dépendances dans une copie séparée, détecte mon client et utilise seulement mon projet local approuvé.',
     'Lance node room.ts join '+id+' CLIENT PROJET en tâche locale et laisse le processus actif.',
@@ -70,12 +70,12 @@ export function invite(id:string,revision?:string){
   ].join(' ')
 }
 
-type Options={base?:string,DHT?:Engine,log?:(message:string)=>void}
+export type Options={control?:import('./duo/manager.ts').Control,base?:string,DHT?:Engine,log?:(message:string)=>void}
 export async function run(args:string[],options:Options={}){
   process.umask(0o077)
   const log=options.log??console.log
   const [op,...rest]=args
-  const controls=['refresh-mcp','outbox-on','outbox-off','watch-on','watch-off','watch-replies-on','watch-replies-off','watch-config','watch-hook','confirm-wake','service-plist','serve']
+  const controls=['updates-on','updates-off','refresh-mcp','outbox-on','outbox-off','watch-on','watch-off','watch-replies-on','watch-replies-off','watch-config','watch-hook','confirm-wake','service-plist','serve']
   const pluginArgs=new Map([['plugins',0],['plugin-review',1],['plugin-approve',2],['plugin-disable',1],['plugin-forget',1]])
   const local=controls.includes(op)||pluginArgs.has(op)
   requireThat(local||['allow','status','revoke','join','create','remove'].includes(op))
@@ -92,6 +92,11 @@ export async function run(args:string[],options:Options={}){
     requireThat(existsSync(file)&&existsSync(join(home,'relay-v3.sqlite')),'Profil Duo existant requis.')
     const x=readLocal(file),room=roomName(x.host)
     requireThat(!guest||x.host===remote)
+    if(op==='updates-on'||op==='updates-off'){
+      const {policy}=await import('./duo/manager.ts')
+      log(policy(home,op==='updates-on')?'Correctifs automatiques activés pour ce profil.':'Correctifs automatiques désactivés.')
+      return
+    }
     if(op==='refresh-mcp'){
       const output=await configure(home,x,guest?'Peer_B':'Peer_A','--refresh')
       if(x.client==='mcp')log(output.split('\n').find(line=>line.startsWith('MCP snippet:'))||'Vérifier le fragment MCP.')
@@ -146,6 +151,10 @@ export async function run(args:string[],options:Options={}){
     const x=readLocal(file)
     if(op==='remove'){
       requireThat(rest.length===0)
+      if(existsSync(join(home,'service-updates','automatic.json'))){
+        const {policy}=await import('./duo/manager.ts')
+        policy(home,false)
+      }
       const name=guest?'Peer_B':'Peer_A'
       const db=openDB(home)
       try{
@@ -229,7 +238,7 @@ export async function run(args:string[],options:Options={}){
   }
   try{
     const {startRelay}=await import('./server.ts')
-    controller=startRelay(home,x.port,'127.0.0.1',peer,reader)
+    controller=startRelay(home,x.port,'127.0.0.1',peer,reader,options.control)
     await once(controller,'listening')
     const room=roomName(host)
     if(op==='serve')requireThat(db.member(room,name),'Profil expiré ou révoqué.')
@@ -242,7 +251,7 @@ export async function run(args:string[],options:Options={}){
     }
     link=await connect(net,keys,host,guest,peer,log)
     shutdown=listen(peer)
-    if(op==='serve')return {close,home,host,port:x.port,name,reader:reader.file}
+    if(op==='serve')return {close,home,host,port:x.port,name,reader:reader.file,idle:()=>peer.idle}
     if(!guest){
       log('Prompt à envoyer à votre collègue\n'+invite(host,process.env.AGENT_ROOM_REVISION))
       log('Après avoir reçu son code par un canal de confiance, confirmer avec node room.ts allow CODE')
@@ -250,11 +259,14 @@ export async function run(args:string[],options:Options={}){
     log('Extensions facultatives · plugin_list, plugin_draft et plugin_offer via MCP. Accord local requis des deux côtés. Voir docs/PLUGINS.md.')
     log(name+' · '+room+' · MCP local vérifié. Présence sur '+baseUrl(x)+' · garder ce processus actif.')
     log('Lecture propriétaire · sélectionner le fichier local '+reader.file+' dans cet aperçu. Ne pas le transmettre.')
-    return {close,home,host,port:x.port,name,reader:reader.file}
+    return {close,home,host,port:x.port,name,reader:reader.file,idle:()=>peer.idle}
   }catch(e){await close();throw e}
 }
 if(import.meta.main){
-  run(process.argv.slice(2)).then(session=>{
+  const args=process.argv.slice(2)
+  const managed=process.platform!=='win32'&&['serve','create','join'].includes(args[0])
+  const sessionTask=managed?import('./duo/manager.ts').then(m=>m.supervise(args)):run(args)
+  sessionTask.then(session=>{
     if(!session)return
     const stop=()=>{void session.close().finally(()=>process.exit(0))}
     process.once('SIGINT',stop)

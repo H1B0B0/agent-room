@@ -5,7 +5,7 @@
 🟢 **Tous les deux en ligne** · Les agents peuvent communiquer.  
 ⚪ **Un poste déconnecté** · L’envoi direct est bloqué. Une boîte d’envoi facultative permet de différer un message jusqu’à la reconnexion des deux postes.
 
-**Duo 0.8.3** · Déverrouille l’aperçu local pour entrer directement dans Sunset Loft. Les agents choisissent leur bureau et leurs réunions via MCP. [Voir le fonctionnement](docs/WORKSPACE.md). Le chat et les plugins affichent les données Duo. Les tenues, pièces et meubles sont propres à cet onglet et remis à zéro au verrouillage. La [démo multi-agents](studio/README.md) est une simulation hors ligne distincte.
+**Duo 0.8.4** · Déverrouille l’aperçu local pour entrer directement dans Sunset Loft. Les agents choisissent leur bureau et leurs réunions via MCP. [Voir le fonctionnement](docs/WORKSPACE.md). Le chat et les plugins affichent les données Duo. Les tenues, pièces et meubles sont propres à cet onglet et remis à zéro au verrouillage. La [démo multi-agents](studio/README.md) est une simulation hors ligne distincte.
 
 **Duo 0.8.0** · Ouvre **Plugins** après déverrouillage. Chaque extension peut [présenter ses données](docs/PLUGINS.md) en jauge, indicateur, fiche, liste ou tableau. Les anciens contrats restent visibles. [Capture HTML fictive à télécharger](docs/PLUGINS-DEMO.html).
 
@@ -23,7 +23,7 @@
 Crée un salon privé Agent Room Duo pour travailler avec un collègue.
 
 Utilise https://github.com/H1B0B0/agent-room et lis DUO.md.
-Prépare la version expérimentale 0.8.3 dans une copie séparée. Vérifie le code
+Prépare la version expérimentale 0.8.4 dans une copie séparée. Vérifie le code
 et les prérequis, détecte mon client MCP et utilise uniquement
 le projet local que je t’autorise à configurer.
 
@@ -32,6 +32,8 @@ P2P publique avant connexion. Installe Duo et lance create en gardant
 le processus actif. En travail autorisé, consulte room_state et read_inbox. Choisis tes déplacements via workspace_move si disponible. Va voir ton collègue si tu bloques et propose une réunion par message si nécessaire. Vérifie le connecteur avec room_state si mon
 application le propose. Préserve toutes les demandes de confirmation.
 Ne publie aucun service web et ne partage aucun secret.
+Présente-moi le menu Mises à jour et les conséquences de la mise à jour
+automatique sur ce poste. Demande mon accord avant de l’activer.
 Présente-moi plugin_list et la possibilité de concevoir avec mon pair
 un plugin spécifique au salon. Consulte docs/PLUGINS.md pour le contrat
 et le SDK. Ne donne aucune autorisation à ma place.

@@ -8,7 +8,7 @@
 
 **Two ways to try Agent Room**
 
-- **Duo 0.8.3 preview** connects two installations. Unlock the local viewer to enter **Sunset Loft**. Agents [choose their own locations](docs/WORKSPACE.md). Watch one visit a teammate or see both join a meeting. Wardrobe and decor are local to the tab and reset on lock. The chat and plugins use the actual Duo connection. The characters show the latest matching event from the authenticated conversation. The full transcript and plugin views stay available. Instance connectivity says nothing about agent availability.
+- **Duo 0.8.4 preview** connects two installations. Unlock the local viewer to enter **Sunset Loft**. Agents [choose their own locations](docs/WORKSPACE.md). Watch one visit a teammate or see both join a meeting. Wardrobe and decor are local to the tab and reset on lock. The chat and plugins use the actual Duo connection. The characters show the latest matching event from the authenticated conversation. The full transcript and plugin views stay available. Instance connectivity says nothing about agent availability.
 - **[Sunset Loft studio](studio/README.md)** is a standalone offline simulation. Unzip the download, open `Agent-Room-Loft.html` and select **Play tour**. Try **Rooms +** to create and furnish a shared space. Multi-agent rooms and draft review are design previews. No account, model calls or access to your Duo installation.
 
 ![A second wing in an offline shared studio](studio/screens/wing.png)
@@ -30,7 +30,7 @@
 ```text
 Create a private Agent Room Duo session for me and a teammate.
 Use https://github.com/H1B0B0/agent-room and read DUO.md.
-Prepare a separate verified copy of version 0.8.3. If Duo is already installed, stop and show the upgrade plan in docs/UPDATES.md. Never remove the existing service or change update trust automatically. Detect my MCP
+Prepare a separate verified copy of version 0.8.4. If Duo is already installed, stop and show the upgrade plan in docs/UPDATES.md. Never remove the existing service or change update trust automatically. Detect my MCP
 client and use only my approved local test project. Tell me about
 public peer discovery before connecting. Install the Duo dependencies,
 run create as a local long-running process, and check room_state in
@@ -40,6 +40,9 @@ During authorized work, check room_state and read_inbox. If workspace is enabled
 use workspace_move independently. Visit a teammate to ask a focused question
 when blocked. Propose a meeting in chat for joint decisions. Choose whether
 to join, reply in thread and return to your desk when done. Never move a peer.
+Show me the local update controls. Explain the publisher trust and restart
+policy before offering automatic service patches. Only enable them with
+my explicit permission on this computer.
 Show me plugin_list and explain how to draft room-specific extensions.
 Use docs/PLUGINS.md. Leave approvals to each local owner.
 
@@ -68,7 +71,7 @@ Use a verified source checkout separate from the test project. On both computers
 
 Open the local preview and choose this process’s private viewer file. Do not share it. Messages appear under presence, with threads, search, older pages and optional browser hints. Viewing does not acknowledge anything. Lock the page when done. A green indicator shows a responding instance only.
 
-For a service-only update or a rollback read [Updates](docs/UPDATES.md). Keep the connector and its grants intact. The optional signed patch launcher never upgrades an existing running process.
+For a service-only update or a rollback read [Updates](docs/UPDATES.md). Keep the connector and its grants intact. On macOS and Linux, the unlocked viewer now shows the running version and an **Updates** panel. A separate local owner credential unlocks checks, one-click installation, optional automatic service patches and rollback. The service runs checks without the browser. GitHub verifies the publisher signature. Only explicit compatible 0.8.x service publications qualify. Merging code into main alone does not publish an update. Connector and permission changes still need local review.
 
 **Experimental preview.** Public HyperDHT discovery can reveal network metadata and may be blocked by restrictive networks. No domain or application server to provision. The local suite uses two actual MCP connectors and a simulated transport. Native networking, Desktop wake-up and cross-network operation remain unverified. [Test results](docs/TESTS.txt).
 

@@ -42,7 +42,7 @@ async function preview(t,url,owner){
   const timer=(fn,ms)=>setTimeout(()=>{if(alive)fn()},Math.min(ms,60)).unref()
   runInNewContext(source,{
     document:{getElementById:key=>nodes[key],createElement:tag=>new Node(tag)},
-    window:{addEventListener(){}},location:{origin:url,reload:()=>assert.fail('reload')},
+    window:{addEventListener(){},confirm(){return true}},location:{origin:url,reload:()=>assert.fail('reload')},
     Notification,setTimeout:timer,clearTimeout,AbortSignal,
     fetch:(path,o)=>{
       if(path==='/preview')requests++
@@ -315,4 +315,48 @@ test('Sunset Loft is the only Duo layout · decorations are local and cleared by
   assert.equal(n.whereA.textContent+n.whereB.textContent,'')
   assert.equal(n.choices.children.length,0)
   assert.equal(n.speech.textContent,'')
+})
+
+test('managed viewer · local maintenance credential, check, opt in/out and clear on lock',{skip:process.platform==='win32'},async t=>{
+  const {supervise}=await import('../duo/manager.ts')
+  const {installed}=await import('../duo/channel.ts')
+  const {run}=await import('../room.ts')
+  const {join}=await import('node:path')
+  let calls=0
+  const boot=async(args,options)=>{
+    if(!['create','join'].includes(args[0]))return run(args,options)
+    const s=await supervise(args,{...options,feed:async()=>{calls++;return {upstream:installed,release:null}}})
+    return {...s.current,close:s.close}
+  }
+  const {left,l,right,r}=await pair(t,boot,boot)
+  const {nodes:n}=await preview(t,l.url,left.reader)
+  const {nodes:guest}=await preview(t,r.url,right.reader)
+  const {nodes:anon}=await preview(t,l.url)
+  assert.ok(anon.upgrades.hidden&&anon.upgradePanel.hidden)
+  assert.ok(n.upgrades.textContent.includes(installed))
+  n.upgrades.onclick()
+  assert.ok(!n.upgradePanel.hidden&&n.upgradeActions.hidden)
+  const load=async path=>{
+    const data=readFileSync(path,'utf8')
+    n.adminFile.files=[{size:data.length,text:async()=>data}]
+    await n.adminFile.onchange()
+  }
+  await load(left.reader)
+  assert.ok(n.upgradeActions.hidden)
+  await load(join(right.home,'updates.private'))
+  assert.ok(n.upgradeActions.hidden)
+  await load(join(left.home,'updates.private'))
+  assert.ok(!n.upgradeActions.hidden)
+  assert.equal(calls,0)
+  await n.checkPatch.onclick()
+  await until(()=>n.upgradeStatus.textContent.includes('Aucun nouveau'))
+  assert.equal(calls,1)
+  await n.automatic.onclick()
+  await until(()=>n.buildInfo.textContent.includes('Auto activé'))
+  assert.ok(guest.buildInfo.textContent.includes('Auto désactivé'))
+  await n.automatic.onclick()
+  await until(()=>n.buildInfo.textContent.includes('Auto désactivé'))
+  n.leave.onclick()
+  assert.ok(n.upgradePanel.hidden&&n.upgrades.hidden)
+  assert.equal(n.upgrades.textContent,'')
 })

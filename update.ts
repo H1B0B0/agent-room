@@ -12,7 +12,7 @@ const local=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version a
 type Release={version:string,commit:string,checksum:string,signature:string}
 const sha=(data:Buffer|string)=>createHash('sha256').update(data).digest('hex')
 function check(ok:unknown):asserts ok {if(!ok)throw Error('Release verification failed')}
-function patch(v:string){
+export function patch(v:string){
   check(typeof v==='string'&&/^0\.8\.(0|[1-9][0-9]{0,5})$/.test(v))
   return Number(v.split('.')[2])
 }
@@ -38,7 +38,7 @@ async function latest():Promise<Release>{
   }
   return JSON.parse(data)
 }
-function privateDir(dir:string){
+export function privateDir(dir:string){
   mkdirSync(dir,{mode:0o700,recursive:true})
   const st=lstatSync(dir)
   check(st.isDirectory()&&st.uid===process.getuid?.()&&!(st.mode&0o077))

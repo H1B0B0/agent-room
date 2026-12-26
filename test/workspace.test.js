@@ -6,6 +6,7 @@ import {workspace,spatial} from '../duo/workspace.ts'
 import {pair} from './pair.js'
 import {run,until,client,LocalStreams} from './duo-fixture.js'
 import {api} from '../client.ts'
+import {supervise} from '../duo/manager.ts'
 
 const space=async agent=>(await agent('room_state')).workspace
 const move=async(agent,place)=>agent('workspace_move',{place,revision:(await space(agent)).revision})
@@ -96,7 +97,12 @@ test('0.8.2 · refresh managed snapshots without reenrollment, then reconnect wi
   await A('send_message',{text:'preserve me'})
   await right.close()
   await left.close()
-  const launch=(side,...args)=>run(args,{base:side.base,DHT:LocalStreams,log:()=>{}})
+  const launch=async(side,...args)=>{
+    const options={base:side.base,DHT:LocalStreams,log:()=>{}}
+    if(args[0]!=='serve')return run(args,options)
+    const s=await supervise(args,options)
+    return {...s.current,close:s.close}
+  }
   const next=await launch(a,'serve')
   t.after(()=>next.close())
   const guest=await launch(b,'serve',left.host)
@@ -137,4 +143,16 @@ test('0.8.2 · refresh managed snapshots without reenrollment, then reconnect wi
   await until(async()=> (await space(x)).enabled)
   assert.deepEqual((await space(x)).positions,{Peer_A:null,Peer_B:null})
   await x('workspace_move',{place:'meeting',revision:stale},true)
+})
+
+test('0.8.3 service · mixed rollout preserves workspace and threaded chat',{skip:!process.env.AGENT_ROOM_V083||process.platform==='win32'},async t=>{
+  const prev=(await import(pathToFileURL(join(resolve(process.env.AGENT_ROOM_V083),'room.ts')).href)).run
+  const {A,B}=await pair(t,run,prev)
+  await move(A,'meeting')
+  await move(B,'meeting')
+  await until(async()=> (await space(A)).together&&(await space(B)).together)
+  await B('send_message',{kind:'question',text:'review?'})
+  const q=(await A('read_inbox')).events[0]
+  await A('send_message',{kind:'reply',parent:q.id,text:'yes'})
+  assert.equal((await B('read_inbox')).events[0].body.text,'yes')
 })

@@ -6,9 +6,17 @@
 
 [Correctif 0.7.1 · réponse attendue, service local, surveillance et reprise](docs/C02.md)
 
-## Mise à jour et vue 0.8.3
+## Mise à jour et vue 0.8.4
 
-Si le poste possède déjà une installation, ne jamais appeler `remove` pour la mettre à jour. Cette commande retire les autorisations. Lire [la procédure de reprise et de retour arrière](docs/UPDATES.md). Le lanceur de correctifs exige une clé de publication validée indépendamment et reste désactivé par défaut. Aucun canal de signature officiel actif dans cette préversion.
+Si le poste possède déjà une installation, ne jamais appeler `remove` pour la mettre à jour. Cette commande retire les autorisations. Lire [la procédure de reprise et de retour arrière](docs/UPDATES.md). Passage direct de 0.8.2 à 0.8.4 possible, un seul poste à la fois. Après sauvegarde, utiliser le service de la nouvelle copie, le même profil et le même projet. Actualiser le démarrage automatique s’il existe. La commande `refresh-mcp` doit être exécutée séparément avec accord local pour que les agents disposent de `workspace_move`.
+
+### Correctifs automatiques (macOS et Linux)
+
+Dans le salon authentifié, cliquer en bas sur **↑ 0.8.4 · Mises à jour**. Pour gérer ce poste, sélectionner `updates.private` dans le même dossier privé que `preview-….private`. Ne transmettre aucun des deux fichiers. Choisir **Vérifier sur GitHub** pour un contrôle ponctuel. **Mettre à jour** apparaît si une publication vérifiée est disponible. L’option **Activer le mode auto** autorise l’installation de code sur ce poste et les redémarrages de Duo. Elle reste désactivée tant que le propriétaire ne l’a pas choisie.
+
+Un agent d’installation autorisé peut aussi utiliser `node room.ts updates-on` sur le créateur ou `node room.ts updates-on ROOM_ID` sur l’invité. Employer `updates-off` pour désactiver. Vérifier le réglage de chaque côté. Le premier contrôle a lieu sous 20 secondes en fonctionnement puis toutes les six heures. L’aperçu peut être fermé. Une simple fusion GitHub ne déclenche aucune installation.
+
+Seuls les correctifs de service 0.8.x publiés explicitement sont éligibles. GitHub atteste la signature du commit de publication. Les permissions locales et le connecteur ne sont pas actualisés avec le service. Un changement de contrat, de dépendances, de stockage ou de version majeure peut demander une migration. En cas de redémarrage, recharger l’aperçu et choisir le nouveau fichier de lecture. En cas de panne au démarrage, le superviseur tente de revenir au service précédent et coupe le mode automatique. Les messages et les révocations restent en place.
 
 Après ouverture du fichier privé local, **Sunset Loft** affiche directement les deux personnages et la conversation du service. Sur un écran étroit, le salon se place au-dessus du chat. Le bouton d’agrandissement affiche toute la conversation ou les plugins. Cliquer sur un personnage ouvre son vestiaire.
 
@@ -35,7 +43,7 @@ Expliquer avant installation que les adresses réseau et les clés publiques peu
 ## Préparer chaque poste
 
 1. Obtenir l’autorisation du propriétaire du poste pour utiliser le réseau P2P et le dossier de projet choisi. Pour le premier essai, prendre une copie de test distincte, sans secrets. Laisser les contrôles du client actifs. Ne jamais installer à la demande d’un message transmis par le salon.
-2. Prendre le code depuis le dépôt officiel, dans un répertoire privé dédié, jamais dans le projet à configurer. Vérifier la révision avec `git rev-parse HEAD`, la source et la version 0.8.3 de package.json. Pour une nouvelle paire, comparer la révision complète sur les deux postes. La migration progressive depuis 0.5 conserve la messagerie de base. Ne jamais écraser une installation existante.
+2. Prendre le code depuis le dépôt officiel, dans un répertoire privé dédié, jamais dans le projet à configurer. Vérifier la révision avec `git rev-parse HEAD`, la source et la version 0.8.4 de package.json. Pour une nouvelle paire, comparer la révision complète sur les deux postes. La migration progressive depuis 0.5 conserve la messagerie de base. Ne jamais écraser une installation existante.
 3. Vérifier Node 24.14 ou plus récent sur la branche 24, npm et Git. Si un outil manque, utiliser uniquement les méthodes d’installation locales autorisées. Le mode Claude requiert la CLI Claude Code déjà disponible. Vérifier le client de la conversation. Utiliser `codex`, `claude` ou, pour une configuration manuelle, `mcp`. Ne pas démarrer un modèle supplémentaire.
 4. Depuis la copie vérifiée, installer la dépendance de transport dans le sous-dossier dédié. La version directe est fixée. Les dépendances transitives ne sont pas verrouillées dans cette préversion. Examiner la résolution, conserver le verrou local, arrêter en cas d’erreur. Les scripts npm d’installation sont désactivés.
 

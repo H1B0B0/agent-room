@@ -59,6 +59,7 @@ export class PeerRoom {
     const who=(app:string,key:string)=>(app==='codex'?'Codex · ':app==='claude'?'Claude Code · ':'')+key
     return {[this.me]:who(this.client,this.me),[this.them]:who(this.remoteClient,this.them)}
   }
+  get idle(){return this.pending.size===0}
   get online(){return !!this.write && this.seen>0 && Date.now()>=this.seen && Date.now()-this.seen<7000 && this.authorized()}
   attach(write:(frame:object)=>void,authorized:()=>boolean){
     this.detach()

@@ -3,7 +3,8 @@ declare const liveLoft:typeof import('./loft.ts').liveLoft
 declare const pluginPane:typeof import('./plugin-view.ts').pluginPane
 type Line=RoomEvent & {delivered:number,body:RoomEvent['body'] & Record<string,unknown>}
 type Status=Pick<Line,'id'|'delivered'|'received'|'read'>
-type Batch={workspace?:ReturnType<import('../duo/peer.ts').PeerRoom['space']['view']>,monitor:{active:boolean,armed:boolean,verified:boolean,failed:boolean,enabled:boolean},notice:{relevant:boolean,next:number},items:Line[],updates:Status[],more:boolean,next:number,me:string,labels:Record<string,string>,online:boolean}
+declare const updatePanel:typeof import('./updates.ts').updatePanel
+type Batch={maintenance?:Parameters<ReturnType<typeof updatePanel>['show']>[0],workspace?:ReturnType<import('../duo/peer.ts').PeerRoom['space']['view']>,monitor:{active:boolean,armed:boolean,verified:boolean,failed:boolean,enabled:boolean},notice:{relevant:boolean,next:number},items:Line[],updates:Status[],more:boolean,next:number,me:string,labels:Record<string,string>,online:boolean}
 type Login={origin:string,room:string,role:string,token:string}
 type Mode='initial'|'next'|'older'
 
@@ -11,6 +12,7 @@ type Mode='initial'|'next'|'older'
 const $=(id:string)=>document.getElementById(id)!
 // Read only. No extra poll, receipt or model action. The transcript remains authoritative.
 const studio=liveLoft()
+let updates:ReturnType<typeof updatePanel>|undefined
 const input=$('file') as HTMLInputElement
 const query=$('query') as HTMLInputElement
 const log=$('log')
@@ -120,6 +122,7 @@ function lock(){
   epoch++
   clearTimeout(timer)
   studio.lock()
+  updates?.lock()
   plugins.lock()
   login=undefined
   alerts=false
@@ -166,12 +169,13 @@ async function refresh(mode:Mode){
       headers:{'Content-Type':'application/json',Authorization:'Viewer '+login.token},
       body:JSON.stringify({before:mode==='older'?first:0,after:mode==='next'?cursor:0,thread:root,query:query.value,track,watch:alerts?watchFrom:null})})
     if(generation!==epoch)return
-    if([401,403].includes(res.status)){lock();error('Accès refusé ou expiré. Choisissez le fichier de cette instance.');return}
+    if([401,403].includes(res.status)){lock();error('Accès expiré. Après une mise à jour, rechargez la page et ouvrez le nouveau fichier preview-….private.');return}
     if(!res.ok)throw Error()
     const batch:Batch=await res.json()
     if(generation!==epoch)return
     error()
     studio.scene(batch,mode)
+    if(batch.maintenance&&login)(updates??=updatePanel()).show(batch.maintenance,login.token)
     plugins.unlock(login,()=>{lock();error('Accès refusé ou expiré.')})
     $('leave').hidden=false
     $('gate').hidden=true

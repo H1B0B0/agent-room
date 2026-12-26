@@ -122,7 +122,7 @@ async function doctor(args:string[],p:Profile) {
         }else bad()
       }catch{bad()}
     })
-    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.8.3'}}})
+    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.8.4'}}})
   }).finally(()=>child.kill())
 }
 

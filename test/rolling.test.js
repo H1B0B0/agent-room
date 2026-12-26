@@ -1,4 +1,4 @@
-// Run from the root of a clean 0.8.3 test tree with a verified 0.8.0 reference.
+// Run from the root of a clean 0.8.4 test tree with a verified 0.8.0 reference.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {resolve,join} from 'node:path'
