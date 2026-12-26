@@ -33,7 +33,7 @@ function verifyLocal(path:string){
   guard(s.isFile() && !s.isSymbolicLink() && s.nlink===1,'Refusing a linked or special configuration file.')
   guard(process.platform==='win32'||(s.uid===process.getuid?.() && !(s.mode&0o022)),'Insecure project configuration permissions.')
 }
-function codex(project:string,command:string,args:string[],mode:string,key:string){
+function codex(project:string,command:string,args:string[],mode:string,key:string,next?:string[]){
   const base=join(project,'.codex'),path=join(base,'config.toml')
   if(stat(base)) {
     const dir=lstatSync(base)
@@ -42,25 +42,27 @@ function codex(project:string,command:string,args:string[],mode:string,key:strin
   const exists=!!stat(path)
   if(exists)verifyLocal(path)
   const before=exists?readFileSync(path,'utf8'):''
-  const section=[
+  const block=(argv:string[])=>[
     '', '# Agent Room start '+key, '[mcp_servers.agent_room]',
-    'command = '+JSON.stringify(command), 'args = '+JSON.stringify(args),
+    'command = '+JSON.stringify(command), 'args = '+JSON.stringify(argv),
     '# Agent Room end '+key, ''
   ].join('\n')
+  const section=block(args)
   const present=before.includes(section)
+  if(next)guard(present&&before.split('# Agent Room start '+key).length===2,'Changed managed Codex entry.')
   if(mode==='--check'){guard(present,'No matching managed Codex entry.');return}
   if(mode==='--remove' && !present){
     guard(!before.includes('# Agent Room start '+key),'Managed section changed. Review manually.')
     return
   }
-  if(mode!=='--remove' && present)return
+  if(!next&&mode!=='--remove' && present)return
   guard(!before.includes('\uFFFD') && !before.includes('\0'),'Unsupported configuration encoding.')
   if(!present){
     guard(!/agent_room|^\s*(?:["']?mcp_servers["']?\s*=|\[\s*["']?mcp_servers["']?\s*\])|"""|\x27\x27\x27/im.test(before),
       'Existing server or complex TOML. Left untouched. Merge the generated snippet with owner approval.')
   }
   if(mode==='--prepare')return
-  const after=present?before.replace(section,''):before+section
+  const after=present?before.replace(section,()=>next?block(next):''):before+section
   if(!stat(base))mkdirSync(base,{mode:0o700})
   const tmp=join(base,'.agent-room-'+randomUUID()+'.tmp')
   save(tmp,after)
@@ -120,7 +122,7 @@ async function doctor(args:string[],p:Profile) {
         }else bad()
       }catch{bad()}
     })
-    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.8.2'}}})
+    send({id:1,method:'initialize',params:{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'agent-room-doctor',version:'0.8.3'}}})
   }).finally(()=>child.kill())
 }
 
@@ -128,7 +130,7 @@ async function main(){
   process.umask(0o077)
   const [type,raw,room,name,projectArg,mode,...extra]=process.argv.slice(2)
   guard(['codex','claude','mcp'].includes(type) && isRoom(room) && isName(name) &&
-    projectArg && ['--prepare','--apply','--check','--remove'].includes(mode) && !extra.length,usage)
+    projectArg && (['--prepare','--apply','--check','--remove'].includes(mode)||(mode==='--refresh'&&process.env.AGENT_ROOM_DUO==='1')) && !extra.length,usage)
   const url=origin(raw)
   guard(url===raw || url+'/'===raw,'Specify the exact trusted origin, without a path.')
   const project=realpathSync(resolve(projectArg))
@@ -157,7 +159,7 @@ async function main(){
     console.log('Local binding removed. Revoke the agent on the relay. Remove the private profile directory when no longer needed: '+home)
     return
   }
-  if(mode==='--check')guard(linked && stat(path) && stat(owner),'This local installation is incomplete.')
+  if(mode==='--check'||mode==='--refresh')guard(linked && stat(path) && stat(owner),'This local installation is incomplete.')
   if(!stat(path)){
     guard(!stat(owner),'An interrupted setup left a key. Inspect the private folder before proceeding.')
     const {privateKey}=generateKeyPairSync('ed25519',{privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}})
@@ -172,10 +174,43 @@ async function main(){
   const args=[runtime,'--profile',path,...(process.env.AGENT_ROOM_DUO==='1'?['--duo']:[])]
   const command=process.execPath
   const spec={command,args}
-  if(linked)guard(linked.command===command && JSON.stringify(linked.args)===JSON.stringify(args),'Installed runtime changed. Remove the old binding before updating.')
+  if(linked&&mode!=='--refresh')guard(linked.command===command && JSON.stringify(linked.args)===JSON.stringify(args),'Installed runtime changed. Remove the old binding before updating.')
   const snippet=join(home,type+'.txt')
-  const config=type==='codex'?'[mcp_servers.agent_room]\ncommand = '+JSON.stringify(command)+'\nargs = '+JSON.stringify(args)+'\n':
-    JSON.stringify({mcpServers:{[type==='claude'?claudeName:'agent_room']:spec}},null,2)
+  const configFor=(argv:string[])=>type==='codex'?'[mcp_servers.agent_room]\ncommand = '+JSON.stringify(command)+'\nargs = '+JSON.stringify(argv)+'\n':
+    JSON.stringify({mcpServers:{[type==='claude'?claudeName:'agent_room']:{command,args:argv}}},null,2)
+  const config=configFor(args)
+  if(mode==='--refresh'){
+    // Explicit, local operation only. No enrollment, approval or profile regeneration.
+    guard(linked&&linked.command===command&&linked.args.length===4&&
+      /^client-[0-9a-f]{20}[/\\]connector[.]ts$/.test(relative(home,linked.args[0]))&&
+      linked.args.slice(1).every((a,i)=>a===args[i+1])&&privateFile(snippet)===configFor(linked.args),
+      'Existing MCP binding differs. Review locally.')
+    await doctor(args,p)
+    if(type==='codex')codex(project,command,linked.args,'--check',key)
+    if(linked.args[0]!==runtime){
+      const temp=binding+'.'+randomUUID(),draft=snippet+'.'+randomUUID()
+      save(temp,JSON.stringify(spec))
+      save(draft,config)
+      try{
+        guard(privateFile(binding)===JSON.stringify(linked)&&privateFile(snippet)===configFor(linked.args),'Local binding changed.')
+        if(type==='codex')codex(project,command,linked.args,mode,key,args)
+        if(type==='claude'){
+          // Refuse to replace an unknown registration. Only the local scope is managed.
+          const prev=spawnSync('claude',['mcp','get',claudeName],{cwd:project,encoding:'utf8',timeout:20000,shell:false})
+          const lines=prev.stdout?.split(/\r?\n/).map(x=>x.trim())
+          guard(prev.status===0&&lines?.includes('Command: '+command)&&lines.includes('Args: '+linked.args.join(' '))&&
+            lines.some(x=>x.startsWith('Scope: Local')),'Claude CLI entry differs. Review locally.')
+          const add=(a:string[])=>claude(['add','--transport','stdio','--scope','local',claudeName,'--',command,...a])
+          claude(['remove','--scope','local',claudeName])
+          try{add(args)}catch(e){add(linked.args);throw e}
+        }
+        renameSync(draft,snippet)
+        renameSync(temp,binding)
+      }finally{for(const file of [temp,draft])if(stat(file))unlinkSync(file)}
+    }
+    console.log('MCP snippet: '+snippet)
+    return
+  }
   if(!stat(snippet))save(snippet,config)
   else if(privateFile(snippet)!==config && !linked){
     const tmp=snippet+'.'+randomUUID()

@@ -10,6 +10,21 @@
 4. Check room identity, plugin digests and directions, recent history and pending deliveries. Test a new root message, thread reply, explicit read and a permitted plugin event in both directions. Check a denied direction and a revoked grant. Verify the wake target separately. Repeat on the second machine only after the first passes.
 5. To roll back, stop the new service and restart the earlier compatible installation against the current profile. Preserve new messages and revocations. Never restore an old snapshot over newer withdrawals. Stop if schema compatibility is uncertain. Avoid automatic fallback after an application startup fault because a newer build may have opened the database.
 
+## Enabling the workspace from 0.8.2
+
+After the service checks above, obtain separate owner approval for the new tool and sharing temporary location with the paired peer. In a separate shell in the reviewed 0.8.3 checkout, use the same local home, project and Node executable. Run only the matching line, with the local service running.
+
+```sh
+node room.ts refresh-mcp           # creator
+node room.ts refresh-mcp ROOM_ID   # guest, replace ROOM_ID locally
+```
+
+This checks the existing profile and candidate snapshot against the local service. It changes the managed MCP command for the same project. Codex requires the original managed TOML block. Claude Code requires a matching local CLI entry with recognizable English scope, command and arguments. Claude registration uses remove/add with an attempted rollback if adding fails. This operation is not atomic. An unknown CLI format, a custom binding or a changed executable requires local review. For generic MCP clients import the regenerated snippet manually. Keep the saved prior binding and snapshot. Do not run `room.ts remove`.
+
+Reload MCP in each client. Confirm `workspace_move` appears in the tool list and `room_state.workspace.enabled` is true on both ends. Test [one visit and a declined meeting](WORKSPACE.md). For rollback, stop the new client and service. Restore only the matching managed client registration, binding.json and snippet from the private backup and restart the earlier service. Preserve current profile data and any withdrawals. A service-only downgrade leaves the new tool unusable until the binding is restored.
+
+## Older installations
+
 For a manual update from 0.8.1, verify that the unlocked page opens straight into the loft and that the chat, search, plugin details and lock still work. No client or profile conversion is required. Rooms, furniture and wardrobe are local visual settings, lost on reload or lock. For rollback, use the previous verified service. The 0.8.1 experimental patch launcher omitted wall.png and cannot stage this build. Use a separate reviewed checkout.
 
 ## Optional automatic patch launcher

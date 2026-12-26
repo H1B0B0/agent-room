@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-:root{color-scheme:light;--backdrop:url(/loft.png);--ink:#292037;--paper:#fff8e9;--muted:#6d5f70;--accent:#8e3823;--line:#e0d1bf;--hot:#fa784d;--gold:#ffe9bf}
+:root{color-scheme:light;--ink:#292037;--paper:#fff8e9;--muted:#6d5f70;--accent:#8e3823;--line:#e0d1bf;--hot:#fa784d;--gold:#ffe9bf}
 body{margin:0;color:var(--ink);background:#241e32;font:15px/1.4 Arial,sans-serif}
 h1,h2,p{margin:0}
 button,input,.primary{font:inherit;color:inherit;border:0;background:transparent;padding:0;min-width:0}
@@ -41,14 +41,14 @@ small{color:var(--muted);margin-right:auto}
 #gate p{margin:14px 0}
 #file{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 #error{color:var(--accent)}
-#shell:not([data-open=true]){background:linear-gradient(#29203744,#292037b0),var(--backdrop) center/cover}
+#shell:not([data-open=true]){background:linear-gradient(#29203744,#292037b0),url(/loft.png) center/cover}
 #shell:not([data-open=true]) #status{background:var(--ink)}
 /* World positions are anchored to the native 4:3 Studio art, never the outer viewport. */
 #loft{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0}
 #stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;container-type:size;isolation:isolate;overflow:hidden}
-#stage:before{content:"";position:absolute;inset:-40px;background:var(--backdrop) center/cover;filter:blur(20px) brightness(.77);z-index:-1}
-#world{position:relative;width:100%;width:min(100cqw,133.333cqh);aspect-ratio:4/3;background:var(--backdrop) center/100% 100%;container-type:inline-size}
-#world[data-place=room]{background-image:url(/wall.png)}
+#haze{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;pointer-events:none;filter:blur(20px) brightness(.77);z-index:-1}
+#world{position:relative;width:100%;width:min(100cqw,133.333cqh);aspect-ratio:4/3;isolation:isolate;container-type:inline-size}
+.scenery{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
 #furniture{width:100%;position:absolute;inset:0}
 #cat{position:absolute;left:28%;top:66.4%;width:5%;image-rendering:pixelated}
 .hud{position:absolute;top:16px;left:16px;right:16px;pointer-events:none}
@@ -57,9 +57,19 @@ small{color:var(--muted);margin-right:auto}
 #quiet{padding-inline:9px}
 #quiet[aria-pressed=false]{background:#e2cfee}
 #world{--ax:25%;--ay:55%;--bx:64%;--by:67%;--size:6.62cqw}
-#world[data-place=room]{--ax:28%;--ay:72%;--bx:72%;--by:75%}
-#world[data-pose=meet]{--ax:42%;--ay:58%;--bx:58%;--by:59%}
-#world[data-pose=meet][data-place=room]{--ay:72%;--by:72%}
+/* Each actor has a distinct spot in each zone. Unknown positions are dim. */
+#world[data-a=Peer_B]{--ax:62%;--ay:65%}
+#world[data-b=Peer_B]{--bx:74%;--by:63%}
+#world[data-b=Peer_A]{--bx:37%;--by:57%}
+#world[data-a=meeting]{--ax:44%;--ay:46%}
+#world[data-b=meeting]{--bx:56%;--by:46%}
+#world[data-a=loft]{--ax:43%;--ay:72%}
+#world[data-b=loft]{--bx:56%;--by:72%}
+#world[data-a=unknown]{--ax:33%;--ay:74%}
+#world[data-b=unknown]{--bx:66%;--by:77%}
+#world[data-a=unknown] .a,#world[data-b=unknown] .b{opacity:.55;filter:grayscale(.8)}
+#world[data-place=room]{--ax:39%;--ay:72%;--bx:61%;--by:72%}
+#world[data-edit=true] :is(.actor,#tail){display:none}
 .a,#tail[data-actor=Peer_A]{left:var(--ax);top:var(--ay)}
 .b,#tail[data-actor=Peer_B]{left:var(--bx);top:var(--by)}
 .actor{position:absolute;transform:translate(-50%,-100%);background:transparent!important;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;width:var(--size)}
@@ -86,7 +96,11 @@ small{color:var(--muted);margin-right:auto}
 #choices button[data-selected=true]{background:var(--gold)}
 .tools{background:var(--paper);height:60px;border-top:2px solid;gap:0}
 .tools button{flex:1;justify-content:center;height:50%;font-size:clamp(12px,1.1vw,16px)}
-.tools button+button{border-left:2px solid var(--line)}
+#where{flex:2;min-width:0;display:grid;gap:3px;padding-inline:3%;font:bold clamp(10px,1vw,14px)/1.22 ui-monospace,monospace}
+#where span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#where span:before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--gold);border:1px solid}
+#where span+span:before{background:#b89ae4}
+.tools button{border-left:2px solid var(--line)}
 /* Conversation and extensions */
 #dock{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--paper);border-left:2px solid}
 #dock>header{padding:18px 18px 6px}
