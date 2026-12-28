@@ -50,7 +50,9 @@ function tlsFiles(dir:string,b:Binding){
   check(local.fingerprint256.replaceAll(':','').toLowerCase()===b.me)
   check(local.checkPrivateKey(createPrivateKey(key)))
   check(Date.parse(local.validFrom)<=Date.now()&&Date.parse(local.validTo)>=Date.now())
-  return {cert,key}
+  // A restored PEM may also contain other blocks. Export only the single
+  // public certificate whose fingerprint and private key were verified.
+  return {cert:local.toString(),key}
 }
 async function membership(p:Profile,b:Binding){
   // On Windows a fresh observer call may also start the two NTFS ACL

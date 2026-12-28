@@ -47,8 +47,16 @@ test('Two observer CLI readers · separate grants, pins, direct text, cursor, ou
     (await l.call(i,'history')).messages.find((m:any)=>m.id===id)?.receipts[l.ids[to]]==='stored')
   const previous=await send(0,2,'past')
   await stored(0,previous.id,2)
-  assert.equal(a.allow(),0);assert.equal(b.allow(),0)
+  // A restored PEM might contain more than the public certificate. Only
+  // the validated X.509 object may leave the owner's profile.
+  const pem=join(a.dir,'identity.pem'),original=readFileSync(pem,'utf8')
+  const sentinel='synthetic-extra-block-'+randomUUID()
+  writeFileSync(pem,original+'\n'+sentinel+'\n')
+  try{assert.equal(a.allow(),0)}finally{writeFileSync(pem,original)}
+  assert(!readFileSync(a.key,'utf8').includes(sentinel),'trailing PEM bytes escaped into reader card')
+  assert.equal(b.allow(),0)
   const cardA=info(a.key),cardB=info(b.key)
+  assert.equal(cardA.cert,new X509Certificate(original).toString())
   const reader=(i:number,card:object)=>{
     const folder=join(l.dirs[i],'isolated-copy')
     createPrivate(folder)
