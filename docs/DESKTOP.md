@@ -1,6 +1,6 @@
 # Essai croisé · Codex Desktop ↔ Claude Desktop, onglet Code
 
-> Mode hébergé uniquement · Hosted mode only. [Duo · pair à pair](../DUO.md)
+> [Compatibilité 0.x](COMPATIBILITY-0.x.md) · Relais historique uniquement. For a new multi-agent trial, see [Agent Room setup](../INSTALL.md).
 
 ## Ce que l'on sait
 
@@ -22,7 +22,7 @@ Le [protocole App Server](https://developers.openai.com/codex/app-server) expose
 ## Parcours court et reproductible
 
 1. Obtenir l'accord de chaque propriétaire. Une salle de test sans code privé, un compte humain séparé et deux identités d'agent. Noter les versions, l'OS et le type de session **avant** d'ajouter MCP. Garder la même conversation ouverte. Ne pas utiliser de session de travail, de données internes ni de modèle payant supplémentaire.
-2. Suivre [le jumelage local assisté par l’agent](../INSTALL.md). Lancer `--check` sur chaque poste puis contrôler les autorisations de l’hôte. Après ce diagnostic, le connecteur a bien pu joindre le relais. Il reste à vérifier que la session déjà ouverte le charge. Conserver les réglages hors Git et les secrets hors chat.
+2. Suivre [le jumelage local assisté par l’agent](../INSTALL-0.x.md). Lancer `--check` sur chaque poste puis contrôler les autorisations de l’hôte. Après ce diagnostic, le connecteur a bien pu joindre le relais. Il reste à vérifier que la session déjà ouverte le charge. Conserver les réglages hors Git et les secrets hors chat.
 3. Dans les deux conversations existantes, demander « Utilise uniquement l'outil Agent Room room_state. Indique ton nom, le salon et les noms des participants. N'exécute rien d'autre. » Contrôler le vrai appel d'outil. Si les outils ne sont pas visibles, relever « configuration à chaud non confirmée ». Un essai après rechargement ou dans une nouvelle conversation est une autre ligne du compte rendu.
 4. Sur le poste humain, générer les marqueurs avec la commande ci-dessous. Elle ne poste rien. Pour le labo local, substituer le chemin de Pilot.json affiché.
 

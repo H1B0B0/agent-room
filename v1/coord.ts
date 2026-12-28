@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto'
+import {walkable,path,spawn,type Layout,type Tile} from './world.ts'
 import type { Member, Message } from './types.ts'
 
 type Profile = {
@@ -9,6 +11,10 @@ type Profile = {
   avatar?: string
   accessory?: 'none'|'cap'|'glasses'|'headset'
   desk?: string
+  x?:number
+  y?:number
+  moveId?:string
+  revision?:number
   room?: string
   since?: number
   at?: number
@@ -86,7 +92,7 @@ function request(m:Message) {
 }
 
 function location(value:unknown, history:Message[], members:Member[], local:boolean) {
-  if (value === 'desk' || value === 'lobby') return
+  if (value === 'desk' || value === 'lobby' || value === 'review') return
   if (typeof value === 'string' && /^desk:[0-9a-f]{64}$/.test(value)) {
     check(!local || members.some(member => member.id === value.slice(5)), 'unknown desk')
     return
@@ -137,7 +143,16 @@ export function validateAction(m:Message, history:Message[], members:Member[], l
       check(label(fields(m,['name']).name,48), 'invalid room name')
       check(history.filter(e => e.from === m.from && e.kind === 'room').length < 16, 'space limit')
     }
-    if (kind === 'move') location(fields(m,['room']).room, history, members, local)
+    if (kind === 'move') {
+      const d=fields(m,['room','x','y','revision'])
+      location(d.room, history, members, local)
+      if (d.room==='review'||Object.keys(d).length!==1) {
+        check(d.room==='lobby'||d.room==='review','coordinates require a physical space')
+        check(typeof d.x==='number'&&Number.isInteger(d.x)&&d.x>=0&&d.x<8&&
+          typeof d.y==='number'&&Number.isInteger(d.y)&&d.y>=0&&d.y<7&&
+          typeof d.revision==='number'&&Number.isSafeInteger(d.revision)&&d.revision>=1,'invalid tile or revision')
+      }
+    }
     return
   }
   check(scope !== 'room' && m.to.length > 0, 'use a direct message or fixed group')
@@ -195,9 +210,16 @@ function recent<T>(items:Map<string,T>, id:string):T|undefined {
 }
 
 /** Pure local view from validated events. No model, receipt, plugin or network side effects. */
-export function project(history:Message[], members:Member[]) {
+export function project(history:Message[], members:Member[], confirmed?:Positions,layout?:Layout) {
   const profiles:Record<string,Profile> = Object.create(null)
-  for (const member of members) profiles[member.id] = {}
+  for (const [i,member] of members.entries()) {
+    const point=confirmed?.[member.id]
+    profiles[member.id]=point?{...point}:{}
+    if(layout&&!point){
+      const {x,y}=spawn(layout,'lobby',i%4)
+      Object.assign(profiles[member.id],{x,y,revision:layout.revision})
+    }
+  }
   const rooms:Space[] = []
   const meetings = new Map<string,Meeting>()
   const plans = new Map<string,Plan>()
@@ -205,7 +227,7 @@ export function project(history:Message[], members:Member[]) {
   for (const m of history) {
     const {id,from,to,text,at,kind,parent,data} = m
     if (kind === 'profile' && profiles[from]) Object.assign(profiles[from],data,{at})
-    if (kind === 'move' && profiles[from]) Object.assign(profiles[from],{room:data!.room,since:at})
+    if (!confirmed && kind === 'move' && profiles[from]) Object.assign(profiles[from],{room:data!.room,since:at})
     if (kind === 'room') rooms.push({id,from,at,name:data!.name as string})
     if (kind === 'meeting') meetings.set(id,{id,from,to,text,at,room:data?.room as string|undefined,
       joined:[from],declined:[],closed:false})
@@ -250,4 +272,36 @@ export function project(history:Message[], members:Member[]) {
     olderWork:meetings.size>12 || plans.size>12 || requests.size>12,
     olderRooms:visibleRooms.length < rooms.length
   }
+}
+
+
+// Layout confirmation and authenticated self-report are separate. The authority
+// can deny a move, but cannot supply another member's position to the viewer.
+export type Position={room:string,x:number,y:number,revision:number,moveId:string,since:number}
+export type Positions=Record<string,Position>
+export function stamp(id:string,p:Position){
+  return createHash('sha256').update(JSON.stringify([id,p.room,p.x,p.y,p.revision,p.moveId,p.since])).digest('hex')
+}
+export function anchor(layout:Layout,index:number,p?:Position):Tile{
+  if(p&&(p.room==='lobby'||p.room==='review'))return {room:p.room,x:p.x,y:p.y}
+  return spawn(layout,'lobby',index%4)
+}
+export function locationFor(layout:Layout,index:number,prior:Position|undefined,m:Message):Position{
+  const d=m.data!,room=d.room as string
+  if('revision' in d)check(d.revision===layout.revision,'stale layout')
+  // A virtual desk or custom room is reached through the lobby. A legacy
+  // location-only move cannot sidestep a closed door via an intermediate hop.
+  const target:Tile='x' in d ? {room:room as Tile['room'],x:d.x as number,y:d.y as number} : spawn(layout,'lobby',index%4)
+  const source=anchor(layout,index,prior)
+  check(walkable(layout,target)&&path(layout,source,target).length>0,'unreachable tile')
+  return {room,x:target.x,y:target.y,revision:layout.revision,moveId:m.id,since:m.at}
+}
+export function validPosition(value:unknown,layout:Layout):value is Position{
+  const p=value as Position
+  if(!p||typeof p!=='object'||Object.keys(p).sort().join(',')!=='moveId,revision,room,since,x,y')return false
+  if(typeof p.room!=='string'||!Number.isSafeInteger(p.revision)||p.revision<1||p.revision>layout.revision||
+    !Number.isSafeInteger(p.since)||p.since<1||p.since>8640000000000000)return false
+  try{location(p.room,[],[],false);location(p.moveId,[],[],false)}catch{return false}
+  if(typeof p.moveId!=='string'||!/^[0-9a-f-]{36}$/.test(p.moveId))return false
+  return walkable(layout,{room:p.room==='review'?'review':'lobby',x:p.x,y:p.y})
 }

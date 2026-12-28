@@ -44,7 +44,7 @@ function notices(batch:Batch,watchFrom:number){
   if(!alerts||watch!==watchFrom)return
   watch=batch.notice.next
   if(!batch.notice.relevant)return
-  try{new Notification('Agent Room Duo',{body:'Une question ou une demande attend votre attention.'})}
+  try{new Notification('Agent Room',{body:'Une question ou une demande attend votre attention.'})}
   catch{alerts=false;$('noticeLabel').textContent='Alertes indisponibles'}
 }
 let timer:ReturnType<typeof setTimeout>|undefined,busy=false
@@ -214,7 +214,7 @@ async function refresh(mode:Mode){
     if(generation!==epoch)return
     studio.offline()
     $('sync').textContent='Reconnexion…'
-    if(mode==='initial'){lock();error('Connexion impossible. Vérifiez le fichier local et le processus Duo.');return}
+    if(mode==='initial'){lock();error('Connexion impossible. Vérifiez le fichier local et le processus Agent Room.');return}
     wait=2200
   }finally{
     if(generation===epoch){

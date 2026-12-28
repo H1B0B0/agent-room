@@ -18,7 +18,9 @@ test('Viewer · public asset allowlist, CSP-compatible scripts and independent r
   assert.doesNotMatch(main,/innerHTML|insertAdjacentHTML|localStorage|sessionStorage|eval\(|\/v1\/call|\.src\s*=/)
   assert.match(main,/\/v1\/view/)
   assert.match(String(asset('/loft.css')?.body),/prefers-reduced-motion/)
-  for(const path of ['/loft.png','/wall.png'])assert.equal((asset(path)?.body as Buffer).subarray(1,4).toString(),'PNG')
+  for(const path of ['/loft.png','/wall.png','/web/room-art.ts'])assert.equal(asset(path),undefined)
+  assert.doesNotMatch(String(asset('/loft.css')?.body),/url\(/)
+  assert.doesNotMatch(main,/drawRoom|positions\[i\]|\/layout|\/v1\/call/)
   const members=Array.from({length:13},(_,i)=>({name:'Display',id:String(i),owner:'owner',client:'client',role:'member',online:true}))
   const s:Snapshot={members,messages:[],room:'r',me:'0',revision:1,more:false}
   const pages=floors(s,'lobby')
@@ -115,7 +117,7 @@ test('Viewer · real local transport → owner view → simulated DOM, search, l
   const send=await call(1,'send',{kind:'question',scope:'direct',to:[ids[0]],text:hostile})
   await until(async()=>(await call(0,'history')).messages.some((m:Message)=>m.id===send.id))
   const http=globalThis.fetch
-  for(const url of ['/','/loft.css','/web/avatar.ts','/web/room-art.ts','/v1/ui/main.ts','/v1/ui/model.ts']){
+  for(const url of ['/','/loft.css','/web/avatar.ts','/v1/world.ts','/v1/ui/isometric.ts','/v1/ui/floor.ts','/v1/ui/main.ts','/v1/ui/model.ts']){
     const r=await http(root+url)
     assert.equal(r.status,200)
     assert.match(r.headers.get('content-security-policy')??'',/frame-ancestors 'none'/)
@@ -127,6 +129,14 @@ test('Viewer · real local transport → owner view → simulated DOM, search, l
   }
   const idsInPage=Array.from(String(asset('/')!.body).matchAll(/id="([^"]+)"/g),m=>m[1])
   const nodes=Object.fromEntries(idsInPage.map(id=>[id,new ElementStub()]))
+  if(preview){
+    const {createCanvas}=createRequire(import.meta.url)('@napi-rs/canvas')
+    const c=nodes.decor
+    c.getContext=()=>{
+      c.canvas??=createCanvas(c.width,c.height)
+      return c.canvas!.getContext('2d')
+    }
+  }
   const paths:string[]=[]
   let refresh=()=>{}
   const env:Record<string,unknown>={
@@ -146,30 +156,20 @@ test('Viewer · real local transport → owner view → simulated DOM, search, l
   await until(async()=>nodes.history.textContent.includes(hostile),3000)
   assert.equal(nodes.key.value,'')
   assert.equal(nodes.actors.children.length,ids.length)
-  // Optional artwork inspection using the actual browser module's canvases and
-  // coordinates. Only the backdrop and sprites are composed, no DOM or CSS.
-  // These are illustrative scene previews, never browser evidence.
+  // Export the exact Canvas pixels from the application. No simulated HTML screenshot.
   if(preview){
-    const {createCanvas,ImageData}=createRequire(import.meta.url)('@napi-rs/canvas')
-    const sharp=createRequire(import.meta.url)('sharp')
-    for(const width of [960,368]){
-      const height=width*3/4,canvas=createCanvas(width,height)
-      const context=canvas.getContext('2d')
-      const rgba=await sharp(asset('/loft.png')!.body).resize(width,height).ensureAlpha().raw().toBuffer()
-      context.putImageData(new ImageData(new Uint8ClampedArray(rgba),width,height),0,0)
-      context.imageSmoothingEnabled=false
-      const scale=width*0.078/96
-      for(const actor of nodes.actors.children){
-        const sprite=actor.children[0].canvas!
-        assert.equal(sprite.width,96)
-        const x=parseFloat(actor.style.left)*width/100
-        const y=parseFloat(actor.style.top)*height/100
-        const w=sprite.width*scale,h=sprite.height*scale
-        context.drawImage(sprite,x-w/2,y-h*.96,w,h)
-      }
-      writeFileSync(join(preview,'illustration-scene-'+width+'.png'),canvas.toBuffer('image/png'))
-    }
+    const surface=nodes.decor.canvas as unknown as {toBuffer:(type:string)=>Buffer}
+    writeFileSync(join(preview,'live-fixture.png'),surface.toBuffer('image/png'))
   }
+  nodes.inspect.value='desk-01'
+  nodes.inspect.onchange()
+  assert.match(nodes.details.textContent,/Work desk/)
+  assert.match(nodes.details.textContent,/Claude/)
+  assert.match(nodes.door.textContent,/Door open/)
+  nodes.toggle.onclick()
+  assert(nodes.stage.hidden)
+  nodes.toggle.onclick()
+  assert(!nodes.stage.hidden)
   assert.match(nodes.roster.textContent,/Claude/)
   nodes.actors.children[1].onclick()
   assert.match(nodes.clear.textContent,/Claude/)
@@ -184,6 +184,10 @@ test('Viewer · real local transport → owner view → simulated DOM, search, l
   refresh()
   await until(async()=>nodes.roster.textContent.includes('Sandbox space'),3000)
   assert.equal(nodes.actors.children.length,ids.length-1)
+  nodes.inspect.value=ids[1]
+  nodes.inspect.onchange()
+  assert.match(nodes.details.textContent,/Review together/)
+  assert.match(nodes.details.textContent,/Joined Claude/)
   nodes.work.onclick()
   assert.match(nodes.history.textContent,/Joined · Claude/)
   nodes.history.button('View Sandbox space')!.onclick()
@@ -196,7 +200,7 @@ test('Viewer · real local transport → owner view → simulated DOM, search, l
   nodes.query.onsubmit({preventDefault(){}})
   await until(async()=>nodes.history.textContent.includes('No messages'),3000)
   nodes.lock.onclick()
-  for(const id of ['history','actors','roster','note','room','places'])assert.equal(nodes[id].textContent,'')
+  for(const id of ['history','actors','roster','note','room','places','details','inspect','door','bubble'])assert.equal(nodes[id].textContent,'')
   assert.deepEqual(paths,['/v1/view','/v1/view','/v1/view'])
   const history=await call(0,'history')
   assert.equal(history.messages.length,preview?8:4)
@@ -205,7 +209,7 @@ test('Viewer · real local transport → owner view → simulated DOM, search, l
 
 test('Viewer · opt-in Chromium at four live lab peers',{skip:!process.env.ROOM_SCREENSHOTS},async t=>{
   const {chromium}=createRequire(import.meta.url)('playwright')
-  const browser=await chromium.launch()
+  const browser=await chromium.launch({executablePath:process.env.ROOM_CHROMIUM||undefined})
   t.after(()=>browser.close())
   const {dirs,ids,call,ports}=await lab(t,4)
   const root='http://127.0.0.1:'+ports[1]

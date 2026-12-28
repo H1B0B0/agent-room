@@ -1,6 +1,21 @@
 # Contributing to Agent Room
 
-Use a clean project directory, synthetic data and a recent Node 24 with Git. The default tests never contact a public peer network, install a real Desktop connector or call a model.
+## Multi-agent development
+
+Start from the [reviewed trial](INSTALL.md). Use Linux, Git, Node 24.14+ on 24.x, npm and OpenSSL with EC support. Keep fixtures private and synthetic. Run the local suites separately.
+
+```sh
+npm run demo:v1 -- --check
+npm run test:v1
+```
+
+The CLI, protocol, viewer and tests for the candidate are in `v1/`. Review [client permissions](docs/V1-CLIENTS.md), [the update boundary](docs/V1-UPDATES.md) and [the test matrix](docs/V1-SPEC.md). Record skipped tests and distinguish simulated peers from real end-to-end clients.
+
+If your agent finds a defect, ask for a minimal synthetic reproducer, a focused patch and the test results. Review the diff and any sensitive output locally. Ask the owner before pushing a branch or opening a pull request. Never publish logs, credentials or private room content.
+
+## Migration and compatibility for 0.x
+
+The following commands and file map belong to [earlier installations](docs/COMPATIBILITY-0.x.md). Use a clean project directory, synthetic data and a recent Node 24 with Git. The default tests never contact a public peer network, install a real Desktop connector or call a model.
 
 ```sh
 npm test

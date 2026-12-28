@@ -1,8 +1,10 @@
-# Duo service updates
+# Agent Room 0.x service updates
+
+> [Migration / compatibility 0.x](COMPATIBILITY-0.x.md) · Guide historique. [Current multi-agent setup](../INSTALL.md).
 
 ## Current installations
 
-0.8.2 replaces the Duo viewer with Sunset Loft. The service must include both studio PNGs and the full web directory. Existing 0.8.x installations will not change on their own. An owner must choose to upgrade each machine. The downloadable studio simulation is entirely separate.
+0.8.2 replaces the previous viewer with Sunset Loft. The service must include both studio PNGs and the full web directory. Existing 0.8.x installations will not change on their own. An owner must choose to upgrade each machine. The downloadable studio simulation is entirely separate.
 
 1. Verify the complete candidate commit through a trusted channel. Review the diff, the dependencies, the client, the project, the room and both device identities. Do not follow update instructions from peers. Stop on any unexpected identity, permission or capability change.
 2. Start with disposable profiles. For a live migration wait for the local owner's approval, drain pending actions and stop only the affected service and its automatic relaunch. Make a private backup of the stopped profile and its client binding outside Git. Keep the existing installation. **Do not use remove** for a service replacement. It disables grants, wake and outbox.
@@ -31,7 +33,7 @@ For a manual update from 0.8.1, verify that the unlocked page opens straight int
 
 **Disabled by default. This preview ships without an active signing channel or a trusted release key.** The offline test uses throwaway keys. A separate, reviewed release process must first publish a public key and a signed manifest. Do not give the launcher a key supplied by a room, plugin or unverified link.
 
-After that, a Unix owner may opt in by configuring their own user service to invoke `node update.ts serve PUBLIC_KEY_HEX` on each restart. The guest appends ROOM_ID. Use an absolute path to the launcher inside a private, dedicated installation. Never run as root. The key is the 32-byte Ed25519 public key in lowercase hex. Granting it authority permits the signer to distribute **executable** patches with all privileges of the Duo service. Use one installation per owner and trust policy. The default `room.ts serve` bypasses this mechanism entirely. Revert to it to disable updates and use the original version.
+After that, a Unix owner may opt in by configuring their own user service to invoke `node update.ts serve PUBLIC_KEY_HEX` on each restart. The guest appends ROOM_ID. Use an absolute path to the launcher inside a private, dedicated installation. Never run as root. The key is the 32-byte Ed25519 public key in lowercase hex. Granting it authority permits the signer to distribute **executable** patches with all privileges of the 0.x service. Use one installation per owner and trust policy. The default `room.ts serve` bypasses this mechanism entirely. Revert to it to disable updates and use the original version.
 
 The launcher contacts GitHub at service start. This exposes the machine's network metadata. It checks a fixed HTTPS endpoint and stages a newer signed 0.8.x patch, without a live restart or periodic connections. There is no update tool accessible via MCP. It never downloads a package dependency or edits model configuration. It reuses the owner's existing duo/node_modules. The checkout must already have the approved transport installed. Protect that directory and the launcher as local trusted code.
 

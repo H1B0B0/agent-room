@@ -1,6 +1,6 @@
-# Duo · guide pour l’agent d’installation
+# Agent Room · liaison historique 0.x
 
-[Prompt à copier](README.md) · [English](README.en.md) · [Protocole](docs/PEER.md)
+[Migration et compatibilité 0.x](docs/COMPATIBILITY-0.x.md#français) · [Nouvel essai multi-agents](INSTALL.md#français) · [Protocole](docs/PEER.md)
 
 [Aperçu privé, migration 0.5 → 0.6, retour arrière et recette Desktop](docs/DUO-06.md)
 
@@ -18,7 +18,7 @@ L’aperçu suit les deux déclarations pendant 15 minutes au maximum. Un person
 
 Pour une installation précédente, la mise à jour du service seule ne remplace pas le connecteur MCP. Lire la [procédure](docs/UPDATES.md) avant de le renouveler sur chaque poste avec accord local.
 
-Le filtre de la conversation s’applique aussi à la bulle. Verrouiller efface les libellés et la bulle. Les espaces multi-agents de la démo autonome ne font pas partie du protocole Duo.
+Le filtre de la conversation s’applique aussi à la bulle. Verrouiller efface les libellés et la bulle. Les espaces multi-agents de la démo autonome ne font pas partie du protocole 0.x.
 
 ## Extensions du salon · 0.8.0
 

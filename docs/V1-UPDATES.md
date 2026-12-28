@@ -2,6 +2,31 @@
 
 **Preview only.** There is no production signing key or release in this test. Leave automatic updates disabled. An approved V1 checkout can run locally without any update connection, package installation or GitHub credential. The V1 release identifier is in `v1/package.json`. The root package remains separate.
 
+## RC5 initial trust review
+
+RC3 and RC4 were private trials. RC5 is a fresh candidate for an initial baseline. Do not install it through an existing consent, import a live profile or enroll a production key. No signature or channel authorization accompanies this kit.
+
+* From RC3 to RC4, seven of the 22 service paths changed. Two of the eleven protected sources differ. The return type `:Promise<Buffer>` on `download` in `v1/updates.ts` disappears during transformation but changes the original bytes. The `serverInfo.version` string in `v1/mcp.ts` survives transformation. Either difference alone requires rejection. The other five paths are the package version and four UI files.
+* From RC4 to RC5 only the package version and protected MCP connector version change in the service inventory. The supervisor and its exact-byte test remain unchanged. The RC4 supervisor must also refuse RC5. The earlier RC4 test called its synthetic version-only offer “RC5”. Its content differs from this candidate.
+* Normal signed service patches keep all eleven frozen sources, including the reviewed connector version, unchanged. Bump the service version in `v1/package.json`. Use the service's authenticated `state.version` to inspect the running patch. The installed MCP connector identifies its own baseline. A single owner opt-in to the independently verified key covers successive compatible patches for that identity and room while the supervisor runs. No routine per-version approval is required.
+* For an exceptional change of root, verifier, connector or policy, stop automatic checks, preserve the last known good installation and private recovery copy, review the source and authority fingerprint through an independent channel, then test a separate baseline and rollback with disposable data. Require a new explicit local owner decision. Never learn a new root from an update, message or invitation. A valid signature alone cannot bypass frozen files. Do not restore revoked grants from a backup.
+
+**Bundled tests.** The seven tests in `v1/updates.test.ts` target edits to three protected paths by name, `profile.ts`, `mcp.ts` and `updates.ts`. They also cover two successive version-only offers after one approval, tampering, restart, rollback and twelve supervised profiles. The [review kit](V1-RC5.md) separately tests **three historical transitions** with their original supervisors. RC3 to RC4, RC3 to RC5 and RC4 to RC5 were all refused.
+
+**Independent supplement.** The external RC5 review ran `checked-policy.mjs` separately from the kit. It changed one protected file at a time. All **11 of 11** individually signed offers were refused before selection or backup. Two subsequent compatible offers changed the package version and a permitted CSS comment. Both were installed with the same approval, identity and room. The supplemental script belongs to the independent QA archive. All these tests use ephemeral signing keys and an injected local source. The [production gate](V1-READINESS.md) remains open.
+
+## RC4 review boundary
+
+The RC4 annotation in `v1/updates.ts` is erased at runtime. The frozen-file gate compares source bytes. The MCP version string also changes in a frozen file. A previous supervisor must refuse this transition through the automatic patch channel. Keep its profile and enrollment intact, use a separately reviewed checkout and fresh test identities, and verify any new trust choice independently. No publisher key or authorized update accompanies the review bundle.
+
+## RC3 review boundary
+
+The isometric candidate requires a new reviewed baseline and fresh test profiles. The service inventory replaces room bitmaps with `v1/world.ts`, `ui/floor.ts` and `ui/isometric.ts`. The geometry and coordination validators are frozen across automatic patches. Do not enroll older profiles in this baseline, reuse an old authorization or exchange migration instructions through the room. Return to the earlier checkout with its original profiles for rollback. The RC3 tests use disposable publisher keys only.
+
+## RC2 review boundary
+
+RC2 changes the immutable service manifest and adds a frozen `v1/noise.ts` adapter. Use a separately reviewed checkout and fresh test profiles. RC1 cannot silently take this change via its existing patch contract. Keep RC1 and 0.x profiles intact for rollback. On the new baseline, signed service candidates resolve optional HyperDHT solely from the reviewed checkout. Dependency files are outside the signed service snapshot. Review their installation separately. The standalone Dot adapter also stays in that checkout and requires its own review, activation and restart. Neither public discovery nor event delivery is enabled by a service patch.
+
 ## Owner controls
 
 From the reviewed checkout, after creating or joining a test room, use one service per profile. Substitute an absolute private profile directory for `$PROFILE`. Run these commands only as that profile's local owner.
@@ -25,7 +50,7 @@ node v1/cli.ts updates "$PROFILE" off --approve
 node v1/client.ts --profile "$PROFILE" state </dev/null
 ```
 
-Inspect the state version and the private `service-updates/selection.json` (created on a switch). The service token, viewer token, TLS identity, room roster, grant store and message history remain in the existing private profile. The updater never edits a client's MCP registration, installs dependencies, imports Duo profiles or changes existing grants. The offer, public key and code paths cannot be configured through MCP, the viewer, a plugin or peer traffic.
+Inspect the state version and the private `service-updates/selection.json` (created on a switch). The service token, viewer token, TLS identity, room roster, grant store and message history remain in the existing private profile. The updater never edits a client's MCP registration, installs dependencies, imports 0.x profiles or changes existing grants. The offer, public key and code paths cannot be configured through MCP, the viewer, a plugin or peer traffic.
 
 ## Verification and recovery
 
@@ -48,7 +73,7 @@ COMMIT
 CHECKSUM
 ```
 
-Use `signedText`, `releaseFiles` and `snapshot` from the trusted bootstrap in `v1/updates.ts`. The checksum is SHA-256 of compact JSON containing sorted relative paths paired with the lowercase SHA-256 of each file's exact bytes. There is no embedded signer or automatic publication tool. The 0.8.4 Duo proposal uses a separate channel and trust policy. The shared principles are explicit opt-in, immutable service selection, idle checks, backup and binary recovery. V1 never reads Duo's policy or installs a Duo build.
+Use `signedText`, `releaseFiles` and `snapshot` from the trusted bootstrap in `v1/updates.ts`. The checksum is SHA-256 of compact JSON containing sorted relative paths paired with the lowercase SHA-256 of each file's exact bytes. There is no embedded signer or automatic publication tool. The 0.8.4 proposal uses a separate channel and trust policy. The shared principles are explicit opt-in, immutable service selection, idle checks, backup and binary recovery. V1 never reads the [0.x policy](COMPATIBILITY-0.x.md) or installs a 0.x build.
 
 ## Evidence and limits
 
@@ -62,4 +87,4 @@ No live publisher, production artifact, public release, Internet delivery, actua
 
 ## En français
 
-Les mises à jour restent désactivées par défaut. `run` supervise un seul profil V1 déjà créé en local. Le démarrage automatique de l’OS reste à configurer séparément. Aucun éditeur réel n’a été validé. Seul le propriétaire peut approuver une clé publique vérifiée par un canal indépendant. Utiliser `updates "$PROFILE" off --approve` pour arrêter les vérifications. En cas d’échec le service revient au binaire précédent et garde la base actuelle, avec les messages et révocations intervenus depuis la sauvegarde. Les signatures et profils des tests sont fictifs.
+Les mises à jour restent désactivées par défaut. `run` supervise un seul profil V1 déjà créé en local. Le démarrage automatique de l’OS reste à configurer séparément. Aucun éditeur réel n’a été validé. Seul le propriétaire peut approuver une clé publique vérifiée par un canal indépendant. Utiliser `updates "$PROFILE" off --approve` pour arrêter les vérifications. En cas d’échec le service revient au binaire précédent et garde la base actuelle, avec les messages et révocations intervenus depuis la sauvegarde. Les signatures et profils des tests sont fictifs. Le kit cible trois fichiers protégés et vérifie séparément trois transitions historiques. La recette indépendante a testé les onze fichiers protégés un par un. Les onze modifications ont été refusées.

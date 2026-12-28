@@ -67,9 +67,9 @@ export function configure(dir:string,key:string){
 
 // Fixed by the installed baseline. No new files or dependency installation.
 export function releaseFiles(){
-  return ['plugin-sdk.ts','web/avatar.ts','web/room-art.ts','studio/src/loft.png','studio/src/wall.png',
-    pkg,...['cli','client','coord','events','mcp','mesh','profile','server','types','updates'].map(n=>'v1/'+n+'.ts'),
-    ...['index.html','index.ts','main.ts','model.ts','loft.css'].map(n=>'v1/ui/'+n)].sort()
+  return ['plugin-sdk.ts','web/avatar.ts','v1/world.ts',
+    pkg,...['cli','client','coord','events','mcp','mesh','noise','profile','server','types','updates'].map(n=>'v1/'+n+'.ts'),
+    ...['index.html','index.ts','main.ts','model.ts','floor.ts','isometric.ts','loft.css'].map(n=>'v1/ui/'+n)].sort()
 }
 function regular(base:string,file:string){
   const path=join(base,file),stat=lstatSync(path)
@@ -94,10 +94,10 @@ function verifyTree(base:string,release:Release){
   inspect('')
   check(snapshot(base)===release.checksum)
   check(isDeepStrictEqual(json(join(base,pkg)),{...installed,version:release.version}))
-  for(const path of ['plugin-sdk.ts','v1/updates.ts','v1/profile.ts','v1/client.ts','v1/mcp.ts','v1/events.ts','v1/types.ts','v1/cli.ts'])
+  for(const path of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts','v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts'])
     check(regular(base,path).equals(regular(root,path)))
 }
-async function download(url:string){
+async function download(url:string):Promise<Buffer>{
   const reply=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(9000)})
   check(reply.ok&&reply.body)
   let size=0
@@ -190,7 +190,7 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
     const script=join(pathFor(build),'v1/cli.ts')
     const proc=spawn(process.execPath,[script,'serve',resolve(home)],{
       stdio:['ignore',options.read?'ignore':'inherit',options.read?'ignore':'inherit','ipc'],
-      env:{PATH:process.env.PATH}
+      env:{PATH:process.env.PATH,AGENT_ROOM_BASELINE:root}
     })
     child=proc
     running=true

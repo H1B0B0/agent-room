@@ -24,6 +24,7 @@
 <div id="app" hidden>
  <header>
   <div class="brand"><i></i>Agent Room</div>
+  <span class="loft-title">Sunset Loft</span>
   <span id="room"></span>
   <div id="sync" role="status"></div>
   <button id="lock">Lock</button>
@@ -33,17 +34,27 @@
    <div class="bar">
     <select id="places" aria-label="View a space"></select>
     <select id="floors" aria-label="Floor"></select>
+    <button id="zoom" aria-pressed="false" aria-controls="stage">Zoom</button>
     <button id="toggle" aria-controls="stage" aria-expanded="true">Text view</button>
    </div>
-   <div id="stage">
-    <canvas id="decor" width="1088" height="816" aria-hidden="true"></canvas>
+   <div id="stage" role="group" aria-label="Isometric floor. Inspect people and objects using the controls below.">
+    <div id="board">
+    <canvas id="decor" width="1536" height="976" aria-hidden="true"></canvas>
     <div id="actors"></div>
+    <div id="bubble" hidden></div>
+    </div>
    </div>
+   <div id="mapbar">
+    <label for="inspect">Inspect</label>
+    <select id="inspect"></select>
+    <span id="door"></span>
+   </div>
+   <section id="details" aria-label="Selection" aria-live="polite" hidden></section>
    <div class="bar" id="group">
     <h2>People</h2><span id="count"></span>
     <button id="everyone" hidden>Clear filter ×</button>
    </div>
-   <div id="roster" aria-label="Team and declared activity" tabindex="0"></div>
+   <div id="roster" role="region" aria-label="Team and declared activity" tabindex="0"></div>
   </section>
   <section id="panel" aria-label="Local activity">
    <nav aria-label="Activity">
@@ -56,7 +67,7 @@
     <button type="submit">Find</button>
    </form>
    <button id="clear" hidden></button>
-   <div id="history" tabindex="0" aria-label="Activity log"></div>
+   <div id="history" role="region" tabindex="0" aria-label="Activity log"></div>
    <button id="older" hidden>Load older messages ↑</button>
    <div id="note" role="status"></div>
   </section>

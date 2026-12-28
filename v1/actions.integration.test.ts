@@ -73,7 +73,7 @@ test('V1 actions over CLI, MCP and four separate peers, including an observer an
   await send(1,{...pub,kind:'move',data:{room:'desk:'+a}})
   await until(async()=> (await state(0)).profiles[b].room==='desk:'+a)
   assert.equal((await state(0)).profiles[a].room,undefined)
-  await send(1,{...pub,kind:'move',data:{room:space.id}})
+  const workshop = await send(1,{...pub,kind:'move',data:{room:space.id}})
   await send(0,{...group,kind:'close',parent:meeting.id})
   await until(async()=> (await state(0)).profiles[b].room===space.id && (await state(2)).meetings[0].closed)
 
@@ -94,6 +94,8 @@ test('V1 actions over CLI, MCP and four separate peers, including an observer an
     return p?.decision==='revise' && p.reviews[b]
   })
   assert.deepEqual((await state(2)).plans,(await state(0)).plans)
+  // The plan and the direct proof of B's location travel independently.
+  await until(async()=> (await state(2)).profiles[b].moveId===workshop.id)
   assert.equal((await state(2)).profiles[b].room,space.id)
   await denied(send(2,{...group,kind:'review',to:[a,b],parent:plan.id}))
 

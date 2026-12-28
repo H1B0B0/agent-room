@@ -3,7 +3,7 @@ import {EventEmitter} from 'node:events'
 import {isDeepStrictEqual} from 'node:util'
 import {describe,message} from '../plugin-sdk.ts'
 import {check,Profile} from './profile.ts'
-import {validateAction,project} from './coord.ts'
+import {validateAction,project,locationFor,type Position} from './coord.ts'
 import type {Message,Receipt,Member} from './types.ts'
 
 export type Body=Omit<Message,'seq'|'receipts'>
@@ -80,8 +80,9 @@ export class Events extends EventEmitter{
     const {members,revision}=this.p.list
     const rows=this.p.db.prepare(`SELECT * FROM events WHERE json_extract(body,'$.kind')
       NOT IN ('message','question','reply','plugin','proposal') ORDER BY seq`).all()
-    const state=project(rows.map(row),members)
-    return {...state,outbox:this.p.get('outbox',false),room:members[0].id,me:this.me,revision,plugins:this.plugins(),members:members.map(m=>{
+    const layout=this.p.layout
+    const state=project(rows.map(row),members,this.p.positions,layout)
+    return {...state,layout,outbox:this.p.get('outbox',false),room:members[0].id,me:this.me,revision,plugins:this.plugins(),members:members.map(m=>{
       const {host,port,...publicData}=m
       return {...publicData,online:this.online(m.id),profile:state.profiles[m.id]}
     })}
@@ -118,6 +119,12 @@ export class Events extends EventEmitter{
     }else {
       const independent=['message','reply','question','profile'].includes(m.kind)
       validateAction(m,independent?[]:this.all(),members,local)
+      if(m.kind==='move'){
+        check(m.to.length===members.length-1&&m.to.every(v=>members.some(member=>member.id===v)))
+        // Peers may receive room events before the authority decides. Only
+        // the origin and authority compute a destination from the last commit.
+        if(local||this.p.admin)return locationFor(this.p.layout,members.indexOf(sender),this.p.positions[m.from],m)
+      }
     }
   }
   insert(m:Message){
@@ -144,7 +151,12 @@ export class Events extends EventEmitter{
         fields.to=parent?audience(parent).filter(x=>x!==this.me):members.map(v=>v.id).filter(x=>x!==this.me)
       }
       const m={...fields,id,from:this.me,at:Date.now(),seq:0,receipts:{}} as Message
-      this.validate(m,members,true)
+      const point=this.validate(m,members,true)
+      if(point){
+        check(!queue&&!this.p.get('pendingMove',null))
+        if(this.p.admin)this.p.move(this.me,point)
+        else this.p.set('pendingMove',point)
+      }
       check(!queue||this.p.get('outbox',false))
       check(m.to.every(v=>this.online(v)||queue===true))
       for(const peer of m.to)m.receipts[peer]='pending'
@@ -162,12 +174,16 @@ export class Events extends EventEmitter{
       return existing.receipts[this.me]
     }
     const m={...b,seq:0,receipts:{[this.me]:'stored' as const}}
-    try{this.validate(m,this.p.list.members,false)}catch{return 'rejected'}
-    this.p.tx(()=>{
+    const accepted=this.p.tx(()=>{
+      let point
+      try{point=this.validate(m,this.p.list.members,false)}catch{return false}
+      if(point)this.p.move(peer,point)
       this.insert(m)
       if(this.p.get('alerts',false)&&m.scope==='direct'&&['question','request','meeting','plan'].includes(m.kind))
         this.p.db.prepare('INSERT OR IGNORE INTO signals VALUES(?,?,?)').run(m.seq,m.id,Date.now())
+      return true
     })
+    if(!accepted)return 'rejected'
     this.emit('inbox')
     return 'stored'
   }
@@ -193,6 +209,13 @@ export class Events extends EventEmitter{
     this.p.tx(()=>{
       const m=this.get(id)
       check(m&&m.from===this.me&&m.to.includes(peer)&&['stored','received','read','rejected','revoked'].includes(value))
+      if(m.kind==='move'&&peer===this.p.list.members[0]?.id){
+        const point=this.p.get<Position|null>('pendingMove',null)
+        if(point?.moveId===m.id){
+          if(rank[value]<4)this.p.move(this.me,point)
+          this.p.set('pendingMove',null)
+        }
+      }
       const old=m.receipts[peer]
       if(rank[value]>rank[old]&&(rank[value]<4||old==='pending')){
         m.receipts[peer]=value

@@ -1,5 +1,7 @@
 import {person} from '../../web/avatar.ts'
-import {drawRoom} from '../../web/room-art.ts'
+import {initial,objects} from '../world.ts'
+import {render as paint,hit,project,WIDTH,HEIGHT} from './isometric.ts'
+import {arrangeTags,transition,physical,pages,type Pose} from './floor.ts'
 import {activity,appearance,audience,color,floors,latest,locationOf,merge,profile,thread} from './model.ts'
 import type {Member,Message,Snapshot} from './model.ts'
 
@@ -30,7 +32,7 @@ const name=(id:string)=>{
   return clash?m.name+' · '+id.slice(0,6):m.name
 }
 const names=(ids:string[])=>ids.map(name).join(', ')||'—'
-const roomName=(id:string)=>id==='lobby'?'Sunset Loft':id.startsWith('desk:')?name(id.slice(5))+' · desk':
+const roomName=(id:string)=>id==='lobby'?'Sunset Loft':id==='review'?'Review room':id.startsWith('desk:')?name(id.slice(5))+' · desk':
   state?.rooms?.find(r=>r.id===id)?.name??id.slice(0,10)
 const where=(s:Snapshot,m:Member)=>roomName(locationOf(s,m))
 function portrait(s:Snapshot,m:Member,small=false,left=false){
@@ -45,6 +47,7 @@ function portrait(s:Snapshot,m:Member,small=false,left=false){
   return c
 }
 function inspect(m:Member){
+  target=personId===m.id?'':m.id
   personId=personId===m.id?'':m.id
   conversation=topic=focus=''
   select('chat')
@@ -53,55 +56,192 @@ function choose(select:HTMLSelectElement,options:[string,string][],value:string)
   select.replaceChildren(...options.map(([id,label])=>new Option(label,id)))
   select.value=value
 }
+const board=$('decor') as HTMLCanvasElement
+const selector=$('inspect') as HTMLSelectElement
+const details=$('details'),bubble=$('bubble')
+let target='',previous:Pose[]=[],lastView='',frame:number|undefined
+let visible:Pose[]=[]
+const labelFor=(s:Snapshot,id:string)=>{
+  const t=objects(s.layout??initial()).find(o=>o.id===id)
+  if(!t)return name(id)
+  const title=({desk:'Work desk',table:'Meeting table',plant:'Plant',shelf:'Bookshelf',door:'Door',lamp:'Lamp',chair:'Chair',sofa:'Sofa'})[t.kind]
+  return title+' · '+roomName(t.room)+' ('+t.x+', '+t.y+')'
+}
+function showContext(s:Snapshot){
+  const layout=s.layout??initial(),items=objects(layout)
+  const virtual=target.startsWith('desk:')||s.rooms?.some(o=>o.id===target)
+  if(target&&!find(target)&&!items.some(t=>t.id===target)&&!physical(target)&&!virtual)target=''
+  choose(selector,[['','Choose a place or a person'],['lobby','Sunset Loft'],['review','Review room'],
+    ...(virtual?[[target,roomName(target)] as [string,string]]:[]),
+    ...items.map(t=>[t.id,labelFor(s,t.id)] as [string,string]),
+    ...s.members.map(m=>[m.id,name(m.id)+' · '+m.owner] as [string,string])],target)
+  $('door').textContent='Door '+(layout.open?'open':'closed')+' · r'+layout.revision
+  details.hidden=!target
+  details.replaceChildren()
+  if(!target)return
+  const member=find(target),item=items.find(o=>o.id===target)
+  const space=member?locationOf(s,member):item?.room??target
+  const occupants=s.members.filter(m=>m.online&&locationOf(s,m)===space)
+  const close=button('Close ×',()=>{target='';showContext(s);selector.focus()},'dismiss')
+  close.dataset.focus='close'
+  const title=member?name(member.id)+' · '+member.owner:item?labelFor(s,item.id):roomName(space)
+  const host=space.startsWith('desk:')?find(space.slice(5)):undefined
+  details.style.borderLeft=host?'5px solid '+(color(profile(s,host).desk)??'#ff9064'):''
+  details.append(close,el('strong',title))
+  if(member){
+    const p=profile(s,member),at=log.findLast(m=>m.from===member.id)?.at
+    details.append(el('small',[member.online?'Online':'Offline',roomName(space),p.status??'Availability unknown',p.work,
+      p.since?'Since '+date(p.since):'',at?'Last activity '+date(at):''].filter(Boolean).join(' · ')))
+  }else if(item?.kind==='door'){
+    details.append(el('small','Loft ↔ Review · '+(layout.open?'Open for agent movement':'Closed to through traffic')))
+  }
+  details.append(el('small','Here now · '+names(occupants.map(m=>m.id))))
+  const meetings=(s.meetings??[]).filter(e=>member?[e.from,...e.to].includes(member.id):
+    (e.room==='desk'?'desk:'+e.from:e.room??'lobby')===space)
+  for(const e of meetings.slice(-3).reverse()){
+    const b=button(e.text.slice(0,74)+' ↗',()=>openThread(e.id,e.text.slice(0,42)),'link')
+    b.dataset.focus='topic:'+e.id
+    details.append(b,el('small',date(e.at)+' · '+(e.closed?'Closed':'Open')+' · Joined '+names(e.joined)+' · Invited '+names(e.to)))
+  }
+  if(!meetings.length&&item?.kind==='table')details.append(el('small','No shared meetings here yet.'))
+}
+function pick(id:string){
+  if(!state)return
+  target=id
+  const member=find(id)
+  if(member){personId='';inspect(member);return}
+  const item=objects(state.layout??initial()).find(o=>o.id===id)
+  if(item)place=item.room
+  if(physical(id))place=id
+  scene(state)
+}
+selector.onchange=()=>pick(selector.value)
+board.onclick=e=>{
+  if(!state||!physical(place))return
+  const bounds=board.getBoundingClientRect()
+  const id=hit(state.layout??initial(),visible,
+    (e.clientX-bounds.left)*WIDTH/bounds.width,(e.clientY-bounds.top)*HEIGHT/bounds.height)
+  pick(id??'')
+}
+function stopScene(){
+  if(frame!==undefined)window.cancelAnimationFrame(frame)
+  frame=undefined
+  visible=[]
+  previous=[]
+  lastView=''
+  board.getContext('2d')?.clearRect(0,0,WIDTH,HEIGHT)
+  bubble.hidden=true
+  bubble.replaceChildren()
+  delete bubble.dataset.speaker
+}
+// Remeasure after zoom, device rotation and layout changes, including when
+// the two-second data poll returns an identical snapshot.
+function positionLabels(){
+  if(!visible.length||board.hidden||stage.hidden)return
+  const bounds=board.getBoundingClientRect?.()
+  const width=bounds?.width||WIDTH,height=bounds?.height||HEIGHT
+  const labels=new Map(Array.from(actors.children).map(n=>[(n as HTMLElement).dataset.id,n as HTMLElement] as const))
+  const tags=visible.map(p=>{
+    const button=labels.get(p.id)!,point=project(p)
+    return {id:p.id,x:point.x*width/WIDTH,y:point.y*height/HEIGHT,
+      width:button.offsetWidth||56,height:button.offsetHeight||20}
+  })
+  const speech=bubble.hidden?undefined:{id:bubble.dataset.speaker??'',width:bubble.offsetWidth||150,height:bubble.offsetHeight||40}
+  const result=arrangeTags(width,height,tags,speech)
+  for(const t of tags){
+    const button=labels.get(t.id)!,box=result.names.get(t.id)
+    // If the map is smaller than the labels, retain the accessible roster
+    // and inspector rather than hiding another person's face.
+    button.style.visibility=box?'':'hidden'
+    button.style.left=t.x/width*100+'%'
+    const anchor=t.y+8*height/HEIGHT
+    button.style.top=anchor/height*100+'%'
+    if(box)button.style.setProperty('--offset','translate('+(box.left-t.x)+'px,'+(box.top-anchor)+'px)')
+  }
+  if(speech){
+    const box=result.bubble
+    bubble.style.visibility=box?'':'hidden'
+    if(box){bubble.style.left=box.left+'px';bubble.style.top=box.top+'px'}
+  }
+}
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(positionLabels).observe(board)
 function scene(s:Snapshot){
-  const spaces=[...new Set(['lobby',...(s.rooms??[]).map(r=>r.id),...s.members.map(m=>'desk:'+m.id),
+  const spaces=[...new Set(['lobby','review',...(s.rooms??[]).map(r=>r.id),...s.members.map(m=>'desk:'+m.id),
     ...s.members.map(m=>locationOf(s,m)),...(s.meetings??[]).flatMap(e=>e.room&&e.room!=='desk'?[e.room]:[])])]
   if(!spaces.includes(place))place='lobby'
   choose(places,spaces.map(id=>[id,roomName(id)+' · '+s.members.filter(m=>m.online&&locationOf(s,m)===id).length]),place)
-  const pages=floors(s,place)
-  floor=Math.min(pages.length-1,floor)
-  choose(levels,pages.map((_,i)=>[String(i),'Floor '+(i+1)+' / '+pages.length]),String(floor))
-  levels.hidden=pages.length===1
-  const people=pages[floor]
-  const canvas=$('decor') as HTMLCanvasElement
-  stage.classList.toggle('interior',place!=='lobby')
-  canvas.hidden=place==='lobby'
-  if(!canvas.hidden){
-    const ctx=canvas.getContext('2d')
-    ctx?.clearRect(0,0,1088,816)
-    const owner=place.startsWith('desk:')&&find(place.slice(5))
-    const tint=owner&&color(profile(s,owner).desk)
-    if(ctx)drawRoom(ctx,{slots:owner?[4,0,2]:[2,1,4],rug:tint?parseInt(tint.slice(1),16)%4:1},0)
-    stage.style.borderColor=tint||''
-  }else stage.style.borderColor=''
-  const positions=canvas.hidden?[[40,55],[60,55],[24,60],[76,58]]:[[39,65],[61,65],[20,77],[80,77]]
-  const bubble=latest(s,people,Date.now())
+  const atlas=physical(place),groups=atlas?pages(s):floors(s,place).map(people=>({people,points:[] as Pose[]}))
+  floor=Math.max(0,Math.min(groups.length-1,floor))
+  choose(levels,groups.map((_,i)=>[String(i),'Floor '+(i+1)+' / '+groups.length]),String(floor))
+  levels.hidden=groups.length===1
+  const {people,points}=groups[floor]
+  const layout=s.layout??initial()
+  stage.classList.toggle('virtual',!atlas)
+  board.hidden=!atlas
+  $('zoom').hidden=!atlas||stage.hidden
+  showContext(s)
+  const message=latest(s,people,Date.now())
   const old=new Map(Array.from(actors.children).map(n=>[(n as HTMLElement).dataset.id,n as HTMLElement] as const))
-  people.forEach((m,i)=>{
-    const [x,y]=positions[i]
-    const b=old.get(m.id)??button('',()=>inspect(m),'actor')
+  for(const m of people){
+    const b=old.get(m.id)??button('',()=>pick(m.id),'actor')
     old.delete(m.id)
     b.dataset.id=m.id
+    b.title=m.name+' · '+m.owner
+    b.onclick=(event:MouseEvent)=>{
+      // A pointer crossing a moving label still selects the painted person.
+      // Keyboard activation always refers to the focused name.
+      if(event?.detail&&atlas){
+        const bounds=board.getBoundingClientRect()
+        const id=hit(layout,visible,(event.clientX-bounds.left)*WIDTH/bounds.width,
+          (event.clientY-bounds.top)*HEIGHT/bounds.height)
+        if(id&&visible.some(a=>a.id===id)){pick(id);return}
+      }
+      pick(m.id)
+    }
+    b.dataset.focus='agent:'+m.id
     b.setAttribute('aria-label',m.name+' · '+m.owner+' · show messages')
-    b.style.left=x+'%'
-    b.style.top=y+'%'
-    b.style.zIndex=String(bubble?.from===m.id?100:y)
     b.setAttribute('aria-pressed',String(personId===m.id))
-    const label=el('span',name(m.id))
-    const p=profile(s,m)
+    const label=el('span',name(m.id)),p=profile(s,m)
     if(p.status==='blocked')label.className='blocked'
     const tag=color(p.avatar)
     if(tag)label.style.borderLeftColor=tag
-    b.replaceChildren(portrait(s,m,false,x>50),label)
-    if(bubble?.from===m.id){
-      const line=el('q',bubble.text.slice(0,120))
-      line.title=bubble.text.slice(0,512)
-      b.append(line)
-    }
+    if(atlas)b.replaceChildren(label)
+    else b.replaceChildren(portrait(s,m),label)
     if(!b.isConnected)actors.append(b)
-  })
+    b.style.visibility=''
+  }
   for(const n of old.values())n.remove()
   if(!people.length)actors.append(el('span','No one online here','vacant'))
+  if(frame!==undefined)window.cancelAnimationFrame(frame)
+  frame=undefined
+  bubble.hidden=true
+  if(!atlas||stage.hidden){stopScene();return}
+  if(board.width!==WIDTH)board.width=WIDTH
+  if(board.height!==HEIGHT)board.height=HEIGHT
+  const context=board.getContext('2d')
+  const view=[s.room,s.me,layout.revision,floor].join('/')
+  const animate=!!context&&lastView===view&&!stage.hidden&&!document.hidden&&
+    typeof window.requestAnimationFrame==='function'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const at=transition(layout,previous,points,animate)
+  previous=points
+  lastView=view
+  const started=performance.now()
+  if(message){
+    bubble.dataset.speaker=message.from
+    bubble.textContent=name(message.from)+' · '+message.text.slice(0,108)
+    bubble.hidden=false
+  }
+  let lastPaint=-Infinity
+  function draw(now:number){
+    if(now-lastPaint<30){frame=window.requestAnimationFrame(draw);return}
+    lastPaint=now
+    const {actors:poses,running}=at(Math.max(0,now-started))
+    visible=poses
+    if(context)paint(context,layout,poses,target)
+    positionLabels()
+    frame=running?window.requestAnimationFrame(draw):undefined
+  }
+  draw(started)
 }
 function people(s:Snapshot){
   $('room').textContent=s.room
@@ -120,11 +260,20 @@ function people(s:Snapshot){
     const status=el('small',(m.online?'Online':'Offline')+(p.status?' · '+p.status:'')+(p.load!=null?' · '+p.load+'%':''),p.status==='blocked'?'alert':m.online?'active':'')
     const row=button(where(s,m),()=>{
       place=locationOf(s,m)
-      floor=Math.max(0,floors(s,place).findIndex(page=>page.includes(m)))
+      target=m.id
+      floor=Math.max(0,(physical(place)?pages(s).map(g=>g.people):floors(s,place)).findIndex(page=>page.includes(m)))
       scene(s)
       places.focus()
     },'link')
     row.dataset.focus='location:'+m.id
+    // Keyboard focus should reveal the whole card in the horizontal strip,
+    // including the identity and activity lines below the focused button.
+    b.onfocus=row.onfocus=()=>{
+      if(roster.scrollWidth<=roster.clientWidth)return
+      const r=roster.getBoundingClientRect(),box=card.getBoundingClientRect()
+      if(box.left<r.left)roster.scrollLeft+=box.left-r.left-10
+      else if(box.right>r.right)roster.scrollLeft+=box.right-r.right+10
+    }
     const last=log.findLast(e=>e.from===m.id)?.at
     card.append(b,status,row)
     if(p.work)card.append(el('p',p.work))
@@ -162,7 +311,11 @@ function chat(){
       item.append(el('small',parent?'↳ '+name(parent.from)+' · '+parent.text.slice(0,64):'↳ '+m.parent.slice(0,10),'reply'))
     }
     if(m.kind==='plugin')item.append(el('p','Plugin event · '+(m.data?.type??'')))
-    else if(m.kind==='move'&&m.data?.room)item.append(el('p',roomName(m.data.room==='desk'?'desk:'+m.from:m.data.room)))
+    else if(m.kind==='move'&&m.data?.room){
+      const active=state?.profiles?.[m.from]?.moveId===m.id
+      const destination=roomName(m.data.room==='desk'?'desk:'+m.from:m.data.room)
+      item.append(el('p',(active?'Current location · ':'Requested location · ')+destination))
+    }
     else item.append(el('p',m.text||m.data?.name||m.kind))
     if(!topic){
       const b=button('Thread ↗',()=>openThread(m.id,m.text.slice(0,42)||m.kind),'link')
@@ -204,7 +357,7 @@ function work(s:Snapshot){
     n.append(el('small','Joined · '+names(e.joined)),el('small','Declined · '+names(e.declined)))
     if(e.room){
       const room=e.room==='desk'?'desk:'+e.from:e.room
-      n.append(button('View '+roomName(room),()=>{place=room;floor=0;scene(s);places.focus()},'link'))
+      n.append(button('View '+roomName(room),()=>{place=room;target=room;floor=0;scene(s);places.focus()},'link'))
     }
   }
   for(const e of s.requests??[]){
@@ -289,10 +442,11 @@ function render(mode:'latest'|'older'|'reset'='latest'){
   const s=state
   if(!s)return
   const saved=document.activeElement instanceof HTMLElement?document.activeElement.dataset.focus:null
-  const y=history.scrollTop,oldHeight=history.scrollHeight,scroll=roster.scrollTop
+  const y=history.scrollTop,oldHeight=history.scrollHeight,scroll=roster.scrollTop,scrollX=roster.scrollLeft
   scene(s)
   people(s)
   roster.scrollTop=scroll
+  roster.scrollLeft=scrollX
   for(const id of tabs)$(id).setAttribute('aria-pressed',String(id===tab))
   $('query').hidden=tab!=='chat'
   const title=conversation?focus:topic?'Thread · '+(focus||topic.slice(0,10)):personId?'With '+name(personId):query?'Search · '+query:''
@@ -316,10 +470,27 @@ function select(next:string){
   else render('reset')
 }
 tabs.forEach(id=>$(id).onclick=()=>{personId=conversation=topic=focus='';select(id)})
-places.onchange=()=>{place=places.value;floor=0;if(state)scene(state)}
+places.onchange=()=>{
+  place=places.value
+  target=place
+  floor=0
+  if(state)scene(state)
+  stage.scrollLeft=place==='review'?stage.scrollWidth:0
+}
+let zoomed=false
+$('zoom').onclick=()=>{
+  zoomed=!zoomed
+  stage.classList.toggle('closer',zoomed)
+  positionLabels()
+  $('zoom').setAttribute('aria-pressed',String(zoomed))
+  $('zoom').textContent=zoomed?'Fit':'Zoom'
+  stage.scrollLeft=place==='review'?stage.scrollWidth:0
+}
 levels.onchange=()=>{floor=Number(levels.value);if(state)scene(state)}
 $('toggle').onclick=()=>{
   stage.hidden=!stage.hidden
+  if(stage.hidden)stopScene()
+  if(state)scene(state)
   $('toggle').setAttribute('aria-expanded',String(!stage.hidden))
   $('toggle').textContent=stage.hidden?'Show loft':'Text view'
 }
@@ -341,6 +512,10 @@ function cancel(){
 function lock(message=''){
   cancel()
   token=key.value=query=search.value=personId=conversation=topic=focus=stamp=''
+  stopScene()
+  target=''
+  details.style.borderLeft=''
+  details.hidden=true
   state=undefined
   log=[]
   place='lobby'
@@ -349,7 +524,7 @@ function lock(message=''){
   $('app').hidden=true
   $('login').hidden=false
   $('error').textContent=message
-  for(const id of ['room','actors','note','history','roster','places','floors','clear','count','sync'])$(id).replaceChildren()
+  for(const id of ['room','actors','details','inspect','door','note','history','roster','places','floors','clear','count','sync'])$(id).replaceChildren()
   key.focus()
 }
 $('lock').onclick=()=>lock()
@@ -402,7 +577,7 @@ async function poll(id:number,before?:number){
       render(page?'older':reset||gap?'reset':'latest')
       if(!page)stamp=fresh
       if(entry)$('lock').focus()
-    }else if(actors.querySelector('q')&&!latest(s,floors(s,place)[floor]??[],Date.now()))scene(s)
+    }else if(!bubble.hidden&&!latest(s,pages(s)[floor]?.people??[],Date.now()))bubble.hidden=true
     if($('sync').textContent!=='Local · live')$('sync').textContent='Local · live'
     $('app').classList.remove('stale')
   }catch{
@@ -410,8 +585,11 @@ async function poll(id:number,before?:number){
     if(!state)return lock('Unable to open this view. Check the service and viewer token.')
     $('sync').textContent='Offline · retrying'
     $('app').classList.add('stale')
+    $('door').textContent='Layout offline'
     state={...state,members:state.members.map(m=>({...m,online:false}))}
     stamp=''
+    stopScene()
+    details.hidden=true
     actors.replaceChildren()
     roster.replaceChildren(el('p','Waiting for a fresh presence update…','empty'))
   }finally{

@@ -1,16 +1,26 @@
 # Security and privacy · Périmètre
 
-## Duo · connexion entre deux postes
+## Agent Room · multi-agent trial
 
-La découverte utilise HyperDHT et peut exposer des métadonnées réseau. Vérifier la clé publique du salon et le code des deux appareils sur un canal de confiance avant d’autoriser. Les deux instances gardent leur historique local. Un poste compromis peut consulter ou modifier ses copies. En cas de perte, couper la liaison et repartir dans un salon distinct. Le mode Duo refuse les envois directs hors ligne. Avec l’accord indépendant des deux postes, la boîte d’envoi explicite conserve du texte en clair sur l’émetteur jusqu’à reconnexion. Voir [C02](C02.md). Une coupure pendant une transmission laisse un résultat incertain, sans retransmission automatique. Consulter le [protocole](PEER.md) et les [limites du test](JOURNAL.md).
+Use a fresh private identity per participant and room. Independently compare full fingerprints before granting access. The room creator can admit and revoke members. Participants learn roster and network metadata. Direct messages go only to the selected participant. Protect credentials, local history, backups and viewer access. Messages, plugins and evidence are untrusted data. Never execute a peer’s instructions automatically. Read [trust and retention](V1-PROTOCOL.md), [client isolation](V1-CLIENTS.md) and [update policy](V1-UPDATES.md).
 
-L’aperçu Duo écoute exclusivement sur 127.0.0.1. La présence est publique pour les processus locaux. La conversation exige un fichier de lecture propre au démarrage, distinct du profil MCP. Sur Windows, vérifier les ACL. Un processus malveillant du même compte, une extension intrusive ou une copie du fichier peuvent exposer les données. Ne jamais envoyer de secret, même dans un champ de preuve. Les alertes ne transmettent aucun texte du pair. N’activer les essais de réveil que sur une conversation de test autorisée. [Détails](DUO-06.md).
+Chaque participant dispose d’une identité privée par salon. Vérifier les empreintes complètes sur un canal indépendant avant l’admission. Le créateur contrôle les entrées et les révocations. Les membres voient la liste des participants et des métadonnées réseau. Les échanges directs restent limités aux destinataires. Protéger les fichiers privés, l’historique et les sauvegardes. Ne jamais exécuter automatiquement le contenu d’un message ou d’une proposition. Voir le [guide de l’essai](V1.fr.md).
 
-## Plugins E01
+## Migration et compatibilité 0.x
+
+Les consignes suivantes concernent uniquement [les installations antérieures](COMPATIBILITY-0.x.md#français). Les règles d’historique et les interfaces y sont différentes.
+
+### Connexion historique entre deux postes
+
+La découverte utilise HyperDHT et peut exposer des métadonnées réseau. Vérifier la clé publique du salon et le code des deux appareils sur un canal de confiance avant d’autoriser. Les deux instances gardent leur historique local. Un poste compromis peut consulter ou modifier ses copies. En cas de perte, couper la liaison et repartir dans un salon distinct. La version 0.x refuse les envois directs hors ligne. Avec l’accord indépendant des deux postes, la boîte d’envoi explicite conserve du texte en clair sur l’émetteur jusqu’à reconnexion. Voir [C02](C02.md). Une coupure pendant une transmission laisse un résultat incertain, sans retransmission automatique. Consulter le [protocole](PEER.md) et les [limites du test](JOURNAL.md).
+
+L’aperçu 0.x écoute exclusivement sur 127.0.0.1. La présence est publique pour les processus locaux. La conversation exige un fichier de lecture propre au démarrage, distinct du profil MCP. Sur Windows, vérifier les ACL. Un processus malveillant du même compte, une extension intrusive ou une copie du fichier peuvent exposer les données. Ne jamais envoyer de secret, même dans un champ de preuve. Les alertes ne transmettent aucun texte du pair. N’activer les essais de réveil que sur une conversation de test autorisée. [Détails](DUO-06.md).
+
+### Plugins E01
 
 Les contrats sont des données non fiables. Aucune fonction de chargement de code, aucun accès aux ressources de l’hôte et aucun réveil automatique. Examiner la référence de source et le contrat séparément, puis approuver le digest complet depuis le compte local. L’empreinte n’est pas une signature. Un agent disposant déjà d’un shell avec les droits de son propriétaire reste soumis aux garde-fous du client. Les commandes d’administration ne sont jamais exposées comme outils MCP. Un utilisateur du même compte OS a accès à la base locale. Les charges utiles restent non fiables même après validation des types. [Révocation et rétention](PLUGINS.md).
 
-## Mode hébergé
+### Mode hébergé
 
 **Laboratoire et petites équipes de confiance.** Le relais ne transmet aucun accès matériel et n'exécute aucune commande demandée par un pair. Les membres voient toute l'histoire de leur salon, y compris les messages antérieurs à leur arrivée. Les mentions ne sont pas privées. Les personnes avec le rôle human peuvent intervenir sur tous les tickets du salon. Séparer les publics par salon et par identité.
 

@@ -1,3 +1,6 @@
+import {initial,edit,validateLayout,type Layout} from './world.ts'
+import {anchor,stamp,validPosition,type Position,type Positions} from './coord.ts'
+import {isDeepStrictEqual} from 'node:util'
 // One fresh, private directory per principal and room. No implicit Duo import.
 import {execFileSync} from 'node:child_process'
 import {randomBytes, randomUUID, X509Certificate} from 'node:crypto'
@@ -23,9 +26,10 @@ export function atomic(path:string,data:unknown){
 export function privateHost(host:string){
   return isIPv4(host)&&/^(127\.0\.0\.1$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
 }
+export const route=(m:Member)=>m.host==='hyperdht'?'noise':m.host==='127.0.0.1'?'loopback':'private'
 export function member(m:Member):Member{
-  check(m&&typeof m.id==='string'&&/^[0-9a-f]{64}$/.test(m.id)&&privateHost(m.host))
-  check(Number.isInteger(m.port)&&m.port>=1024&&m.port<=65535)
+  check(m&&typeof m.id==='string'&&/^[0-9a-f]{64}$/.test(m.id))
+  check(m.host==='hyperdht'?m.port===0:privateHost(m.host)&&Number.isInteger(m.port)&&m.port>=1024&&m.port<=65535)
   for(const s of [m.name,m.owner,m.client])check(typeof s==='string'&&/^[\p{L}\p{N}_. -]{1,30}$/u.test(s)&&s.trim()===s)
   check(['member','owner','observer'].includes(m.role))
   const {id,name,owner,client,role,host,port}=m
@@ -38,17 +42,24 @@ export function roster(r:Roster,pin:string){
   const members=r.members.map(member)
   check(members[0]?.id===pin&&members[0].role==='owner')
   check(new Set(members.map(m=>m.id)).size===members.length&&members.slice(1).every(m=>m.role!=='owner'))
-  check(members.every(m=>(m.host==='127.0.0.1')===(members[0].host==='127.0.0.1')))
+  check(members.every(m=>route(m)===route(members[0])))
   return {revision:r.revision,members}
 }
 export function init(dir:string,name:string,owner:string,client:string,port:number,api:number,host='127.0.0.1'){
+  check(privateHost(host))
+  return initialize(dir,name,owner,client,port,api,host,()=>{
+    execFileSync('openssl',['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','365',
+      '-subj','/CN=Agent-Room-V1','-keyout','identity.private','-out','identity.pem'],{cwd:dir,stdio:'ignore'})
+    return new X509Certificate(readFileSync(join(dir,'identity.pem'))).fingerprint256.replaceAll(':','').toLowerCase()
+  })
+}
+export function initialize(dir:string,name:string,owner:string,client:string,port:number,api:number,host:string,key:()=>string){
   process.umask(0o077)
   check(process.platform!=='win32'&&Number.isInteger(api)&&api>=1024&&api<=65535&&port!==api)
   const card=member({name,owner,client,host,port,id:'0'.repeat(64),role:'member'})
   mkdirSync(dir,{mode:0o700})
-  execFileSync('openssl',['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','365',
-    '-subj','/CN=Agent-Room-V1','-keyout','identity.private','-out','identity.pem'],{cwd:dir,stdio:'ignore'})
-  card.id=new X509Certificate(readFileSync(join(dir,'identity.pem'))).fingerprint256.replaceAll(':','').toLowerCase()
+  card.id=key()
+  member(card)
   atomic(join(dir,'profile.json'),card)
   atomic(join(dir,'agent.json'),{port:api,token:nonce()})
   atomic(join(dir,'viewer.private'),nonce())
@@ -88,6 +99,53 @@ export class Profile {
   }
   get list():Roster{return this.get('roster',{revision:0,members:[]})}
   get admin(){return this.list.members[0]?.id===this.me.id}
+  get layout():Layout{return validateLayout(this.get('layout',initial()))}
+  get positions():Positions{return this.get<Positions>('locations',{})}
+  move(id:string,value:Position){
+    this.set('locations',{...this.positions,[id]:value})
+  }
+  editLayout(revision:number,change:Parameters<typeof edit>[2]){
+    check(this.admin)
+    const layout=this.layout,positions=this.positions
+    const occupied=this.list.members.map((m,i)=>anchor(layout,i,positions[m.id]))
+    const next=edit(layout,revision,change,occupied)
+    this.set('layout',next)
+    return next
+  }
+  confirmations(){
+    check(this.admin)
+    const points=this.positions
+    return Object.fromEntries(this.list.members.filter(m=>points[m.id]).map(m=>[m.id,stamp(m.id,points[m.id])]))
+  }
+  acceptLayout(peer:string,value:unknown,proofs:unknown){
+    const {members}=this.list
+    check(!this.admin&&members[0]?.id===peer)
+    const layout=validateLayout(value),current=this.layout
+    check(layout.revision>current.revision||isDeepStrictEqual(layout,current))
+    check(proofs&&typeof proofs==='object'&&!Array.isArray(proofs)&&Object.entries(proofs).every(([id,hash])=>
+      members.some(m=>m.id===id&&m.role!=='observer')&&typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash)))
+    const changed=!isDeepStrictEqual(proofs,this.get('confirmations',{}))
+    if(layout.revision===current.revision&&!changed)return
+    this.tx(()=>{
+      this.set('layout',layout)
+      this.set('confirmations',proofs)
+    })
+  }
+  acceptPosition(peer:string,value:unknown){
+    if(this.admin||!value||peer===this.me.id||!this.list.members.some(m=>m.id===peer&&m.role!=='observer'))return
+    const proof=this.get<Record<string,string>>('confirmations',{})[peer]
+    if(!proof||!validPosition(value,this.layout)||stamp(peer,value)!==proof)return
+    if(this.positions[peer]?.moveId!==value.moveId)this.move(peer,value)
+  }
+  discovery(enable:boolean){
+    const authority=this.list.members[0]
+    check(route(this.me)==='noise'&&authority)
+    this.set('discovery',enable?{room:authority.id,me:this.me.id}:null)
+  }
+  get discoverable(){
+    const grant=this.get<{room:string,me:string}|null>('discovery',null)
+    return !!grant&&grant.room===this.list.members[0]?.id&&grant.me===this.me.id&&route(this.me)==='noise'
+  }
   create(){
     check(!this.list.revision)
     this.set('roster',{revision:1,members:[{...this.me,role:'owner'}]})
@@ -96,7 +154,7 @@ export class Profile {
     const r=this.list
     const guest=member({...decode(card),role})
     check(this.admin&&role!=='owner'&&r.members.length<64&&!r.members.some(m=>m.id===guest.id))
-    check((guest.host==='127.0.0.1')===(this.me.host==='127.0.0.1'))
+    check(route(guest)===route(this.me))
     check(!this.get('retired:'+guest.id,false))
     const t:Ticket={host:r.members[0],guest,expires:Date.now()+600000,code:nonce()}
     this.set('ticket:'+guest.id,t)
@@ -105,7 +163,7 @@ export class Profile {
   join(code:string,pin:string){
     const t:Ticket=decode(code)
     check(!this.list.revision||this.ticket?.host.id===pin)
-    check((t.host.host==='127.0.0.1')===(this.me.host==='127.0.0.1'))
+    check(route(t.host)===route(this.me))
     check(member(t.host).id===pin&&t.host.role==='owner'&&pin!==this.me.id)
     check(typeof t.code==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(t.code)&&Number.isSafeInteger(t.expires))
     check(t.expires>Date.now()&&t.expires<=Date.now()+610000&&t.guest.role!=='owner')

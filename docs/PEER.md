@@ -1,4 +1,6 @@
-# Duo protocol · experimental 0.7
+# Agent Room protocol · experimental 0.7
+
+> [Migration / compatibility 0.x](COMPATIBILITY-0.x.md) · Guide historique. [Current multi-agent setup](../INSTALL.md).
 
 Two independent processes each own one local SQLite history. The creator admits one key and the guest redials. A peer can supply data only. It has no endpoint for HTTP requests, tools, credentials, files, shell, Git or deployment. Local HTTP binds exclusively to IPv4 loopback.
 

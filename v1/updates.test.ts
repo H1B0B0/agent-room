@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {generateKeyPairSync,sign} from 'node:crypto'
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync,readFileSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
+import {stripTypeScriptTypes} from 'node:module'
 import {dirname,join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {once} from 'node:events'
@@ -13,7 +14,7 @@ import {lab,until} from './harness.ts'
 import {configure,releaseFiles,signedText,snapshot,supervise,validate} from './updates.ts'
 import {Profile} from './profile.ts'
 
-const current='1.0.0-rc.1',next='1.0.0-rc.2'
+const current='1.0.0-rc.5',next='1.0.0-rc.6'
 const support={skip:process.platform==='win32'}
 const json=(file:string)=>JSON.parse(readFileSync(file,'utf8'))
 const choice=(dir:string)=>json(join(dir,'service-updates','selection.json'))
@@ -22,7 +23,7 @@ function publisher(t:TestContext){
   const key=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex')
   const root=mkdtempSync(join(tmpdir(),'v1-synthetic-'))
   t.after(()=>rmSync(root,{recursive:true,force:true}))
-  function release(version=next,replace:Record<string,string>={}){
+  function release(version=next,replace:Record<string,string>={},commit='a'.repeat(40)){
     const files=new Map<string,Buffer>()
     for(const path of releaseFiles()){
       const target=join(root,path)
@@ -32,7 +33,7 @@ function publisher(t:TestContext){
       files.set(path,bytes)
       writeFileSync(target,bytes)
     }
-    const metadata={version,checksum:snapshot(root),commit:'a'.repeat(40)}
+    const metadata={version,checksum:snapshot(root),commit}
     const info={...metadata,signature:sign(null,signedText(metadata),privateKey).toString('hex')}
     let manifests=0,artifacts=0
     async function read(url:string){
@@ -129,6 +130,59 @@ test('V1 consent, digest, frozen permissions code, failed candidate, replay floo
   }finally{await stop()}
 })
 
+for(const file of ['v1/mcp.ts','v1/updates.ts']){
+  test('V1 rejects a signed type-only change to '+file,{...support,timeout:30000},async t=>{
+    const {key,release}=publisher(t),l=await lab(t,1)
+    const dir=l.dirs[0]
+    await l.stop(0)
+    const original=readFileSync(file,'utf8')
+    const edited=original+'\ntype SyntheticOnly = string\n'
+    const js=(source:string)=>stripTypeScriptTypes(source,{mode:'transform'})
+    assert.equal(js(edited),js(original))
+    const offer=release(next,{[file]:edited})
+    assert.equal(offer.files.get(file)?.toString(),edited)
+    assert.deepEqual(validate(offer.info,key),offer.info)
+    configure(dir,key)
+    const stop=superviseAll([dir],offer.read)
+    try{
+      // A second check only starts after the first staging attempt has finished.
+      await until(async()=>offer.manifests>=2&&offer.artifacts>=releaseFiles().length)
+      assert.equal((await l.call(0,'state')).version,current)
+      assert(!existsSync(join(dir,'service-updates','selection.json')))
+      assert(!existsSync(join(dir,'service-updates','before-switch.sqlite')))
+    }finally{await stop()}
+  })
+}
+
+test('V1 one owner approval installs two successive signed patches for the same member and room',{...support,timeout:45000},async t=>{
+  const {key,release}=publisher(t),l=await lab(t,2)
+  const dir=l.dirs[1]
+  await l.stop(1)
+  const first=release(next)
+  const second=release('1.0.0-rc.7',{},'b'.repeat(40))
+  let offered=first
+  execFileSync(process.execPath,['v1/cli.ts','updates',dir,key,'--approve'])
+  const approval=readFileSync(join(dir,'updates.json'))
+  const stop=superviseAll([dir],url=>offered.read(url))
+  try{
+    for(const patch of [first,second]){
+      offered=patch
+      await until(async()=>{
+        const s=choice(dir)
+        return s.result==='installed'&&s.active.release.version===patch.info.version
+      })
+      await l.ready()
+      const state=await l.call(1,'state')
+      assert.equal(state.version,patch.info.version)
+      assert.equal(state.me,l.ids[1])
+      assert.equal(state.room,l.ids[0])
+      assert.deepEqual(choice(dir).active.release,patch.info)
+      assert.deepEqual(readFileSync(join(dir,'updates.json')),approval)
+    }
+    assert.deepEqual(choice(dir).previous.release,first.info)
+  }finally{await stop()}
+})
+
 test('V1 twelve independent supervisors stage signed code, preserve data and roll back tampered selection',{...support,timeout:90000},async t=>{
   const {key,release}=publisher(t),l=await lab(t,12)
   const msg=await l.call(0,'send',{scope:'direct',kind:'question',to:[l.ids[9]],text:'Before hot switch'})
@@ -174,7 +228,7 @@ test('V1 twelve independent supervisors stage signed code, preserve data and rol
     await until(async()=>(await l.call(0,'inbox')).messages.some((m:any)=>m.id===reply.id))
     await stop.one(11)
     await until(async()=>!(await l.call(0,'state')).members.find((m:any)=>m.id===l.ids[11]).online)
-    const deferred={scope:'direct',kind:'message',queue:true,to:[l.ids[11]],text:'Offline in rc.2'}
+    const deferred={scope:'direct',kind:'message',queue:true,to:[l.ids[11]],text:'Offline in '+next}
     await assert.rejects(l.call(0,'send',deferred))
     execFileSync(process.execPath,['v1/cli.ts','outbox',l.dirs[0],'on','--approve'])
     const queued=await l.call(0,'send',deferred)

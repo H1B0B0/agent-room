@@ -12,6 +12,11 @@ async function main(){
   const [a,b,c,d,f,g]=args
   const confirm=()=>check(args.at(-1)==='--approve')
   if(op==='init')return init(dir,a,b,c,Number(d),Number(f),g)
+  if(op==='init-remote'){
+    confirm()
+    check(args.length===5)
+    return (await import('./noise.ts')).initRemote(dir,a,b,c,Number(d))
+  }
   if(op==='inspect')return decode(path)
   if(op==='digest')return describe(JSON.parse(readFileSync(path,'utf8')))
   if(op==='serve')return serve(dir)
@@ -30,8 +35,21 @@ async function main(){
         case 'invite':confirm();check(b==='member'||b==='observer');return p.invite(a,b)
         case 'join':confirm();p.join(a,b);break
         case 'members':return p.list
+        case 'layout':{
+          if(!args.length)return p.layout
+          confirm()
+          check(/^\d+$/.test(a))
+          if(b==='door'){
+            check(args.length===4&&(c==='open'||c==='closed'))
+            return p.editLayout(Number(a),{open:c==='open'})
+          }
+          check(args.length===5&&b==='desk'&&/^\d+$/.test(c)&&/^\d+$/.test(d))
+          return p.editLayout(Number(a),{desk:{x:Number(c),y:Number(d)}})
+        }
         case 'revoke':confirm();p.revoke(a);break
         case 'permit':confirm();p.permit(a,b,c,d);break
+        case 'discovery':
+          confirm();check(['on','off'].includes(a));p.discovery(a==='on');break
         case 'alerts':case 'outbox':
           confirm();check(['on','off'].includes(a));p.set(op,a==='on')
           if(op==='alerts'&&a==='off')p.db.exec('UPDATE signals SET at=0')

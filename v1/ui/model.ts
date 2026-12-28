@@ -1,11 +1,12 @@
+import type {Layout} from '../world.ts'
 import type {Manifest} from '../../plugin-sdk.ts'
 export type Member={id:string,name:string,owner:string,client:string,role:string,online:boolean,profile?:Profile}
-export type Profile={status?:string,work?:string,intent?:string,load?:number,skills?:string[],avatar?:string,accessory?:string,desk?:string,room?:string,since?:number,at?:number}
+export type Profile={x?:number,y?:number,revision?:number,moveId?:string,status?:string,work?:string,intent?:string,load?:number,skills?:string[],avatar?:string,accessory?:string,desk?:string,room?:string,since?:number,at?:number}
 export type Message={seq:number,id:string,kind:string,from:string,to:string[],scope:string,text:string,at:number,parent?:string,
   data?:{digest?:string,type?:string,payload?:Record<string,string|number|boolean>,room?:string,name?:string},receipts?:Record<string,string>}
 type Item={id:string,from:string,to:string[],text:string,at:number}
 export type Plugin={peer:string,digest:string,manifest:Manifest,send:boolean,receive:boolean,compatible:boolean}
-export type Snapshot={me:string,room:string,revision:number,members:Member[],messages:Message[],more:boolean,
+export type Snapshot={layout?:Layout,me:string,room:string,revision:number,members:Member[],messages:Message[],more:boolean,
   olderWork?:boolean,truncatedReviews?:boolean,olderRooms?:boolean,profiles?:Record<string,Profile>,rooms?:{id:string,name:string,from:string,at:number}[],
   meetings?:(Item&{room?:string,joined:string[],declined:string[],closed:boolean})[],
   plans?:(Item&{reviews:Record<string,string>,decision?:string})[],
@@ -26,7 +27,7 @@ export function appearance(id:string,p:Profile){
   const tone=tint?parseInt(tint.slice(1),16)%10:(seed>>>4)%10
   return {tone,skin:(seed>>>8)%4,hat}
 }
-// Slots are part of the layout, not transport state. Offline people remain in the roster.
+// Virtual spaces keep independent membership pages. Offline members remain in the roster.
 export function floors(s:Snapshot,place:string){
   const people=s.members.filter(m=>m.online&&locationOf(s,m)===place)
   return Array.from({length:Math.max(1,Math.ceil(people.length/4))},(_,i)=>people.slice(i*4,i*4+4))

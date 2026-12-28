@@ -13,9 +13,9 @@ export function asset(path:string):Asset|undefined{
   if(!assets.size){
     add('/','./index.html','text/html; charset=utf-8')
     add('/loft.css','./loft.css','text/css; charset=utf-8')
-    for(const name of ['loft','wall'])add('/'+name+'.png','../../studio/src/'+name+'.png','image/png')
-    for(const name of ['main','model'])add('/v1/ui/'+name+'.ts','./'+name+'.ts','text/javascript; charset=utf-8')
-    for(const name of ['avatar','room-art'])add('/web/'+name+'.ts','../../web/'+name+'.ts','text/javascript; charset=utf-8')
+    add('/v1/world.ts','../world.ts','text/javascript; charset=utf-8')
+    add('/web/avatar.ts','../../web/avatar.ts','text/javascript; charset=utf-8')
+    for(const name of ['main','model','floor','isometric'])add('/v1/ui/'+name+'.ts','./'+name+'.ts','text/javascript; charset=utf-8')
   }
   return assets.get(path)
 }
