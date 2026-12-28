@@ -207,10 +207,11 @@ export function manage(args:string[],h:NativeHost){
   const [first,second,...flags]=args
   const legacy=args.length===1||args.length===2&&second==='--name'
   const op=legacy?'plan':first, raw=legacy?first:second
-  check(raw&&isAbsolute(raw)&&resolve(raw)===raw&&realpathSync(raw)===raw)
+  check(raw&&isAbsolute(raw)&&resolve(raw)===raw)
   const mutates=['install','start','stop','remove'].includes(op)
   check(mutates?flags.length===1&&flags[0]==='--approve':(op==='plan'||op==='status')&&!flags.length)
   const identity=localIdentity(raw).id
+  check(realpathSync(raw)===raw)
   let sid:string|undefined,exe=''
   const windowsHost=h.os==='win32'
   if(windowsHost){

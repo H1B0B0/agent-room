@@ -38,7 +38,8 @@ const script=String.raw`
 $ErrorActionPreference='Stop'
 $PSModuleAutoLoadingPreference='None'
 if ($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1) { exit 2 }
-$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+$sid=$identity.User.Value
 if (!$sid -or $sid -in @('S-1-5-18','S-1-5-19','S-1-5-20')) { exit 2 }
 function Assert-PrivateNode([string]$path,[bool]$folder,[bool]$root) {
   if ($folder) { $acl=[IO.Directory]::GetAccessControl($path) }
@@ -97,6 +98,7 @@ while ($null -ne ($line=[Console]::In.ReadLine())) {
   try {
     $items=$line.Split([char]124)
     if ($items.Length -lt 2 -or $items[0] -cnotin @('C','V','S')) { throw 'packet' }
+    if ($identity.Owner.Value -cne $sid) { throw 'token-owner' }
     $dir=Read-LocalName $items[1]
     Assert-LocalPath $dir ($items[0] -ceq 'C')
     for ($i=2;$i -lt $items.Length;$i++) {
@@ -113,8 +115,8 @@ while ($null -ne ($line=[Console]::In.ReadLine())) {
     [Console]::Out.WriteLine('OK')
   } catch {
     $reason=$_.Exception.Message
-    if ($reason -cnotin @('owner','inheritance','entries','mask','principal','flags','outside','volume','type','packet')) { $reason='system' }
-    if ($items[0] -ceq 'S') { [Console]::Out.WriteLine('NO '+$reason) }
+    if ($reason -cnotin @('token-owner','owner','inheritance','entries','mask','principal','flags','outside','volume','type','packet')) { $reason='system' }
+    if ($items[0] -cne 'V') { [Console]::Out.WriteLine('NO '+$reason) }
     else { [Console]::Out.WriteLine('NO') }
   }
   [Console]::Out.Flush()
@@ -147,7 +149,7 @@ function once(dir:string,files:string[],create:boolean){
     const {exe,args,options}=system()
     const reply=execFileSync(exe,args,{...options,timeout:15000,maxBuffer:256,
       input:create?line:'S'+line.slice(1),encoding:'utf8',stdio:['pipe','pipe','ignore']})
-    failure=/^NO (owner|inheritance|entries|mask|principal|flags|outside|volume|type|packet)\r?\n$/.exec(reply)?.[1]??'system'
+    failure=/^NO (token-owner|owner|inheritance|entries|mask|principal|flags|outside|volume|type|packet)\r?\n$/.exec(reply)?.[1]??'system'
     check(/^OK\r?\n$/.test(reply))
     failure='path'
     verify(paths)

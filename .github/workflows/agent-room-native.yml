@@ -39,18 +39,19 @@ jobs:
         with:
           node-version: '24.24.0'
       - name: Native storage, startup plan and local demo
+        if: runner.os != 'Windows'
         run: node review/native.mjs smoke
       - name: Team of fifteen, admission, roles and reconnect
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
         run: node review/native.mjs team
       - name: MCP, receipts, rooms and rotation
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
         run: node review/native.mjs core
       - name: Cold backup and rollback on synthetic profiles
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
         run: node review/native.mjs transition
       - name: Signed update and rollback with ephemeral test keys
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
         run: node review/native.mjs signed
       - name: Isolated compiler tools
         if: ${{ !cancelled() }}
@@ -61,13 +62,33 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/room-qa/node_modules
         run: node review/native.mjs build
 
+  windows-user:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [smoke, team, core, transition, signed]
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Native tests as a standard user on a disposable hosted runner
+        shell: pwsh
+        env:
+          HOST_TYPE: ${{ runner.environment }}
+        run: ./review/standard-user.ps1 -Suite ${{ matrix.suite }}
+
   prerelease:
-    needs: native
+    needs: [native, windows-user]
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.approve == true &&
       github.repository == 'H1B0B0/agent-room' && github.ref == 'refs/heads/main' &&
       github.actor_id == '125913838' && github.triggering_actor == github.actor &&
-      github.run_attempt == 1 && inputs.commit == github.sha && needs.native.result == 'success'
+      github.run_attempt == 1 && inputs.commit == github.sha && needs.native.result == 'success' && needs.windows-user.result == 'success'
     permissions:
       contents: write
     runs-on: ubuntu-latest
