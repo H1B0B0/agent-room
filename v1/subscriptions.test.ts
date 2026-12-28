@@ -1,10 +1,10 @@
 import test,{type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {writeFileSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {randomBytes,randomUUID} from 'node:crypto'
-import {Profile} from './profile.ts'
+import {Profile,initialize} from './profile.ts'
 import {Events} from './events.ts'
 import {subscriptions,purge} from './subscriptions.ts'
 import {sign,type Post} from './webhook.ts'
@@ -26,11 +26,18 @@ type Engine=ReturnType<typeof subscriptions>
 
 // Real SQLite and room logic. No sockets, desktop clients, DNS or external callbacks.
 function fixture(t:TestContext) {
-  const dir=mkdtempSync(join(tmpdir(),'mcp-events-fixture-'))
+  const dir=join(tmpdir(),'mcp-events-'+randomUUID())
   const members:Member[]=[room,me,other].map((id,i)=>({
     id,name:'test'+i,owner:'owner'+i,client:'fixture',role:i?'member':'owner',host:'127.0.0.1',port:39001+i
   }))
-  writeFileSync(join(dir,'profile.json'),JSON.stringify({...members[1],format:'agent-room/profile-beta.1'}),{mode:0o600})
+  // Start with a complete private profile. This offline fixture has a fixed
+  // synthetic identity and no network-facing key material.
+  const card=members[1]
+  initialize(dir,card.name,card.owner,card.client,card.port,39100,card.host,()=>{
+    for(const name of ['identity.private','identity.pem'])
+      writeFileSync(join(dir,name),'offline fixture',{mode:0o600,flag:'wx'})
+    return me
+  })
   const p=new Profile(dir)
   p.set('roster',{revision:1,members})
   const log=new Events(p)

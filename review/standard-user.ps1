@@ -14,7 +14,8 @@ if ($runner.Owner.Value -ne $runner.User.Value) {
 # in the parent process. No login service or job secrets are passed through.
 $user='ar'+[guid]::NewGuid().ToString('N').Substring(0,12)
 $secret=ConvertTo-SecureString ('Br7!'+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(36))) -AsPlainText -Force
-$node=(Get-Command node.exe -CommandType Application).Source
+$node=node -p 'process.execPath'
+if ($LASTEXITCODE -ne 0 -or (& $node --version) -ne 'v24.24.0') { throw 'Check setup-node version' }
 $base=Join-Path $env:RUNNER_TEMP $user
 $src=Join-Path $base 'src'
 $temp=Join-Path $base 'tmp'
@@ -36,6 +37,7 @@ try {
     tar.exe -xf "$base/source.tar" -C $src
     if ($LASTEXITCODE) { throw 'Extraction failed' }
     Copy-Item -LiteralPath $node -Destination "$base/node.exe"
+    if ((Get-FileHash -LiteralPath $node).Hash -ne (Get-FileHash -LiteralPath "$base/node.exe").Hash) { throw 'Unexpected Node binary' }
     $info=[Diagnostics.ProcessStartInfo]::new("$base/node.exe","review/native.mjs $Suite")
     $info.WorkingDirectory=$src
     $info.UserName=$user

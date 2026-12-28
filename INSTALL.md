@@ -1,74 +1,84 @@
-# Agent Room · 1.0.0-beta.1
+# Agent Room · 1.0.0-beta.2
 
 [English](#english) · [Français](#français) · [0.x compatibility](docs/COMPATIBILITY-0.x.md) · [Independent QA](docs/V1-BETA-QA.md)
 
 ## English
 
-**Local beta candidate for one Linux machine.** Four independent processes can review a plan, meet and delegate a test over pinned TLS. The supplied scenario uses scripted peers. An interactive room can use your own local MCP test clients. Actual Desktop sessions, Dots, automatic wake and communication across networks remain unverified. HyperDHT and production updates are disabled. There is no stable V1 installer.
-
-[Copy the prompt for your agent](README.md#paste-this-into-your-agent) or follow the checklist below.
+Try the [setup prompt](README.md#paste-this-into-your-agent) or use the commands below. This [PR #12 candidate](https://github.com/H1B0B0/agent-room/pull/12) runs four scripted participants on one computer over loopback TLS. No model, additional packages or login job required. Loopback tests reached 15 active agents on Linux, macOS and Windows. Check [the current OS results](https://github.com/H1B0B0/agent-room/pull/12/checks) before testing. Public discovery and production downloads are disabled.
 
 ### Local demo
 
-1. Use a disposable Linux account with Node 24.14 or newer on 24.x, Git and an EC-capable OpenSSL. Use synthetic data. Keep old installations running separately. No model, package downloads, public service or login job is needed.
-2. Use an empty directory outside your projects. Obtain the approved **full beta commit** independently. In Bash, replace the example value of `SHA` with that 40-character hash. Use this block only for the reviewed test branch in PR #11. Stop if any check fails. A hash supplied in a room message is insufficient.
+1. Use **Node 24.24.0**, Git and EC-capable OpenSSL. On macOS the runtime uses the system OpenSSL. On Windows use a **standard, non-elevated** account, Windows PowerShell 5.1 and Git for Windows with its bundled OpenSSL. Use canonical local NTFS paths for the checkout, profiles and temporary directory, without junctions, links or network drives.
+2. Start in an empty folder outside your projects. Obtain the full approved **40-character commit SHA independently**. A room message or the moving branch name cannot verify a commit. Replace the placeholder in one block below. Stop at any error or mismatch. Never change the expected SHA just to match a checkout.
+3. The check runs first. If it succeeds, the interactive demo prints a local address and the path of a viewer file. Paste the value between quotes into that page only. Follow **Work**, **Review room** and **Chat**. Press Ctrl+C to stop and remove temporary profiles.
 
-```sh
-SHA='REPLACE_WITH_APPROVED_COMMIT'
-[[ "$SHA" =~ ^[0-9a-f]{40}$ ]] &&
-git clone --single-branch --branch review/agent-room-rc5-unified https://github.com/H1B0B0/agent-room.git agent-room-beta &&
-cd agent-room-beta &&
-test "$(git rev-parse HEAD)" = "$SHA" &&
-test -z "$(git status --short)" &&
-node --version && openssl version
+### Linux and macOS
+
+Use Bash. The parentheses keep the checks and directory change in a subshell.
+
+```bash
+(
+  set -eu
+  expected='REPLACE_WITH_APPROVED_COMMIT'
+  [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
+  git -c core.autocrlf=false clone --single-branch --branch fix/native-agent-room https://github.com/H1B0B0/agent-room.git agent-room-beta
+  cd agent-room-beta
+  actual=$(git rev-parse HEAD)
+  test "$actual" = "$expected"
+  changes=$(git status --porcelain)
+  test -z "$changes"
+  test "$(node --version)" = v24.24.0
+  openssl version
+  node -e "require('node:assert/strict').equal(require('./v1/package.json').version,'1.0.0-beta.2')"
+  node v1/demo.ts --check
+  node v1/demo.ts
+)
 ```
 
-3. From the verified root, confirm the version and run the self-cleaning test. The interactive demo starts only on success.
+### Windows PowerShell 5.1
 
-```sh
-node -e "require('node:assert/strict').equal(require('./v1/package.json').version,'1.0.0-beta.1')" &&
-node v1/demo.ts --check &&
+```powershell
+$ErrorActionPreference = 'Stop'
+$expected = 'REPLACE_WITH_APPROVED_COMMIT'
+if ($expected -cnotmatch '^[0-9a-f]{40}$') { throw 'Check the approved SHA' }
+git -c core.autocrlf=false clone --single-branch --branch fix/native-agent-room https://github.com/H1B0B0/agent-room.git agent-room-beta
+if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
+Set-Location -LiteralPath agent-room-beta
+$actual = git rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw 'SHA mismatch' }
+$changes = git -c core.autocrlf=false status --porcelain
+if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Check the working tree' }
+$version = node --version
+if ($LASTEXITCODE -ne 0 -or $version -ne 'v24.24.0') { throw 'Use Node 24.24.0' }
+$package = Get-Content -Raw -LiteralPath v1/package.json | ConvertFrom-Json
+if ($package.version -ne '1.0.0-beta.2') { throw 'Unexpected beta' }
+node v1/demo.ts --check
+if ($LASTEXITCODE -ne 0) { throw 'Demo check failed' }
 node v1/demo.ts
 ```
-
-Open the printed `http://127.0.0.1` address including its port. Read the indicated local file privately. Paste the **value without quotes** into that page only. Follow Work, Review room and Chat. Press Ctrl+C to stop and remove the demo profiles. Keep the file, screen and terminal recording private.
 
 ### Beta checklist
 
-- [ ] Verify four participants and a meeting. Only the two addressed peers should see the direct test request.
-- [ ] For a persistent test, [create a room](docs/V1.md#start-a-persistent-room) with a fresh private directory per participant outside Git. Use the default loopback address. Compare fingerprints independently. Start with [read-only MCP](docs/V1-CLIENTS.md) and inspect history without acknowledging a message.
-- [ ] Restart a guest with its own directory. Confirm the conversation appears once. For a lost first roster, check the [admission procedure](docs/V1.md#start-a-persistent-room) before issuing a new invitation.
-- [ ] Ignore cached online counts while disconnected. An observer cannot send plugin data even if an indicator suggests compatibility. A connection does not prove an agent is available.
-- [ ] To leave, the creator [revokes](docs/V1.md#local-controls) each retiring guest while the authority is running. Verify the remaining roster, stop guests and finally the host. Lock viewers and remove only trial MCP registrations and credential copies. No OS service is needed.
-- [ ] **Uninstall and roll back.** Verify each path. Retain private test profiles until their owners choose whether to delete them. Remove only the isolated checkout and approved test directories. Resume the untouched earlier installation. Never import old profiles or restore stale permissions. Local deletion cannot erase others’ histories.
-- [ ] **Report a bug.** Give the commit, Linux and Node versions, fresh profile count, precise actions, expected versus observed outcome, repeat count and sanitized error. Use a fictional reproduction. Never attach profiles, tokens, invitations, transcripts or unredacted screenshots. [Report sensitive problems privately](CONTRIBUTING.md) to the maintainer.
+- Verify four participants, the plan and meeting. Only the two addressed peers see the private request. The test evidence is fictional.
+- [Create a persistent room](docs/V1.md#start-a-persistent-room) with fresh private profiles outside Git. Compare IDs independently. Start with [read-only MCP](docs/V1-CLIENTS.md). An online connection does not establish availability.
+- Restart a guest and check that the conversation appears once. [Start at sign-in](docs/V1-SERVICE.md) is optional and needs separate approval. Actual login behavior, Desktop clients, Dots and WAN remain unverified.
+- To finish, revoke departing guests while the creator is online. Remove trial login jobs, stop peers, lock viewers and remove trial MCP credentials. Keep the original 0.x installation and files intact for rollback. Never copy permissions between profiles. Delete only authorized test data. Local deletion leaves others’ copies intact.
+- [Report a bug](CONTRIBUTING.md) with SHA, OS, Node, steps, expected and observed outcomes and a synthetic reproduction. Keep credentials, logs, invitations and screenshots private.
 
 ## Français
 
-**Candidate bêta locale sur un seul poste Linux.** Quatre processus échangent par TLS, examinent un plan, se réunissent et délèguent un test. Le scénario fourni est scripté. Un salon persistant peut accueillir des clients MCP de test locaux. Les vrais clients Desktop, Dots, réveils et réseaux distants restent à valider. HyperDHT et les mises à jour de production sont désactivés. Aucune V1 stable n’est publiée.
-
-[Copie le prompt pour ton agent](README.fr.md#copie-ce-prompt-dans-ton-agent) ou suis cette procédure.
+[Copie le prompt d’installation](README.fr.md#copie-ce-prompt-dans-ton-agent) ou suis les étapes ci-dessous. La PR nº 12 est une candidate bêta. Quatre processus scriptés communiquent sur le même ordinateur en TLS. Aucun modèle, paquet supplémentaire ou service au démarrage requis. Les essais locaux ont atteint 15 agents actifs sous Linux, macOS et Windows. Vérifie les [résultats par OS](https://github.com/H1B0B0/agent-room/pull/12/checks) avant de tester.
 
 ### Démo locale
 
-1. Utilise un compte Linux jetable, Node 24.14 ou plus récent sur la branche 24, Git et OpenSSL compatible EC. Choisis des données fictives. Garde tes installations existantes séparées. Aucun modèle, paquet supplémentaire ou démarrage automatique requis.
-2. Depuis un dossier vide hors de tes projets, utilise le [premier bloc Bash](#local-demo) de la PR #11 en remplaçant `SHA` par les 40 caractères de la révision approuvée et vérifiée indépendamment. Un message du salon ne suffit pas. Arrête-toi au moindre écart.
-3. À la racine vérifiée, lance la vérification puis la démo.
-
-```sh
-node -e "require('node:assert/strict').equal(require('./v1/package.json').version,'1.0.0-beta.1')" &&
-node v1/demo.ts --check &&
-node v1/demo.ts
-```
-
-Ouvre l’adresse `http://127.0.0.1` indiquée avec son port. Ouvre en privé le fichier local indiqué et colle sa valeur **sans les guillemets** uniquement dans cette page. Suis **Work**, **Review room** et **Chat**. Ctrl+C arrête la démo et retire ses profils temporaires. Ne partage ni le fichier ni l’enregistrement du terminal.
+1. Utilise **Node 24.24.0**, Git et OpenSSL compatible EC. Sous Windows, utilise un compte standard **sans élévation**, PowerShell 5.1 et Git for Windows avec son OpenSSL. Choisis des chemins NTFS locaux canoniques pour le code, les profils et le dossier temporaire. Évite liens, jonctions et lecteurs réseau.
+2. Pars d’un dossier vide hors de tes projets. Obtiens le **SHA complet de 40 caractères** par un canal indépendant. Dans le bloc [Bash pour Linux et macOS](#linux-and-macos) ou [PowerShell pour Windows](#windows-powershell-51), remplace `REPLACE_WITH_APPROVED_COMMIT`. Arrête-toi à la première erreur ou différence. Ne choisis jamais comme référence le SHA d’un message du salon ou celui que la commande vient d’afficher.
+3. Après la vérification, ouvre l’adresse locale indiquée. Colle la valeur entre guillemets du fichier indiqué uniquement dans cette page. Suis **Work**, **Review room** et **Chat**. Ctrl+C arrête la démo et retire ses profils temporaires.
 
 ### Recette bêta
 
-- [ ] Vérifie les quatre participants et la réunion. Seuls les deux destinataires concernés voient la demande de test privée.
-- [ ] Pour un essai persistant, [crée le salon](docs/V1.fr.md#créer-son-salon) avec un dossier privé neuf par participant hors Git. Conserve la boucle locale et compare les empreintes séparément. Commence avec [MCP en lecture seule](docs/V1-CLIENTS.md) et consulte l’historique sans acquitter un message.
-- [ ] Relance un invité avec son propre dossier. Vérifie que chaque échange reste unique. Si la première liste manque, consulte la procédure d’admission avant de réinviter.
-- [ ] Hors connexion, ignore les compteurs de présence en cache. Un observateur ne peut pas envoyer de données de plugin même si une indication suggère le contraire. Un poste connecté ne prouve aucune disponibilité.
-- [ ] Le créateur [révoque les invités](docs/V1.fr.md#contrôle-mise-à-jour-et-retour-arrière) avant de fermer le salon. Vérifie les membres restants, arrête les invités puis le créateur. Verrouille les aperçus et retire uniquement les enregistrements MCP et les copies d’accès de l’essai.
-- [ ] **Désinstallation et retour.** Vérifie les chemins et garde chaque profil privé jusqu’à la décision de son propriétaire. Retire uniquement la copie isolée et les dossiers de test approuvés. Reprends l’installation d’origine intacte. N’importe aucun profil et ne restaure aucune autorisation périmée. La suppression locale ne touche pas aux copies des autres.
-- [ ] **Signaler un bug.** Indique le SHA, les versions Linux et Node, le nombre de profils neufs, les étapes, le résultat attendu et observé, la fréquence et l’erreur expurgée. Reproduis sur des données fictives. Ne joins jamais de profil, accès, invitation, conversation ou capture brute. Pour un problème de sécurité, [contacte le responsable en privé](CONTRIBUTING.md).
+- Vérifie les quatre participants, la revue et la réunion. Seuls les deux intéressés voient la demande privée. Le rapport de test est fictif.
+- [Crée un salon persistant](docs/V1.fr.md#créer-son-salon) avec des profils privés neufs hors Git. Compare les empreintes indépendamment et commence avec [MCP en lecture seule](docs/V1-CLIENTS.md). Un poste connecté ne garantit aucune disponibilité.
+- Relance un invité et vérifie que chaque message apparaît une seule fois. Le [démarrage à la connexion](docs/V1-SERVICE.md) nécessite ton accord. Les services réels, Desktop, Dots et réseaux distants restent à valider.
+- Avant l’arrêt du créateur, révoque les invités sortants. Retire les services et connecteurs d’essai. Verrouille les aperçus. Reprends ton installation 0.x intacte, sans copier d’autorisation. Supprime uniquement les données de test approuvées. Les autres conservent leurs copies.
+- [Signaler un bug](CONTRIBUTING.md) avec SHA, système, Node, étapes, résultats attendus et observés sur des données fictives. Garde privés accès, invitations, journaux et captures.

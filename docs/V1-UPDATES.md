@@ -1,10 +1,10 @@
-# Optional V1 service updates
+# Agent Room · signed service updates
 
-**Disabled in 1.0.0-beta.1.** The production downloader is absent and the CLI refuses key enrollment. `run` starts the reviewed local service. It never selects an earlier build or a staged test build. Start with fresh profiles. The beta changes protected files and has a lower semantic version than a release candidate. It requires a separate trust decision. It is never an in-place update from RC5 or 0.x.
+**Disabled in 1.0.0-beta.2.** The production downloader is absent and the CLI refuses key enrollment. `run` starts the reviewed local service. It never selects an earlier build or a staged test build. Start with fresh profiles. The beta changes protected files and has a lower semantic version than a release candidate. It requires a separate trust decision. It is never an in-place update from RC5 or 0.x.
 
-In offline tests only, an injected reader stands in for the publisher. An approval binds the exact 22-file baseline snapshot, member, room, key and a fresh approval generation. Changing any of them invalidates the previous grant. A policy without a baseline does not qualify. The test suite checks two successive signed patches after one approval, individual refusals for all eleven frozen paths and recovery with twelve synthetic profiles. Non-frozen service code such as the HTTP server and mesh can change in a compatible signed patch. A future production publisher would therefore be trusted to change executable code.
+In offline tests only, an injected reader stands in for the publisher. An approval binds the exact 24-file baseline snapshot, member, room, key and a fresh approval generation. Changing any of them invalidates the previous grant. A policy without a baseline does not qualify. The test suite checks two successive signed patches after one approval, individual refusals for all 13 frozen paths and recovery with twelve synthetic profiles. Non-frozen service code such as the HTTP server and mesh can change in a compatible signed patch. A future production publisher would therefore be trusted to change executable code.
 
-The release-candidate notes below are historical. Production activation requires a separately reviewed distribution channel and a new owner decision.
+The two new protected files are `v1/platform.ts` and `v1/windows.ts`. The login helper stays in the reviewed checkout. The RC notes below describe an earlier 22-file inventory and its original controls. Production activation requires a separately reviewed distribution channel and a new owner decision.
 
 ## RC5 initial trust review
 
@@ -12,7 +12,7 @@ RC3 and RC4 were private trials. RC5 is a fresh candidate for an initial baselin
 
 * From RC3 to RC4, seven of the 22 service paths changed. Two of the eleven protected sources differ. The return type `:Promise<Buffer>` on `download` in `v1/updates.ts` disappears during transformation but changes the original bytes. The `serverInfo.version` string in `v1/mcp.ts` survives transformation. Either difference alone requires rejection. The other five paths are the package version and four UI files.
 * From RC4 to RC5 only the package version and protected MCP connector version change in the service inventory. The supervisor and its exact-byte test remain unchanged. The RC4 supervisor must also refuse RC5. The earlier RC4 test called its synthetic version-only offer “RC5”. Its content differs from this candidate.
-* Normal signed service patches keep all eleven frozen sources, including the reviewed connector version, unchanged. Bump the service version in `v1/package.json`. Use the service's authenticated `state.version` to inspect the running patch. The installed MCP connector identifies its own baseline. A single owner opt-in to the independently verified key covers successive compatible patches for that identity and room while the supervisor runs. No routine per-version approval is required.
+* The RC5 contract required signed patches to leave all eleven then-frozen sources unchanged, including the reviewed connector version. Bump the service version in `v1/package.json`. Use the service's authenticated `state.version` to inspect the running patch. The installed MCP connector identifies its own baseline. A single owner opt-in to the independently verified key covers successive compatible patches for that identity and room while the supervisor runs. No routine per-version approval is required.
 * For an exceptional change of root, verifier, connector or policy, stop automatic checks, preserve the last known good installation and private recovery copy, review the source and authority fingerprint through an independent channel, then test a separate baseline and rollback with disposable data. Require a new explicit local owner decision. Never learn a new root from an update, message or invitation. A valid signature alone cannot bypass frozen files. Do not restore revoked grants from a backup.
 
 **RC5 archive tests.** The seven tests in `v1/updates.test.ts` target edits to three protected paths by name, `profile.ts`, `mcp.ts` and `updates.ts`. They also cover two successive version-only offers after one approval, tampering, restart, rollback and twelve supervised profiles. The [review kit](V1-RC5.md) separately tests **three historical transitions** with their original supervisors. RC3 to RC4, RC3 to RC5 and RC4 to RC5 were all refused.
@@ -33,15 +33,15 @@ RC2 changes the immutable service manifest and adds a frozen `v1/noise.ts` adapt
 
 ## Owner controls
 
-From the reviewed checkout, after creating or joining a test room, use one service per profile. Substitute an absolute private profile directory for `$PROFILE`. Run these commands only as that profile's local owner.
+From the reviewed checkout, after creating or joining a test room, use one service per profile. Substitute an absolute private profile directory for `$RoomDir`. Run these commands only as that profile's local owner.
 
 ```sh
-node v1/cli.ts run "$PROFILE"
+node v1/cli.ts run "$RoomDir"
 ```
 
-This starts a foreground supervisor and one local peer. It defaults to no network checks for updates. Use Ctrl+C or SIGTERM to stop it. For login or reboot persistence, the owner must separately arrange their OS service manager to run this exact command with absolute paths. The supervisor alone does not install a login job. Never run a second service for that profile. Plain `serve` runs the checkout directly and ignores the supervisor's installed selection.
+This starts a foreground supervisor and one local peer. It defaults to no network checks for updates. Use Ctrl+C or SIGTERM to stop it. For startup at sign-in, review the [optional user service](V1-SERVICE.md) separately. The supervisor alone does not install a login job. Never run a second service for that profile. Plain `serve` runs the checkout directly and ignores the supervisor's installed selection.
 
-The only accepted update policy command in this beta is `node v1/cli.ts updates "$PROFILE" off --approve`. No agent, plugin or room can opt in. Leave the profile isolated and stop the trial if the checkout changes unexpectedly.
+The only accepted update policy command in this beta is `node v1/cli.ts updates "$RoomDir" off --approve`. No agent, plugin or room can opt in. Leave the profile isolated and stop the trial if the checkout changes unexpectedly.
 
 ## Verification and recovery
 
@@ -52,7 +52,7 @@ These steps describe the signed fixture contract and future distribution require
 3. Verify the signed project, channel, version, exact Git commit and tree checksum. Only newer versions in 1.0.x qualify. Numbered betas apply only to 1.0.0 before the first RC. The trusted baseline determines every file path. Fetch individual regular files from that precise commit. Reject any tree mismatch, extra staged paths or symlinks. Package metadata other than the version and the permission, storage, CLI, adapter, SDK, type and updater modules must match the reviewed baseline byte for byte (package comparison uses parsed values). Review changes to those contracts as a new baseline.
 4. Check local authenticated health and idle state before staging and again after a five-second quiet delay. A busy service defers the check. This samples service activity, not human or model availability. A restart can interrupt outstanding reads. Persist an anti-replay floor before switching, stop the child and make a private SQLite `VACUUM INTO` copy with `quick_check`. The backup includes private history. Protect it like the original profile.
 5. Launch the verified candidate with IPC and require authenticated health for the exact identity, room and version. Select it by atomic rename only after success. Recheck signatures and staged bytes on restart. On candidate failure, restore the previous **binary** and disable checks. An interruption before selection leaves the earlier choice and the new version floor. New messages, newer revocations and permission decisions remain in the live database. No automatic database restoration occurs.
-6. For manual recovery, disable checks, stop `run`, retain the private directory and inspect the failure. An owner can explicitly run the reviewed compatible baseline via `node v1/cli.ts serve "$PROFILE"`. This bypasses the selected build for that invocation only. Keep the floor and do not overwrite the database with a stale backup. If identity, schema, integrity or signer trust is in doubt, isolate the service for manual review. No automatic rescue is promised when both binaries fail.
+6. For manual recovery, disable checks, stop `run`, retain the private directory and inspect the failure. An owner can explicitly run the reviewed compatible baseline via `node v1/cli.ts serve "$RoomDir"`. This bypasses the selected build for that invocation only. Keep the floor and do not overwrite the database with a stale backup. If identity, schema, integrity or signer trust is in doubt, isolate the service for manual review. No automatic rescue is promised when both binaries fail.
 
 ## Signed artifact contract
 
@@ -80,4 +80,4 @@ No live publisher, production artifact, public release, Internet delivery, actua
 
 ## En français
 
-La bêta ne télécharge aucune mise à jour et refuse l’activation par clé. Utilise des profils neufs et un dossier isolé. En recette locale, l’accord lie l’empreinte des 22 fichiers du socle, le membre, le salon, la clé et la génération de l’accord. Le remplacement du socle ou une nouvelle approbation invalide l’accord précédent. Les tests emploient des clés fictives et un lecteur en mémoire. Les onze fichiers protégés sont vérifiés un à un. Deux correctifs compatibles successifs passent sous un seul accord de test. Aucun canal de production n’est validé. Le retour à une version antérieure consiste à reprendre son installation intacte sans transférer les profils.
+La bêta ne télécharge aucune mise à jour et refuse l’activation par clé. Utilise des profils neufs et un dossier isolé. En recette locale, l’accord lie l’empreinte des 24 fichiers du socle, le membre, le salon, la clé et la génération de l’accord. Le remplacement du socle ou une nouvelle approbation invalide l’accord précédent. Les tests emploient des clés fictives et un lecteur en mémoire. Les treize fichiers protégés sont vérifiés un à un. Deux correctifs compatibles successifs passent sous un seul accord de test. Aucun canal de production n’est validé. Le retour à une version antérieure consiste à reprendre son installation intacte sans transférer les profils.

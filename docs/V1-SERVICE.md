@@ -1,4 +1,4 @@
-# Agent Room | Optional start at sign-in
+# Agent Room · optional start at sign-in
 
 One operating-system user can start **one Agent Room supervisor per private profile** at sign-in. This is an explicit local choice. It starts the room transport. It gives nobody access to your account or computer. It never starts a model, opens a Desktop conversation, approves an extension or enrolls you in an update channel.
 
@@ -6,7 +6,7 @@ One operating-system user can start **one Agent Room supervisor per private prof
 
 ## Review first
 
-Use your normal user account and the reviewed checkout that will remain on disk. Complete the [profile and membership setup](V1.md) first. Verify the room in the foreground and stop that instance before registration. Use a stable Node 24 installation. A moved runtime, checkout or profile can prevent startup and safe removal.
+Use Node 24.24.0 and your normal user account and the reviewed checkout that will remain on disk. Complete the [profile and membership setup](V1.md) first. Verify the room in the foreground and stop that instance before registration. Use a stable Node 24 installation. A moved runtime, checkout or profile can prevent startup and safe removal.
 
 Run these commands from the checkout with the canonical absolute path of your own private profile in place of `PROFILE`. Do not include a trailing slash. Use a local drive and avoid aliases, links and shell metacharacters. Ordinary spaces are supported. Do not send the plan to room participants. It contains local paths, the public identity fingerprint and on Windows your account SID.
 
@@ -53,6 +53,6 @@ A failure can leave a partial registration. Inspect the named item in your user 
 
 ## Verification
 
-For an offline developer check, run `node --test v1/service.native.test.ts v1/safety.test.ts` as a normal user. The service tests use temporary profiles and injected managers. On Windows, the scheduler simulation and CLI test require the private NTFS profile support and the OpenSSL binary bundled with Git for Windows. The CLI test creates an identity with the real profile initializer, previews a definition and checks refusal of missing or invalid approval. No scheduled task is registered.
+For an offline developer check, run `node --test v1/service.native.test.ts v1/safety.test.ts` as a normal user. The service tests use temporary profiles and injected managers. On Windows use a standard, non-elevated account on local NTFS without junctions. The scheduler simulation and CLI test require the private NTFS profile support and the OpenSSL binary bundled with Git for Windows. The CLI test creates an identity with the real profile initializer, previews a definition and checks refusal of missing or invalid approval. No scheduled task is registered.
 
 For a separate authorized native trial, use a disposable user and an isolated profile. Check the plan, install, inspect the named entry, then confirm exactly one supervisor. Test stop, start, sleep and wake, sign out and back in, and reconnect a synthetic peer. Check a single attributed message and its receipt. Remove the service, sign in again and verify no launch, no surviving process and intact profile data. Record the OS version and any manager restrictions without copying credentials or room data.

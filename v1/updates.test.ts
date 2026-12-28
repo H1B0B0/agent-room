@@ -9,7 +9,7 @@ import {pathToFileURL} from 'node:url'
 import {DatabaseSync} from 'node:sqlite'
 import {once} from 'node:events'
 import {describe} from '../plugin-sdk.ts'
-import {execFileSync,spawn} from 'node:child_process'
+import {execFileSync,fork,spawn} from 'node:child_process'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {lab,until} from './harness.ts'
 import {configure,releaseFiles,signedText,snapshot,supervise,validate} from './updates.ts'
@@ -275,6 +275,53 @@ test('V1 one owner approval installs two successive signed patches for the same 
   await assert.rejects(other.supervise(dir,{read:first.read}),/V1 service update refused/)
 })
 
+// A separate event loop per supervisor keeps synchronous platform checks
+// from delaying another supervisor's child IPC. Boot at most two at a time.
+async function independentSupervisors(dirs:string[],read:(url:string)=>Promise<Buffer>){
+  function launch(dir:string){
+    const child=fork(new URL('./update-worker.test-support.ts',import.meta.url),[dir],{
+      execArgv:[],serialization:'advanced',stdio:['ignore','ignore','inherit','ipc']
+    })
+    const exit=once(child,'exit').then(([code])=>code,()=>-1)
+    let replay=false,parked=false,unexpectedArtifact=false
+    child.on('message',async (url:string)=>{
+      const installed=existsSync(join(dir,'service-updates','selection.json'))&&choice(dir).result==='installed'
+      if(installed){
+        if(!url.endsWith('/updates/v1.json'))unexpectedArtifact=true
+        // Re-offer once. The next manifest read proves that attempt finished.
+        // Park it until disconnect rather than hot-looping ACL checks in 12 processes.
+        if(replay){parked=true;return}
+        replay=true
+      }
+      const data=await read(url).catch(()=>false)
+      if(child.connected)child.send(data,()=>{})
+    })
+    return {child,exit,ready:()=>parked,replayed:()=>unexpectedArtifact}
+  }
+  const workers:ReturnType<typeof launch>[]=[]
+  const one=async(i:number)=>{
+    const {child,exit}=workers[i]
+    if(child.connected)child.disconnect()
+    return exit
+  }
+  const stop=async()=>{
+    const codes=await Promise.all(workers.map((_,i)=>one(i)))
+    assert(codes.every(c=>c===0),'A test supervisor failed')
+  }
+  stop.one=async(i:number)=>assert.equal(await one(i),0)
+  try{
+    for(let i=0;i<dirs.length;i+=2){
+      const batch=dirs.slice(i,i+2).map(launch)
+      workers.push(...batch)
+      await until(async()=>batch.every(w=>w.ready()),process.platform==='win32'?90000:30000)
+    }
+    assert(!workers.some(w=>w.replayed()),'Replayed release requested another artifact')
+    assert(workers.every(w=>w.child.connected))
+    assert.equal(new Set(workers.map(w=>w.child.pid)).size,dirs.length)
+    return stop
+  }catch(error){await stop();throw error}
+}
+
 test('V1 twelve independent supervisors stage signed code, preserve data and roll back tampered selection',{...support,timeout:process.platform==='win32'?600000:90000},async t=>{
   const {key,release}=publisher(t),l=await lab(t,12)
   const msg=await l.call(0,'send',{scope:'direct',kind:'question',to:[l.ids[9]],text:'Before hot switch'})
@@ -292,7 +339,7 @@ test('V1 twelve independent supervisors stage signed code, preserve data and rol
   const feed=release()
   for(const dir of l.dirs)configure(dir,key,{read:feed.read})
   let outage=true
-  const stop=superviseAll(l.dirs,async url=>{
+  const stop=await independentSupervisors(l.dirs,async url=>{
     if(outage){outage=false;throw Error('Synthetic outage')}
     return feed.read(url)
   })
