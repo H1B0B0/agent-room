@@ -141,9 +141,17 @@ jobs:
           archive AGENT_ROOM_V070 0.7.0 032c1e0be5292859e17525b825078851fe3ef3a0
           archive AGENT_ROOM_V080 0.8.0 1f93e5ebdc843404b85a32913561ecf0047a0f0c
           archive AGENT_ROOM_V082 0.8.2 b2d246b5924396cc6b145115c029c25291f69a7a
+          # The runner's preinstalled Node may be world-writable. One historical
+          # test binds process.execPath as a trusted local notification target.
+          # Use an owner-only copy of the exact binary. Never alter runner ACLs.
+          tool="$(node -p process.execPath)"
+          install -m 700 "$tool" "$RUNNER_TEMP/room-test-node"
+          cmp "$tool" "$RUNNER_TEMP/room-test-node"
+          test "$(stat -c %a "$RUNNER_TEMP/room-test-node")" = 700
+          test "$("$RUNNER_TEMP/room-test-node" -v)" = v24.24.0
           result="$RUNNER_TEMP/history.log"
           rc=0
-          node --test --test-concurrency=1 test/*.test.js > "$result" 2>&1 || rc=$?
+          "$RUNNER_TEMP/room-test-node" --test --test-concurrency=1 test/*.test.js > "$result" 2>&1 || rc=$?
           grep -E '^(ℹ |[✔✖﹣] )' "$result" | cut -c1-200 || true
           test "$rc" = 0
           grep -q '^ℹ pass 77$' "$result"
