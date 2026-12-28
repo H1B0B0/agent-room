@@ -179,3 +179,89 @@ test('viewer authentication, origin, token isolation, no reads or leakage into s
   assert.equal((await view(key)).status,401)
   assert.equal((await view(read(dirs[1],'viewer.private'))).status,200)
 })
+
+test('TLS admission survives a lost first roster, expiry and a restart without re-enrolling or changing role',options,async t=>{
+  const {mesh}=await import('./mesh.ts')
+  const root=mkdtempSync(join(tmpdir(),'room-admission-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const [p,q,r,s]=await ports(4),a=join(root,'host'),b=join(root,'guest')
+  const owner=JSON.parse(cli('init',a,'Host','Sam','MCP',String(p),String(q)))
+  const guest=JSON.parse(cli('init',b,'Guest','Alex','MCP',String(r),String(s)))
+  cli('create',a,'--approve')
+  const card=cli('card',b)
+  const ticket=cli('invite',a,card,'observer','--approve')
+  cli('join',b,ticket,owner.id,'--approve')
+  const first=decode(ticket)
+  for(const change of [{guest:{...first.guest,role:'member'}},{host:{...first.host,port:r}}]){
+    assert.throws(()=>cli('join',b,encode({...first,...change}),owner.id,'--approve'))
+  }
+  // Reproduce the durable state at the exact crash boundary, before the
+  // first sync reaches the guest. No timing-dependent socket interruption.
+  const host=new Profile(a),waiting=new Profile(b)
+  try{
+    const renewed=cli('invite',a,card,'observer','--approve')
+    assert.throws(()=>host.admit(guest.id,first.code))
+    cli('join',b,renewed,owner.id,'--approve')
+    const current=decode(renewed)
+    host.admit(guest.id,current.code)
+    assert.equal(host.get('ticket:'+guest.id,null),null)
+    assert.equal(waiting.list.revision,1)
+    waiting.set('invite',{...current,expires:1})
+  }finally{host.close();waiting.close()}
+  const accepted=new Profile(a),pending=new Profile(b)
+  const ownerEvents=new Events(accepted),guestEvents=new Events(pending)
+  const hostNet=await mesh(ownerEvents)
+  try{
+    const guestNet=await mesh(guestEvents)
+    try{
+      await until(async()=>ownerEvents.online(guest.id)&&guestEvents.online(owner.id))
+      assert.equal(pending.ticket,null)
+      assert.equal(pending.me.id,guest.id)
+      assert.deepEqual(pending.list,accepted.list)
+      assert.equal(accepted.list.revision,2)
+      assert.equal(accepted.list.members[1].role,'observer')
+      assert.throws(()=>guestEvents.send({kind:'message',scope:'room',text:'denied'}))
+      assert.throws(()=>cli('join',b,ticket,owner.id,'--approve'))
+      cli('revoke',a,guest.id,'--approve')
+      await until(async()=>!guestEvents.online(owner.id))
+      assert.throws(()=>accepted.admit(guest.id,first.code))
+      assert.throws(()=>cli('invite',a,card,'observer','--approve'))
+      assert.equal(accepted.list.members.length,1)
+    }finally{await guestNet.close()}
+  }finally{await hostNet.close();pending.close();accepted.close()}
+})
+
+test('beta refuses unmarked profiles before touching the database or changing credentials',options,async t=>{
+  const {writeFileSync,readdirSync}=await import('node:fs')
+  const root=mkdtempSync(join(tmpdir(),'beta-profile-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const card={id:'1'.repeat(64),name:'Previous',owner:'Sam',client:'MCP',role:'member',port:37101,host:'127.0.0.1'}
+  const profile=JSON.stringify(card)
+  writeFileSync(join(root,'profile.json'),profile,{mode:0o600})
+  writeFileSync(join(root,'room.sqlite'),'preserved',{mode:0o600})
+  assert.throws(()=>new Profile(root))
+  for(const cmd of ['run','serve','rotate','create','revoke','updates'])assert.throws(()=>cli(cmd,root,'off','--approve'))
+  assert.equal(readFileSync(join(root,'profile.json'),'utf8'),profile)
+  assert.equal(readFileSync(join(root,'room.sqlite'),'utf8'),'preserved')
+  assert.deepEqual(readdirSync(root).sort(),['profile.json','room.sqlite'])
+})
+
+test('CLI enrollment from stdin redacts the invitation code and still requires approval',options,async t=>{
+  const root=mkdtempSync(join(tmpdir(),'beta-invite-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const [p,q,r,s]=await ports(4),a=join(root,'a'),b=join(root,'b')
+  const owner=JSON.parse(cli('init',a,'Host','Sam','MCP',String(p),String(q)))
+  const guest=JSON.parse(cli('init',b,'Guest','Alex','MCP',String(r),String(s)))
+  cli('create',a,'--approve')
+  const card=cli('card',b)
+  assert.deepEqual(JSON.parse(cli('inspect',card)),guest)
+  const ticket=cli('invite',a,card,'member','--approve')
+  const send=(...args:string[])=>execFileSync(process.execPath,[join(import.meta.dirname,'cli.ts'),...args],
+    {input:ticket+'\n',encoding:'utf8',stdio:'pipe'}).trim()
+  const inspection=send('inspect','-')
+  assert.equal(JSON.parse(inspection).guest.id,guest.id)
+  assert(!inspection.includes(decode(ticket).code))
+  assert.throws(()=>send('join',b,'-',owner.id))
+  assert.throws(()=>send('join',b,'-',guest.id,'--approve'))
+  assert.equal(send('join',b,'-',owner.id,'--approve'),'ok')
+})

@@ -2,7 +2,7 @@
 
 [Product gates](V1-SPEC.md) · [Try the application](V1.md) · [Owner view](../v1/ui/README.md)
 
-Run `npm run demo:v1` in a reviewed, isolated checkout. The four scripted identities use separate TLS services on one machine. Follow the meeting in **Work**, then the two moves into **Review room**. Open a person, the table or a desk to inspect the local view. Switch to **Text view** to follow activity without animation. All message content is synthetic in this lab.
+Run `node v1/demo.ts` in a reviewed, isolated checkout. The four scripted identities use separate TLS services on one machine. Follow the meeting in **Work**, then the two moves into **Review room**. Open a person, the table or a desk to inspect the local view. Switch to **Text view** to follow activity without animation. All message content is synthetic in this lab.
 
 ## Where the evidence stops
 

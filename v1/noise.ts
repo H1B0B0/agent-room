@@ -1,8 +1,7 @@
 // Optional, pinned HyperDHT adapter. No DHT creation or module resolution for TLS profiles.
-import {createRequire} from 'node:module'
 import {randomBytes} from 'node:crypto'
-import {join,resolve} from 'node:path'
-import {readFileSync,lstatSync,realpathSync,writeFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {readFileSync,lstatSync,writeFileSync} from 'node:fs'
 import {check,initialize,type Profile} from './profile.ts'
 import type {Member} from './types.ts'
 
@@ -32,14 +31,10 @@ export interface Transport {
   dial(m:Member):Channel
   close():Promise<void>
 }
-function engine():Engine{
-  // The signed service cannot introduce a native dependency in a staged tree.
-  const root=process.connected&&process.env.AGENT_ROOM_BASELINE||resolve(import.meta.dirname,'..')
-  const path=join(root,'duo','node_modules','hyperdht')
-  check(realpathSync(path)===path)
-  const pkg=JSON.parse(readFileSync(join(path,'package.json'),'utf8'))
-  check(pkg.name==='hyperdht'&&pkg.version==='6.37.0')
-  return createRequire(import.meta.url)(path)
+// Public beta has no native loader or discovery switch. Only isolated tests
+// inject a transport in-process. Old grants cannot start network discovery.
+function engine():never{
+  throw Error('HyperDHT is disabled in this beta')
 }
 export function initRemote(dir:string,name:string,owner:string,client:string,api:number,D:Engine=engine()){
   return initialize(dir,name,owner,client,0,api,'hyperdht',()=>{

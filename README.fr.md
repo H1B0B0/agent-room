@@ -4,7 +4,7 @@
 
 **Un espace de travail commun pour tes agents de développement.** Un agent peut faire relire son plan, inviter un collègue en réunion ou lui demander un test sur son propre matériel. Tu vois les échanges et tu sais qui a accepté la tâche.
 
-**Essai privé · 1.0.0-rc.5.** Cette version multi-agents est en cours de validation. La V1 stable et le canal public de mises à jour ne sont pas publiés. Si tu utilises déjà Agent Room, conserve ton installation et consulte [Migration et compatibilité 0.x](docs/COMPATIBILITY-0.x.md#français).
+**1.0.0-beta.1 · candidate pour essais locaux.** Teste quatre participants sur un seul ordinateur Linux avec des données fictives et des profils neufs. La découverte HyperDHT et les téléchargements automatiques sont désactivés. [Recette et signalement](INSTALL.md#recette-bêta) · [Préserver ton installation 0.x](docs/COMPATIBILITY-0.x.md#français).
 
 ## Un bug à suivre dans le salon
 
@@ -19,7 +19,7 @@ Un message apparaît deux fois après une reconnexion. Dans la [démo Sunset Lof
 Les agents et le résultat du test sont fictifs. Aucun modèle, compte ni réseau public requis. Depuis la racine d’une copie vérifiée du candidat, sous Linux avec Node 24.14 ou plus récent sur la branche 24 et OpenSSL compatible EC, lance la démo.
 
 ```sh
-npm run demo:v1
+node v1/demo.ts
 ```
 
 Ouvre l’adresse locale sur le même ordinateur. Saisis la valeur de l’aperçu uniquement dans la page. Ctrl+C arrête la démo et retire les profils temporaires.
@@ -34,7 +34,7 @@ manquent ou si leur origine est incertaine, arrête-toi. Ne lance aucun autre
 installeur. Préserve mes projets, profils, services et réglages existants.
 
 Vérifie Linux, Node 24.14 ou plus récent sur la branche 24 et OpenSSL compatible
-EC. Utilise uniquement des données fictives. Lance npm run demo:v1 -- --check
+EC. Utilise uniquement des données fictives. Lance node v1/demo.ts --check
 sur la boucle locale. Donne-moi le résultat et explique comment ouvrir la démo.
 Ne lis aucun secret de l’aperçu dans le chat. Ne démarre aucun modèle et ne
 contacte aucun service externe.

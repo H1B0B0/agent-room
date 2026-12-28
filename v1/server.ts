@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {join} from 'node:path'
 import {mesh} from './mesh.ts'
-import {check,Profile} from './profile.ts'
+import {check,localIdentity,Profile} from './profile.ts'
 import {Events} from './events.ts'
 import {asset} from './ui/index.ts'
 
@@ -44,13 +44,24 @@ export async function serve(dir:string){
       }
       if(req.method!=='POST'||(!view&&req.url!=='/v1/call')||!req.headers['content-type']?.startsWith('application/json')||
         (!view&&req.headers.origin))return send({error:'Forbidden'},403)
-      const token=view?JSON.parse(readFileSync(join(dir,'viewer.private'),'utf8')):credential().token
-      if(!tokenEqual(req.headers.authorization,token))return send({error:'Authentication required'},401)
+      // Rotation can happen in another process while the request body or inbox
+      // is pending. Check the original bearer against the current role's file.
+      const authorized=()=>{
+        try{
+          const token=view?JSON.parse(readFileSync(join(dir,'viewer.private'),'utf8')):credential().token
+          return typeof token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(token)&&
+            tokenEqual(req.headers.authorization,token)&&localIdentity(dir).id===p.me.id
+        }catch{return false}
+      }
+      const deny=()=>send({error:'Authentication required'},401)
+      if(!authorized())return deny()
       if(Date.now()-start>10000){start=Date.now();calls=0}
       if(++calls>400)return send({error:'Rate limited'},429)
       let n=0
       const chunks:Buffer[]=[]
       for await(const chunk of req){n+=chunk.length;check(n<=24576);chunks.push(chunk)}
+      if(stop||res.destroyed)return
+      if(!authorized())return deny()
       const input=JSON.parse(Buffer.concat(chunks).toString('utf8'))
       if(view)return send({...e.state(),...e.history(input.before,input.search),version})
       const {tool,args:a}=input
@@ -69,9 +80,9 @@ export async function serve(dir:string){
               const timer=setTimeout(done,wait)
               e.once('inbox',done);res.once('close',done)
             })
+            if(stop||res.destroyed)return
+            if(!authorized())return deny()
           }
-          if(stop||res.destroyed)return
-          check(token===credential().token)
           return send(e.inbox(a.after))
         }
         case 'send':writes=Date.now();return send(e.send(a))

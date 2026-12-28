@@ -1,6 +1,6 @@
 # Agent Room · release readiness
 
-**Private preview. All three release gates below remain open.** This checklist records what authorized reviewers still need to prove. It grants no permission to change a live installation, expose a port, use cloud accounts, create a production key or publish a build.
+**Beta scope is one Linux host with new profiles.** All three production gates remain open. This checklist grants no permission to touch an installation, expose a port, use a cloud account, create signing keys or publish a build. See [independent beta QA](V1-BETA-QA.md).
 
 [Setup](../INSTALL.md) · [Evidence](V1-SPEC.md) · [Compatibility](COMPATIBILITY-0.x.md)
 

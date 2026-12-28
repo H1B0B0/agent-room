@@ -1,26 +1,42 @@
 import {readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {describe} from '../plugin-sdk.ts'
-import {check,init,encode,decode,atomic,nonce,Profile} from './profile.ts'
+import {check,init,encode,decode,member,localIdentity,atomic,nonce,Profile} from './profile.ts'
 import {serve} from './server.ts'
 
+// An invitation can be piped in without placing it in argv or shell history.
+async function privateInput(){
+  check(!process.stdin.isTTY)
+  let text=''
+  for await(const chunk of process.stdin){
+    text+=chunk
+    check(text.length<=4096)
+  }
+  return text.trim()
+}
 async function main(){
   process.umask(0o077)
   const [op,path,...args]=process.argv.slice(2)
   check(path)
   const dir=resolve(path)
+  if(op==='init-remote'||(op==='discovery'&&args[0]==='on')){
+    console.error('HyperDHT discovery is disabled in this beta. Use fresh loopback TLS profiles.')
+    process.exit(1)
+  }
+  if(op==='join'&&args[0]==='-')args[0]=await privateInput()
   const [a,b,c,d,f,g]=args
   const confirm=()=>check(args.at(-1)==='--approve')
   if(op==='init')return init(dir,a,b,c,Number(d),Number(f),g)
-  if(op==='init-remote'){
-    confirm()
-    check(args.length===5)
-    return (await import('./noise.ts')).initRemote(dir,a,b,c,Number(d))
+  if(op==='inspect'){
+    const details=decode(path==='-'?await privateInput():path)
+    if(!details.host||typeof details.host==='string')return member(details)
+    check(Number.isSafeInteger(details.expires))
+    return {host:member(details.host),guest:member(details.guest),expires:details.expires}
   }
-  if(op==='inspect')return decode(path)
   if(op==='digest')return describe(JSON.parse(readFileSync(path,'utf8')))
   if(op==='serve')return serve(dir)
   if(op==='run'||op==='updates'){
+    localIdentity(dir)
     const u=await import('./updates.ts')
     if(op==='run')return u.supervise(dir)
     confirm()
@@ -49,7 +65,7 @@ async function main(){
         case 'revoke':confirm();p.revoke(a);break
         case 'permit':confirm();p.permit(a,b,c,d);break
         case 'discovery':
-          confirm();check(['on','off'].includes(a));p.discovery(a==='on');break
+          confirm();check(a==='off');p.discovery(false);break
         case 'alerts':case 'outbox':
           confirm();check(['on','off'].includes(a));p.set(op,a==='on')
           if(op==='alerts'&&a==='off')p.db.exec('UPDATE signals SET at=0')

@@ -37,7 +37,13 @@ test('remote mode is explicit, pinned to one room and identity, incompatible rou
     p.set('discovery',{me:me.id,room:guest.id})
     await assert.rejects(mesh(new Events(p),fixture))
     assert.equal(LocalStreams.servers.size,0)
-    cli('discovery',dir,'on','--approve')
+    assert.throws(()=>cli('discovery',dir,'on','--approve'))
+    assert.equal(p.discoverable,false)
+    p.discovery(true) // Injected transport fixture only. Native resolution is disabled.
+    await assert.rejects(mesh(new Events(p)),/HyperDHT is disabled/)
+    assert.throws(()=>cli('init-remote',join(root,'blocked'),'Test','Owner','MCP','23000','--approve'))
+    assert.throws(()=>statSync(join(root,'blocked')), {code:'ENOENT'})
+    assert.throws(()=>initRemote(join(root,'native'),'Test','Owner','MCP',23001),/HyperDHT is disabled/)
     const n=await mesh(new Events(p),fixture)
     try{
       const firewall=LocalStreams.servers.get(me.id).opts.firewall,key=Buffer.from(guest.id,'hex')

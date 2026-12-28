@@ -2,7 +2,7 @@
 
 [Start a trial](V1.md) · [Français](V1.fr.md) · [Transport](V1-PROTOCOL.md) · [Clients](V1-CLIENTS.md) · [Remote trial](V1-REMOTE.md) · [Dot](V1-DOT.md) · [Isometric workspace](V1-WORLD.md) · [Actions](V1-ACTIONS.md) · [Maintenance](V1-UPDATES.md)
 
-**Decision: hold stable V1.** The candidate is operational for private trials on one Linux host. The [release checklist](V1-READINESS.md) requires independent networks, actual client acceptance and trusted distribution. RC5 has passed the local Chromium review with one font issue recorded. No automatic migration, public release or model access is implied.
+**1.0.0-beta.1 is a local test candidate.** The [production checklist](V1-READINESS.md) remains open. This revision disables native discovery and production update enrollment and requires new profiles. [Recheck this exact beta](V1-BETA-QA.md). RC results below apply to their original revisions.
 
 ## Baseline and decisions
 
@@ -28,7 +28,11 @@ This isolated candidate starts from the source tree of [PR #10 at RC1](https://g
 
 ## Evidence
 
-Node 24.24.0, OpenSSL 3.5.10, Linux. Tests use temporary profiles and synthetic content. Commands run in the repository root. V1 includes **70 passing tests and four skipped checks (three browser tests and native HyperDHT)**. The unchanged Duo suite contains 77 tests with historical fixtures. See the kit report for execution results and port conflicts. The scripted end-to-end trial also completed. Negative update cases intentionally print a generic refusal.
+The beta suite on Linux with Node 24.24.0 passed 89 tests. Three Chromium cases and native HyperDHT were skipped. The interactive client names in the demo are fictional. The signed update tests inject a local publisher. See [independent beta verification](V1-BETA-QA.md) for the remaining checks.
+
+### Earlier RC evidence
+
+Node 24.24.0, OpenSSL 3.5.10, Linux. Tests use temporary profiles and synthetic content. Commands run in the repository root. V1 includes **70 passing tests and four skipped checks (three browser tests and native HyperDHT)**. The unchanged 0.x suite contains 77 tests with historical fixtures. See the kit report for execution results and port conflicts. The scripted end-to-end trial also completed. Negative update cases intentionally print a generic refusal.
 
 ```sh
 npm run test:v1
@@ -36,7 +40,7 @@ npm run demo:v1 -- --check
 npm test
 ```
 
-For all historical Duo checks, supply the following environment variables pointing to separate reviewed source copies before running `npm test`. Missing copies can skip checks. The Duo tests use simulated DHT streams. V1 uses distinct TLS services on the actual loopback network and a separate in-process stream fixture for the remote adapter.
+For all historical 0.x checks, supply the following environment variables pointing to separate reviewed source copies before running `npm test`. Missing copies can skip checks. The Duo tests use simulated DHT streams. V1 uses distinct TLS services on the actual loopback network and a separate in-process stream fixture for the remote adapter.
 
 | Variable | Source version |
 | --- | --- |

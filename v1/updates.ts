@@ -8,7 +8,7 @@ import {dirname,join,resolve} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {isDeepStrictEqual} from 'node:util'
 import {call} from './client.ts'
-import {atomic} from './profile.ts'
+import {atomic,localIdentity} from './profile.ts'
 
 const root=resolve(import.meta.dirname,'..')
 const json=(path:string)=>JSON.parse(readFileSync(path,'utf8'))
@@ -22,13 +22,15 @@ type Metadata={version:string,commit:string,checksum:string}
 type Release=Metadata&{signature:string}
 type Build={key:string,release:Release,folder:string}
 type State={binding:string,active:Build|null,previous?:Build|null,highest:number,result:string}
-type Options={read?:(url:string)=>Promise<Buffer>,intervalMs?:number,idleMs?:number,signal?:AbortSignal}
+type Reader=(url:string)=>Promise<Buffer>
+type Options={read?:Reader,intervalMs?:number,idleMs?:number,signal?:AbortSignal}
 
-// Only 1.0.x patches. A stable patch follows all its numbered release candidates.
+// Initial betas precede every RC. Never re-enter beta on a later patch.
 function rank(version:string){
-  const m=typeof version==='string'&&/^1\.0\.(0|[1-9]\d{0,5})(?:-rc\.([1-9]\d{0,5}))?$/.exec(version)
+  const m=typeof version==='string'&&/^1\.0\.(0|[1-9]\d{0,5})(?:-(beta|rc)\.([1-9]\d{0,5}))?$/.exec(version)
   check(m)
-  return Number(m[1])*1_000_000+(m[2]?Number(m[2]):1_000_000)
+  if(m[2]==='beta'){check(m[1]==='0');return Number(m[3])}
+  return (Number(m[1])+1)*1_000_000+(m[3]?Number(m[3]):1_000_000)
 }
 export function signedText(r:Metadata){
   return Buffer.from(['H1B0B0/agent-room','v1-service/1',r.version,r.commit,r.checksum,''].join('\n'))
@@ -47,8 +49,7 @@ function privateDir(path:string){
 }
 function scope(dir:string){
   check(process.platform!=='win32')
-  privateDir(dir)
-  const me=json(join(dir,'profile.json')).id
+  const me=localIdentity(dir).id
   const db=new DatabaseSync(join(dir,'room.sqlite'),{readOnly:true})
   try{
     db.exec('PRAGMA trusted_schema=OFF')
@@ -56,13 +57,24 @@ function scope(dir:string){
     const row=db.prepare("SELECT v FROM config WHERE k='roster'").get()
     const room=row&&JSON.parse(String(row.v)).members[0].id
     check(hex(me)&&hex(room))
-    return {me,room,binding:sha(me+' '+room)}
+    const baseline=snapshot(root)
+    return {me,room,baseline,binding:sha(JSON.stringify(['v1-baseline/1',me,room,baseline]))}
   }finally{db.close()}
 }
-export function configure(dir:string,key:string){
-  privateDir(dir)
-  check(key==='off'||hex(key))
-  atomic(join(dir,'updates.json'),key==='off'?{enabled:false}:{enabled:true,key,binding:scope(dir).binding})
+function approval(binding:string,baseline:string,key:string,generation:string){
+  return {enabled:true,channel:'fixture',baseline,key,generation,
+    binding:sha(JSON.stringify([binding,key,generation]))}
+}
+
+// Beta ships without a publisher. Only a caller injecting an in-memory source
+// can enroll a disposable fixture. No CLI flag, environment or persisted URL.
+export function configure(dir:string,key:string,options:Pick<Options,'read'>={}){
+  localIdentity(dir)
+  const file=join(dir,'updates.json')
+  if(key==='off')return atomic(file,{enabled:false})
+  check(hex(key)&&typeof options.read==='function')
+  const {binding,baseline}=scope(dir)
+  atomic(file,approval(binding,baseline,key,randomUUID()))
 }
 
 // Fixed by the installed baseline. No new files or dependency installation.
@@ -97,19 +109,7 @@ function verifyTree(base:string,release:Release){
   for(const path of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts','v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts'])
     check(regular(base,path).equals(regular(root,path)))
 }
-async function download(url:string):Promise<Buffer>{
-  const reply=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(9000)})
-  check(reply.ok&&reply.body)
-  let size=0
-  const chunks:Buffer[]=[]
-  for await(const data of reply.body){
-    size+=data.length
-    check(size<=(url===manifest?2048:4*1024*1024))
-    chunks.push(Buffer.from(data))
-  }
-  return Buffer.concat(chunks)
-}
-async function stage(base:string,r:Release,read:typeof download,allowed:()=>boolean){
+async function stage(base:string,r:Release,read:Reader,allowed:()=>boolean){
   for(const file of releaseFiles()){
     check(allowed())
     const bytes=await read(source+r.commit+'/'+file)
@@ -139,7 +139,7 @@ function backup(home:string,dir:string){
 export async function supervise(home:string,options:Options={}):Promise<void>{
   process.umask(0o077)
   const dir=join(home,'service-updates'),file=join(dir,'selection.json'),policy=join(home,'updates.json')
-  const {me,room,binding}=scope(home)
+  const {me,room,binding,baseline}=scope(home)
   mkdirSync(dir,{recursive:true,mode:0o700})
   privateDir(dir)
   // A process lock separate from the live SQLite database. Released even on crash.
@@ -149,7 +149,7 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
   const signal=options.signal??controller.signal
   const stop=()=>controller.abort()
   const pause=(ms:number)=>sleep(ms,undefined,{signal}).catch(()=>{})
-  const read=options.read??download
+  const read=options.read
   const interval=options.intervalMs??6*3600_000
   let state:State
   let child:ChildProcess|undefined
@@ -157,9 +157,11 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
   let running=false
   function save(s:State){atomic(file,s);state=s}
   function pin(){
-    if(!existsSync(policy))return ''
+    if(!read||!existsSync(policy))return
     const p=json(policy)
-    return p.enabled===true&&p.binding===binding&&hex(p.key)?p.key:''
+    if(!hex(p?.key)||typeof p.generation!=='string'||p.generation.length!==36)return
+    const expected=approval(binding,baseline,p.key,p.generation)
+    if(isDeepStrictEqual(p,expected))return expected
   }
   function pathFor(build:Build|null){
     if(!build)return root
@@ -216,8 +218,10 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
     await boot(active)
     save({binding,highest:state.highest,active,result:'recovered'})
   }
-  async function attempt(key:string){
-    const allowed=()=>!signal.aborted&&pin()===key
+  async function attempt(grant:ReturnType<typeof approval>){
+    const {key}=grant
+    const allowed=()=>!signal.aborted&&pin()?.binding===grant.binding
+    check(read&&allowed()&&scope(home).binding===binding)
     const bytes=await read(manifest)
     check(bytes.length<=2048)
     const release=validate(JSON.parse(bytes.toString()),key)
@@ -255,6 +259,8 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
   }
   if(!options.signal){process.once('SIGTERM',stop);process.once('SIGINT',stop)}
   try{
+    // The normal beta launcher never boots a fixture or an old selection.
+    check(read||!existsSync(file))
     state=existsSync(file)?json(file):{binding,active:null,highest:rank(installed.version),result:'baseline'}
     check(state.binding===binding&&Number.isSafeInteger(state.highest)&&state.highest>=rank(installed.version))
     if(state.result==='interrupted'){
@@ -273,10 +279,10 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
         await recover()
       }
       try{
-        const key=pin()
-        if(key!==last){last=key;next=0;failures=0}
-        if(key&&Date.now()>=next){
-          const wait=await attempt(key)
+        const grant=pin(),identity=grant?.binding??''
+        if(identity!==last){last=identity;next=0;failures=0}
+        if(grant&&Date.now()>=next){
+          const wait=await attempt(grant)
           next=Date.now()+wait
           failures=0
         }

@@ -30,7 +30,7 @@ function fixture(t:TestContext) {
   const members:Member[]=[room,me,other].map((id,i)=>({
     id,name:'test'+i,owner:'owner'+i,client:'fixture',role:i?'member':'owner',host:'127.0.0.1',port:39001+i
   }))
-  writeFileSync(join(dir,'profile.json'),JSON.stringify(members[1]),{mode:0o600})
+  writeFileSync(join(dir,'profile.json'),JSON.stringify({...members[1],format:'agent-room/profile-beta.1'}),{mode:0o600})
   const p=new Profile(dir)
   p.set('roster',{revision:1,members})
   const log=new Events(p)

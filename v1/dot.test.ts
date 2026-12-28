@@ -271,3 +271,54 @@ test('Dot first contact records one private proposal, rejects until exact owner 
     assert.equal(requests,1)
   }finally{await restarted.close()}
 })
+
+test('Dot revoke cannot erase a subscription approved immediately after its first commit',options,async t=>{
+  const l=await lab(t,2)
+  const b=binding(l,1,false)
+  b.allow()
+  const old=client(b)
+  // Pause the revoker just after releasing its first profile. Exercise the
+  // actual owner CLI and MCP adapter before letting the old revoker return.
+  const source=`
+    import {readSync,writeSync} from 'node:fs'
+    import {Profile} from './profile.ts'
+    import {revoke} from './dot.ts'
+    const close=Profile.prototype.close
+    Profile.prototype.close=function(){
+      Profile.prototype.close=close
+      close.call(this)
+      writeSync(1,'released')
+      if(readSync(0,Buffer.alloc(1))!==1)throw Error('gate closed')
+    }
+    revoke(process.argv[1])
+  `
+  const revoker=spawn(process.execPath,['--input-type=module','--eval',source,b.dir],{
+    cwd:import.meta.dirname,timeout:30000
+  })
+  t.after(()=>{if(revoker.exitCode===null)revoker.kill()})
+  const done=once(revoker,'exit')
+  const [ready]=await Promise.race([once(revoker.stdout,'data'),done])
+  assert.equal(String(ready),'released')
+  b.allow()
+  let notices=0
+  const fake:Post=async(_url,_headers,body)=>{
+    const event=JSON.parse(body)
+    if(event.type==='verification')return {status:200,body:JSON.stringify({challenge:event.challenge})}
+    notices++
+    return {status:204,body:''}
+  }
+  const bridge=await serve(b.dir,{post:fake,manual:true})
+  try{
+    const c=client(b)
+    await c.init()
+    const delivery={mode:'webhook',url:b.url,secret:'whsec_'+randomBytes(32).toString('base64')}
+    assert((await c.rpc('events/subscribe',{name:'inbox.pending',delivery})).value.result.id)
+    revoker.stdin.end('x')
+    assert.deepEqual(await done,[0,null])
+    assert.equal((await old.rpc('ping')).status,401)
+    const sent=await l.call(0,'send',{scope:'direct',kind:'question',to:[l.ids[1]],text:'New grant only'})
+    await until(async()=>(await l.call(1,'inbox')).messages.some((m:any)=>m.id===sent.id))
+    await bridge.tick()
+    assert.equal(notices,1)
+  }finally{await bridge.close()}
+})

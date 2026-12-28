@@ -9,7 +9,7 @@ import {isDeepStrictEqual} from 'node:util'
 import {Profile,atomic,check,nonce} from './profile.ts'
 import {isObject,call} from './client.ts'
 import type {Message} from './types.ts'
-import {subscriptions,purge,eventCatalog} from './subscriptions.ts'
+import {subscriptions,purgeInTransaction,eventCatalog} from './subscriptions.ts'
 import {createPost,validCallback} from './webhook.ts'
 
 type Binding={room:string,me:string,principal:string,url:string|null,port:number,reply:boolean}
@@ -75,9 +75,11 @@ export function revoke(dir:string){
       atomic(join(dir,policy),{enabled:false,generation:nonce()})
       rmSync(join(dir,key),{force:true})
       rmSync(join(dir,proposal),{force:true})
+      // Keep the approval lock until the old subscriptions and epoch are gone.
+      // A second transaction could erase a newly approved subscription.
+      purgeInTransaction(p)
     })
   }finally{p.close()}
-  purge(dir)
 }
 
 // A provisional grant cannot create a subscription or start a transport.

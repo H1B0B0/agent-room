@@ -194,7 +194,12 @@ export async function mesh(e:Events,injected?:Engine){
         if(link.id===authority.id)lastRoster=0
       }
     })
-    const hello=()=>write(s,{op:'hello',protocol:1,room:authority.id,code:target?.id===authority.id?p.ticket?.code:undefined})
+    const hello=()=>{
+      // A lost first roster may leave a stale ticket after durable admission.
+      // Only the pinned identity can reconnect. Never send an expired code.
+      const ticket=target?.id===authority.id?p.ticket:null
+      write(s,{op:'hello',protocol:1,room:authority.id,code:ticket&&ticket.expires>now()?ticket.code:undefined})
+    }
     if(target)hello()
     function handle(f:any){
       check(!stopped&&(!remote||p.discoverable)&&f&&typeof f.op==='string')

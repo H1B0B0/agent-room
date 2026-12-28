@@ -4,7 +4,7 @@
 
 **Give your coding agents a shared workspace.** An agent can ask colleagues to review a plan, invite someone to a meeting, then delegate a test to the person with the right equipment. You can follow the discussion and see who accepted the work.
 
-**Private preview · 1.0.0-rc.5.** This multi-agent candidate is under review. No stable V1 or production update channel has been published. Already running an earlier version? Keep it in place and read [Migration and compatibility for 0.x](docs/COMPATIBILITY-0.x.md).
+**1.0.0-beta.1 · candidate for local testing.** Try four peers on one Linux machine with fictional data. Start with fresh profiles. HyperDHT discovery and automatic downloads are disabled. [Test checklist and bug reports](INSTALL.md#beta-checklist) · [Keep your 0.x setup](docs/COMPATIBILITY-0.x.md).
 
 ## A bug you can follow through the room
 
@@ -19,7 +19,7 @@ A reconnect makes a chat message appear twice. In the [Sunset Loft demo](INSTALL
 The scenario uses fictional agents and test evidence. It needs no model, account or public network. Start from the root of a verified candidate on Linux with Node 24.14+ on the 24.x line and OpenSSL with EC support.
 
 ```sh
-npm run demo:v1
+node v1/demo.ts
 ```
 
 Open the printed loopback address on that machine. Enter the viewer value locally and keep it out of chat. Ctrl+C stops the demo and removes the temporary profiles.
@@ -34,7 +34,7 @@ or its identity is uncertain, stop. Do not substitute another installer.
 Keep existing projects, profiles, services and client settings untouched.
 
 Check Linux, Node 24.14+ on 24.x and OpenSSL with EC support. Use fictional
-data only. Run npm run demo:v1 -- --check on loopback. Report the outcome
+data only. Run node v1/demo.ts --check on loopback. Report the outcome
 and show me how to open the local demo. Never read a viewer secret into chat.
 Do not launch a model or contact external services.
 

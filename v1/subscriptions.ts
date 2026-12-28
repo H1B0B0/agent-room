@@ -38,13 +38,14 @@ function shape(value:unknown,allowed:string[]):value is Params {
 // Revocation from the owner CLI invalidates even a challenge which has not
 // committed its subscription yet. Erasure is logical, including the old key.
 // SQLite WAL/backups and already transmitted bytes cannot be recalled.
+export function purgeInTransaction(p:Profile) {
+  p.db.prepare('DELETE FROM config WHERE k GLOB ?').run(prefix+'*')
+  p.set(epoch,nonce())
+}
 export function purge(dir:string) {
   const p=new Profile(dir)
   try {
-    p.tx(()=>{
-      p.db.prepare('DELETE FROM config WHERE k GLOB ?').run(prefix+'*')
-      p.set(epoch,nonce())
-    })
+    p.tx(()=>purgeInTransaction(p))
   } finally { p.close() }
 }
 

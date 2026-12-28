@@ -8,6 +8,8 @@ The first member is the admission authority. Its fingerprint identifies the room
 
 ## Remote mode in RC2
 
+Historical only. This beta disables native discovery and accepts no production update channel.
+
 The [remote trial](V1-REMOTE.md) has its own key type. A fresh private seed derives an independent HyperDHT key pair. The 32-byte public key identifies the member. Each participant must authorize discovery for the exact local identity and room. The `hyperdht` tag with port zero is a transport discriminator only. Never dial a hostname or port from that card. Roster validation, invitation and admission reject mixed transport modes. Devices do not switch from private TLS automatically.
 
 A later member dials earlier public keys with its own key pair. A stream must pass the library firewall and authenticated key checks. Outbound traffic waits for open and exact remote-key equality. Uninvited inbound keys are rejected before protocol frames. Pending admission requires an unexpired ticket and correct code. No application traffic is forwarded. This path reuses the TLS mesh's room-bound hello, single-link ordering, revision and lease checks, directional grants, queue and validation rules. Maximum 192 inbound key checks per ten seconds, 96 tracked channels, 18-second dial timeout, 6.5-second hello deadline and exponential redial delay capped at 30 seconds. A 30-second startup deadline bounds discovery. Stop on consent withdrawal or pending ticket expiry. A database decision cannot retract bytes already in flight.
@@ -39,11 +41,11 @@ The existing plugin SDK validates `duo.plugin/1` and `duo.plugin/2`. A proposal 
 
 ## Validation boundaries
 
-This is an engineering candidate for private trusted test networks. No third-party security review, verified cloud account binding, end-to-end browser run, certificate renewal procedure in place, OS-managed reboot or Internet deployment has been demonstrated. Run the [acceptance suite](V1-SPEC.md) before proposing wider use.
+Use this beta only for a local trial with synthetic profiles. Earlier browser sign-off is specific to RC5. The [beta QA procedure](V1-BETA-QA.md) requires a new run. Internet deployment, third-party security review, live cloud accounts and OS-managed restart remain unverified.
 
 ## RC3 and RC4 · geometry and movement
 
-Use a homogeneous RC4 room for this test. The optional sync fields are additive. There is no mixed-version navigation guarantee. The roster revision and layout revision are distinct integers. Only the authenticated authority may publish `layout` (revision, open, desk anchor) and a member-ID map of `confirmations`. Remote peers accept only nondecreasing revisions and reject different geometry at the same revision. Geometry and positions wait for the current roster and lease. The existing control frame has no new access to files, plugins, commands or secrets.
+Keep all participants on the same reviewed beta revision. RC4 is historical. The optional sync fields are additive. There is no mixed-version navigation guarantee. The roster revision and layout revision are distinct integers. Only the authenticated authority may publish `layout` (revision, open, desk anchor) and a member-ID map of `confirmations`. Remote peers accept only nondecreasing revisions and reject different geometry at the same revision. Geometry and positions wait for the current roster and lease. The existing control frame has no new access to files, plugins, commands or secrets.
 
 The authority and sender validate a room-scoped `move` against their stored starting point and local geometry. A non-authority sender waits for its authority receipt. The request itself is history and can arrive on other links before confirmation. Every member sends only its own `selfPosition` directly. Other viewers require both the authenticated source and the authority's matching SHA-256 digest over the JSON array `[memberId,room,x,y,revision,moveId,since]`. This digest is a consistency check across two authenticated streams. The authority can refuse or delay a change. Current position is shared with new members, with no backfill of chat history. Profile snapshots and chat can converge at different times after reconnect. A pending move cannot be superseded by an independent second move.
 

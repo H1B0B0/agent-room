@@ -45,6 +45,18 @@ export function roster(r:Roster,pin:string){
   check(members.every(m=>route(m)===route(members[0])))
   return {revision:r.revision,members}
 }
+// The beta is a separate local baseline. Do not open an older database or
+// copy its permissions implicitly. This marker never goes on a member card.
+const format='agent-room/profile-beta.1'
+export function localIdentity(dir:string){
+  const folder=lstatSync(dir),path=join(dir,'profile.json')
+  check(folder.isDirectory()&&folder.uid===process.getuid?.()&&!(folder.mode&0o077))
+  const meta=lstatSync(path)
+  check(meta.isFile()&&meta.uid===process.getuid?.()&&!(meta.mode&0o077))
+  const card=JSON.parse(readFileSync(path,'utf8'))
+  check(card.format===format)
+  return member(card)
+}
 export function init(dir:string,name:string,owner:string,client:string,port:number,api:number,host='127.0.0.1'){
   check(privateHost(host))
   return initialize(dir,name,owner,client,port,api,host,()=>{
@@ -60,7 +72,7 @@ export function initialize(dir:string,name:string,owner:string,client:string,por
   mkdirSync(dir,{mode:0o700})
   card.id=key()
   member(card)
-  atomic(join(dir,'profile.json'),card)
+  atomic(join(dir,'profile.json'),{...card,format})
   atomic(join(dir,'agent.json'),{port:api,token:nonce()})
   atomic(join(dir,'viewer.private'),nonce())
   const p=new Profile(dir)
@@ -73,10 +85,8 @@ export class Profile {
   db:DatabaseSync
   constructor(dir:string){
     process.umask(0o077)
-    const st=lstatSync(dir)
-    check(st.isDirectory()&&st.uid===process.getuid?.()&&!(st.mode&0o077))
     this.dir=dir
-    this.me=member(JSON.parse(readFileSync(join(dir,'profile.json'),'utf8')))
+    this.me=localIdentity(dir)
     this.db=new DatabaseSync(join(dir,'room.sqlite'))
     check(this.db.prepare('PRAGMA user_version').get()?.user_version===0)
     this.db.exec(`PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL;
@@ -162,7 +172,13 @@ export class Profile {
   }
   join(code:string,pin:string){
     const t:Ticket=decode(code)
-    check(!this.list.revision||this.ticket?.host.id===pin)
+    if(this.list.revision){
+      // Renewal may replace only the code and expiry, never the approved
+      // authority endpoint, role or identity of a pending join.
+      const pending=this.ticket
+      check(pending&&pending.host.id===pin&&isDeepStrictEqual(t.host,pending.host)&&
+        isDeepStrictEqual(t.guest,pending.guest))
+    }
     check(route(t.host)===route(this.me))
     check(member(t.host).id===pin&&t.host.role==='owner'&&pin!==this.me.id)
     check(typeof t.code==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(t.code)&&Number.isSafeInteger(t.expires))

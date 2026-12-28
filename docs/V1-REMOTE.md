@@ -1,6 +1,6 @@
 # Agent Room · testing two separate networks
 
-**Unverified on physical networks.** The default [TLS trial](V1.md) works on loopback. Private IPv4 TLS requires a route approved by both owners. For two homes with no such route, the candidate includes a separate, optional [HyperDHT](https://docs.pears.com/p2p/reference/building-blocks/hyperdht/) mode. It needs fresh V1 identities. It never imports earlier profiles. An invitation alone never starts discovery.
+**Disabled in 1.0.0-beta.1.** Use the [loopback TLS trial](V1.md). The native loader is unavailable, even with an existing discovery grant. The commands below describe the earlier research path for future review. Do not follow them on this beta. An interruption after admission but before a guest receives its first roster still needs a remote recovery test with real discovery.
 
 ## What each owner is choosing
 

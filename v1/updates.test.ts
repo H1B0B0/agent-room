@@ -1,10 +1,11 @@
 import {test,type TestContext} from 'node:test'
 import assert from 'node:assert/strict'
-import {generateKeyPairSync,sign} from 'node:crypto'
+import {createHash,generateKeyPairSync,sign} from 'node:crypto'
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync,readFileSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {stripTypeScriptTypes} from 'node:module'
 import {dirname,join} from 'node:path'
+import {pathToFileURL} from 'node:url'
 import {DatabaseSync} from 'node:sqlite'
 import {once} from 'node:events'
 import {describe} from '../plugin-sdk.ts'
@@ -14,7 +15,7 @@ import {lab,until} from './harness.ts'
 import {configure,releaseFiles,signedText,snapshot,supervise,validate} from './updates.ts'
 import {Profile} from './profile.ts'
 
-const current='1.0.0-rc.5',next='1.0.0-rc.6'
+const current='1.0.0-beta.1',next='1.0.0-beta.2'
 const support={skip:process.platform==='win32'}
 const json=(file:string)=>JSON.parse(readFileSync(file,'utf8'))
 const choice=(dir:string)=>json(join(dir,'service-updates','selection.json'))
@@ -66,19 +67,92 @@ function superviseAll(dirs:string[],read:(url:string)=>Promise<Buffer>){
   return close
 }
 
+
+// Use a complete disposable copy. Never change the supervisor or assets under test.
+async function isolated(t:TestContext,edits:Record<string,string>){
+  const base=mkdtempSync(join(tmpdir(),'v1-baseline-'))
+  t.after(()=>rmSync(base,{recursive:true,force:true}))
+  for(const file of releaseFiles()){
+    const dest=join(base,file)
+    mkdirSync(dirname(dest),{recursive:true})
+    writeFileSync(dest,edits[file]??readFileSync(file))
+  }
+  return await import(pathToFileURL(join(base,'v1/updates.ts')).href) as typeof import('./updates.ts')
+}
+
+test('V1 beta is below RC and stable across installed baselines',support,async t=>{
+  const {key,release}=publisher(t)
+  const rc=await isolated(t,{'v1/package.json':JSON.stringify({...json('v1/package.json'),version:'1.0.0-rc.1'})})
+  for(const version of [next,'1.0.0-beta.999999','1.0.1-beta.1']){
+    assert.throws(()=>rc.validate(release(version).info,key))
+  }
+  for(const version of ['1.0.0-rc.2','1.0.0','1.0.1']){
+    const {info}=release(version)
+    assert.deepEqual(validate(info,key),info)
+    assert.deepEqual(rc.validate(info,key),info)
+  }
+})
+
+test('V1 stops staging when approval is replaced, unbound, stale or revoked and reissued',{...support,timeout:30000},async t=>{
+  const {key,release}=publisher(t),l=await lab(t,1)
+  await l.stop(0)
+  const dir=l.dirs[0],policy=join(dir,'updates.json')
+  const other=await isolated(t,{'v1/ui/loft.css':'/* replaced installed asset */'})
+  const offer=release()
+  configure(dir,key,{read:offer.read})
+  const original=json(policy)
+  assert.equal(original.baseline,snapshot('.'))
+  other.configure(dir,key,{read:offer.read})
+  const different=json(policy)
+  assert.notEqual(different.baseline,original.baseline)
+  const legacy={enabled:true,key,binding:createHash('sha256').update(l.ids[0]+' '+l.ids[0]).digest('hex')}
+  // Swap policy while the first artifact is being read. The next stage
+  // iteration must stop before reading a second artifact, even with the same key.
+  const otherKey=publisher(t).key
+  const changes=[
+    ()=>writeFileSync(policy,JSON.stringify(legacy)),
+    ()=>writeFileSync(policy,JSON.stringify(different)),
+    ()=>writeFileSync(policy,JSON.stringify({...json(policy),key:otherKey})),
+    ()=>{configure(dir,'off');configure(dir,key,{read:offer.read})}
+  ]
+  for(const replace of changes){
+    configure(dir,key,{read:offer.read})
+    const controller=new AbortController()
+    const ready=Promise.withResolvers<void>()
+    const first=offer.artifacts+1
+    // Leave the six-hour retry interval unchanged. There is only one attempt.
+    const job=supervise(dir,{signal:controller.signal,idleMs:0,read:async url=>{
+      const answer=await offer.read(url)
+      if(offer.artifacts===first){
+        replace()
+        ready.resolve()
+      }
+      return answer
+    }})
+    try{
+      await Promise.race([ready.promise,job.then(()=>assert.fail('Supervisor exited'))])
+      // All supplied reads resolve on the microtask queue. The next loopback
+      // round-trip must observe the completed staging attempt.
+      await l.call(0,'state')
+      assert.equal(offer.artifacts,first)
+    }finally{controller.abort();await job}
+  }
+  assert(!existsSync(join(dir,'service-updates','selection.json')))
+})
+
 test('V1 publisher, signature, version, metadata and schema rejection',support,async t=>{
   const {key,release}=publisher(t),{info}=release()
   assert.deepEqual(validate(info,key),info)
   assert.throws(()=>validate(info,publisher(t).key))
   for(const delta of [{signature:''},{signature:'0'.repeat(128)},{commit:'0'.repeat(40)},{checksum:'0'.repeat(64)},
     {version:'1.0.1'},{url:'https://invalid.example'}])assert.throws(()=>validate({...info,...delta},key))
-  for(const version of [current,'0.8.4','1.1.0','1.0.0-rc.00'])assert.throws(()=>validate(release(version).info,key))
+  for(const version of [current,'0.8.4','1.1.0','1.0.0-rc.00','1.0.0-beta.01','1.0.1-beta.1'])assert.throws(()=>validate(release(version).info,key))
   const l=await lab(t,1)
   await l.stop(0)
   const db=new DatabaseSync(join(l.dirs[0],'room.sqlite'))
   db.exec('PRAGMA user_version=1')
   db.close()
-  assert.throws(()=>configure(l.dirs[0],key))
+  assert.throws(()=>configure(l.dirs[0],key,{read:release().read}))
   await assert.rejects(supervise(l.dirs[0],{read:release().read}))
 })
 
@@ -86,7 +160,10 @@ test('V1 run CLI starts without consent and stops its child cleanly',{...support
   const l=await lab(t,1)
   await l.stop(0)
   const dir=l.dirs[0]
-  assert.throws(()=>execFileSync(process.execPath,['v1/cli.ts','updates',dir,'1'.repeat(64)],{stdio:'ignore'}))
+  for(const args of [[],['--approve']]){
+    assert.throws(()=>execFileSync(process.execPath,['v1/cli.ts','updates',dir,'1'.repeat(64),...args],{stdio:'ignore'}))
+  }
+  assert.throws(()=>configure(dir,'1'.repeat(64)))
   const child=spawn(process.execPath,['v1/cli.ts','run',dir],{stdio:'ignore'})
   try{
     await until(async()=>(await l.call(0,'state')).version===current,10000)
@@ -97,6 +174,14 @@ test('V1 run CLI starts without consent and stops its child cleanly',{...support
     assert.equal((await closed)[0],0)
   }
   await assert.rejects(l.call(0,'state'))
+  execFileSync(process.execPath,['v1/cli.ts','updates',dir,'off','--approve'])
+  assert.deepEqual(json(join(dir,'updates.json')),{enabled:false})
+  const card=join(dir,'profile.json')
+  const {format,...obsolete}=json(card)
+  assert.ok(format)
+  writeFileSync(card,JSON.stringify(obsolete))
+  assert.throws(()=>configure(dir,'off'))
+  await assert.rejects(supervise(dir))
 })
 
 test('V1 consent, digest, frozen permissions code, failed candidate, replay floor and recovery',{...support,timeout:45000},async t=>{
@@ -111,7 +196,7 @@ test('V1 consent, digest, frozen permissions code, failed candidate, replay floo
     assert.equal(feed.manifests,0)
     await assert.rejects(supervise(dir,{read:feed.read}))
     feed.files.set('v1/server.ts',Buffer.from('tampered'))
-    execFileSync(process.execPath,['v1/cli.ts','updates',dir,key,'--approve'])
+    configure(dir,key,{read:feed.read})
     await until(async()=>feed.artifacts>=releaseFiles().length)
     assert.equal((await l.call(0,'state')).version,current)
     assert(!existsSync(join(dir,'service-updates','selection.json')))
@@ -123,14 +208,16 @@ test('V1 consent, digest, frozen permissions code, failed candidate, replay floo
     assert.equal((await l.call(0,'state')).version,current)
     assert.equal(json(join(dir,'updates.json')).enabled,false)
     feed=release()
-    configure(dir,key)
+    configure(dir,key,{read:feed.read})
     await until(async()=>feed.manifests>=2)
     assert.equal(feed.artifacts,0)
     assert.equal(choice(dir).result,'recovered')
   }finally{await stop()}
 })
 
-for(const file of ['v1/mcp.ts','v1/updates.ts']){
+// Independent list: accidental removal from verifyTree must fail the gate.
+for(const file of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts',
+  'v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts']){
   test('V1 rejects a signed type-only change to '+file,{...support,timeout:30000},async t=>{
     const {key,release}=publisher(t),l=await lab(t,1)
     const dir=l.dirs[0]
@@ -142,7 +229,7 @@ for(const file of ['v1/mcp.ts','v1/updates.ts']){
     const offer=release(next,{[file]:edited})
     assert.equal(offer.files.get(file)?.toString(),edited)
     assert.deepEqual(validate(offer.info,key),offer.info)
-    configure(dir,key)
+    configure(dir,key,{read:offer.read})
     const stop=superviseAll([dir],offer.read)
     try{
       // A second check only starts after the first staging attempt has finished.
@@ -159,9 +246,9 @@ test('V1 one owner approval installs two successive signed patches for the same 
   const dir=l.dirs[1]
   await l.stop(1)
   const first=release(next)
-  const second=release('1.0.0-rc.7',{},'b'.repeat(40))
+  const second=release('1.0.0-beta.3',{},'b'.repeat(40))
   let offered=first
-  execFileSync(process.execPath,['v1/cli.ts','updates',dir,key,'--approve'])
+  configure(dir,key,{read:first.read})
   const approval=readFileSync(join(dir,'updates.json'))
   const stop=superviseAll([dir],url=>offered.read(url))
   try{
@@ -181,6 +268,10 @@ test('V1 one owner approval installs two successive signed patches for the same 
     }
     assert.deepEqual(choice(dir).previous.release,first.info)
   }finally{await stop()}
+  // A normal launcher must not execute any fixture selection.
+  await assert.rejects(supervise(dir),/V1 service update refused/)
+  const other=await isolated(t,{'v1/ui/loft.css':'/* different installed bytes */'})
+  await assert.rejects(other.supervise(dir,{read:first.read}),/V1 service update refused/)
 })
 
 test('V1 twelve independent supervisors stage signed code, preserve data and roll back tampered selection',{...support,timeout:90000},async t=>{
@@ -198,7 +289,7 @@ test('V1 twelve independent supervisors stage signed code, preserve data and rol
   grants.permit(l.ids[2],local,spec.digest,'off')
   grants.close()
   const feed=release()
-  for(const dir of l.dirs)configure(dir,key)
+  for(const dir of l.dirs)configure(dir,key,{read:feed.read})
   let outage=true
   const stop=superviseAll(l.dirs,async url=>{
     if(outage){outage=false;throw Error('Synthetic outage')}
