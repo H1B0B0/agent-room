@@ -27,7 +27,7 @@ if(process.argv[2]==='serve'&&process.send){
     return this
   }
 }else test('rotate rejects in-flight viewer, agent reads, writes, receipts and a waiting inbox',
-  {skip:process.platform==='win32',timeout:45000},async t=>{
+  {timeout:process.platform==='win32'?180000:45000},async t=>{
     const room=await lab(t,2)
     const dir=room.dirs[0],cli=join(import.meta.dirname,'cli.ts')
     await room.stop(0)

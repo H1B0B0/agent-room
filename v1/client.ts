@@ -1,13 +1,17 @@
+import {storageAsync} from './platform.ts'
 import {constants, openSync, readFileSync, closeSync, fstatSync, lstatSync} from 'node:fs'
-import {join} from 'node:path'
+import {join,dirname,basename} from 'node:path'
 import {request} from 'node:http'
 
 export const tools = ['state','send','history','inbox','receive','read','plugins'] as const
 export const isObject=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 
-function credential(path:string):{port:number,token:string} {
+async function credential(path:string):Promise<{port:number,token:string}> {
   try {
-    const file=lstatSync(path).isDirectory()?join(path,'agent.json'):path
+    const file=process.platform==='win32'
+      ?(basename(path)==='agent.json'?path:join(path,'agent.json'))
+      :lstatSync(path).isDirectory()?join(path,'agent.json'):path
+    await storageAsync(dirname(file),[file])
     if(!lstatSync(file).isFile())throw Error()
     const fd=openSync(file,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0))
     try {
@@ -19,7 +23,7 @@ function credential(path:string):{port:number,token:string} {
         !/^[a-zA-Z0-9_-]{43}$/.test(token))throw Error()
       return {port,token}
     }finally{closeSync(fd)}
-  }catch{throw Error('Check private V1 agent.json and permissions (0600)')}
+  }catch{throw Error('Check private V1 agent.json and owner-only permissions (0600 or private NTFS ACL)')}
 }
 
 const uncertain='Local peer unavailable or invalid response. Check history before retrying a write.'
@@ -28,7 +32,7 @@ export async function call(dir:string,tool:string,args:Record<string,unknown>={}
   if(!tools.some(t=>t===tool)||!isObject(args))throw Error('Invalid V1 tool or arguments')
   const body=JSON.stringify({tool,args})
   if(Buffer.byteLength(body)>24*1024)throw Error('Request over 24 KiB')
-  const {port,token}=credential(dir)
+  const {port,token}=await credential(dir)
   const timeout=AbortSignal.timeout(32000)
   return new Promise((resolve,reject)=>{
     const fail=()=>reject(Error(uncertain))

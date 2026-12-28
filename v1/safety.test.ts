@@ -8,7 +8,7 @@ import {init,member,Profile,roster,encode,decode} from './profile.ts'
 import {Events} from './events.ts'
 import type {Body} from './events.ts'
 
-test('grant continuity, immutable identity, local network boundary, paged backlog and independent retry', {skip:process.platform==='win32'},t=>{
+test('grant continuity, immutable identity, local network boundary, paged backlog and independent retry', {},t=>{
   const base=mkdtempSync(join(tmpdir(),'loft-policy-'))
   const a=init(join(base,'a'),'A','Host','client',31001,31002)
   const b=init(join(base,'b'),'B','Guest','client',31003,31004)
@@ -56,7 +56,7 @@ test('user-service templates select the reviewed supervisor with no peer paramet
   const args=['/private/test','/bin/node','/src/v1/cli.ts'] as const
   assert.match(service('linux',...args).body,/ExecStart=\/bin\/node \/src\/v1\/cli.ts run \/private\/test\n/)
   assert.match(service('darwin',...args).body,/<string>run<\/string>\n<string>\/private\/test<\/string>/)
-  assert.notEqual(service('linux',...args).file,service('linux','/private/test2').file)
+  assert.notEqual(service('linux',...args).file,service('linux','/private/test2',args[1],args[2]).file)
   assert.throws(()=>service('linux','/test/%i'))
   assert.throws(()=>service('darwin','/private/<unsafe>'))
   assert.throws(()=>service('win32',...args))

@@ -15,8 +15,8 @@ import {lab,until} from './harness.ts'
 import {configure,releaseFiles,signedText,snapshot,supervise,validate} from './updates.ts'
 import {Profile} from './profile.ts'
 
-const current='1.0.0-beta.1',next='1.0.0-beta.2'
-const support={skip:process.platform==='win32'}
+const current='1.0.0-beta.2',next='1.0.0-beta.3'
+const support={}
 const json=(file:string)=>JSON.parse(readFileSync(file,'utf8'))
 const choice=(dir:string)=>json(join(dir,'service-updates','selection.json'))
 function publisher(t:TestContext){
@@ -93,7 +93,7 @@ test('V1 beta is below RC and stable across installed baselines',support,async t
   }
 })
 
-test('V1 stops staging when approval is replaced, unbound, stale or revoked and reissued',{...support,timeout:30000},async t=>{
+test('V1 stops staging when approval is replaced, unbound, stale or revoked and reissued',{...support,timeout:process.platform==='win32'?180000:30000},async t=>{
   const {key,release}=publisher(t),l=await lab(t,1)
   await l.stop(0)
   const dir=l.dirs[0],policy=join(dir,'updates.json')
@@ -156,7 +156,7 @@ test('V1 publisher, signature, version, metadata and schema rejection',support,a
   await assert.rejects(supervise(l.dirs[0],{read:release().read}))
 })
 
-test('V1 run CLI starts without consent and stops its child cleanly',{...support,timeout:15000},async t=>{
+test('V1 run CLI starts without consent and stops its child cleanly',{...support,timeout:process.platform==='win32'?180000:15000},async t=>{
   const l=await lab(t,1)
   await l.stop(0)
   const dir=l.dirs[0]
@@ -164,13 +164,14 @@ test('V1 run CLI starts without consent and stops its child cleanly',{...support
     assert.throws(()=>execFileSync(process.execPath,['v1/cli.ts','updates',dir,'1'.repeat(64),...args],{stdio:'ignore'}))
   }
   assert.throws(()=>configure(dir,'1'.repeat(64)))
-  const child=spawn(process.execPath,['v1/cli.ts','run',dir],{stdio:'ignore'})
+  const child=spawn(process.execPath,['v1/cli.ts','run',dir],{stdio:['ignore','ignore','ignore','ipc']})
   try{
-    await until(async()=>(await l.call(0,'state')).version===current,10000)
+    await until(async()=>(await l.call(0,'state')).version===current,process.platform==='win32'?60000:10000)
     assert(!existsSync(join(dir,'updates.json')))
   }finally{
     const closed=once(child,'exit')
-    child.kill('SIGTERM')
+    if(process.platform==='win32')child.disconnect()
+    else child.kill('SIGTERM')
     assert.equal((await closed)[0],0)
   }
   await assert.rejects(l.call(0,'state'))
@@ -184,7 +185,7 @@ test('V1 run CLI starts without consent and stops its child cleanly',{...support
   await assert.rejects(supervise(dir))
 })
 
-test('V1 consent, digest, frozen permissions code, failed candidate, replay floor and recovery',{...support,timeout:45000},async t=>{
+test('V1 consent, digest, frozen permissions code, failed candidate, replay floor and recovery',{...support,timeout:process.platform==='win32'?180000:45000},async t=>{
   const {key,release}=publisher(t),l=await lab(t,1)
   const dir=l.dirs[0]
   await l.stop(0)
@@ -217,8 +218,8 @@ test('V1 consent, digest, frozen permissions code, failed candidate, replay floo
 
 // Independent list: accidental removal from verifyTree must fail the gate.
 for(const file of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts',
-  'v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts']){
-  test('V1 rejects a signed type-only change to '+file,{...support,timeout:30000},async t=>{
+  'v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts','v1/platform.ts','v1/windows.ts']){
+  test('V1 rejects a signed type-only change to '+file,{...support,timeout:process.platform==='win32'?180000:30000},async t=>{
     const {key,release}=publisher(t),l=await lab(t,1)
     const dir=l.dirs[0]
     await l.stop(0)
@@ -241,12 +242,12 @@ for(const file of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','
   })
 }
 
-test('V1 one owner approval installs two successive signed patches for the same member and room',{...support,timeout:45000},async t=>{
+test('V1 one owner approval installs two successive signed patches for the same member and room',{...support,timeout:process.platform==='win32'?180000:45000},async t=>{
   const {key,release}=publisher(t),l=await lab(t,2)
   const dir=l.dirs[1]
   await l.stop(1)
   const first=release(next)
-  const second=release('1.0.0-beta.3',{},'b'.repeat(40))
+  const second=release('1.0.0-beta.4',{},'b'.repeat(40))
   let offered=first
   configure(dir,key,{read:first.read})
   const approval=readFileSync(join(dir,'updates.json'))
@@ -274,7 +275,7 @@ test('V1 one owner approval installs two successive signed patches for the same 
   await assert.rejects(other.supervise(dir,{read:first.read}),/V1 service update refused/)
 })
 
-test('V1 twelve independent supervisors stage signed code, preserve data and roll back tampered selection',{...support,timeout:90000},async t=>{
+test('V1 twelve independent supervisors stage signed code, preserve data and roll back tampered selection',{...support,timeout:process.platform==='win32'?600000:90000},async t=>{
   const {key,release}=publisher(t),l=await lab(t,12)
   const msg=await l.call(0,'send',{scope:'direct',kind:'question',to:[l.ids[9]],text:'Before hot switch'})
   await until(async()=>(await l.call(9,'inbox')).messages.some((m:any)=>m.id===msg.id))

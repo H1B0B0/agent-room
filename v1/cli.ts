@@ -34,11 +34,14 @@ async function main(){
     return {host:member(details.host),guest:member(details.guest),expires:details.expires}
   }
   if(op==='digest')return describe(JSON.parse(readFileSync(path,'utf8')))
-  if(op==='serve')return serve(dir)
+  const bound=op==='serve'||op==='run'
+  if(bound)check(!args.length||(args.length===2&&a==='--identity'&&/^[a-f0-9]{64}$/.test(b)))
+  if(op==='serve')return serve(dir,b)
   if(op==='run'||op==='updates'){
-    localIdentity(dir)
+    const card=localIdentity(dir)
+    if(bound&&args.length)check(card.id===b)
     const u=await import('./updates.ts')
-    if(op==='run')return u.supervise(dir)
+    if(op==='run')return u.supervise(dir,{identity:card.id})
     confirm()
     return u.configure(dir,a)
   }

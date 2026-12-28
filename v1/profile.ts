@@ -1,10 +1,11 @@
+import {createPrivate,databaseFiles,replaceJSON,storage,storageAsync,tlsTool} from './platform.ts'
 import {initial,edit,validateLayout,type Layout} from './world.ts'
 import {anchor,stamp,validPosition,type Position,type Positions} from './coord.ts'
 import {isDeepStrictEqual} from 'node:util'
-// One fresh, private directory per principal and room. No implicit Duo import.
+// One fresh, private directory per principal and room. No implicit profile import.
 import {execFileSync} from 'node:child_process'
-import {randomBytes, randomUUID, X509Certificate} from 'node:crypto'
-import {readFileSync,writeFileSync,lstatSync,mkdirSync,renameSync} from 'node:fs'
+import {randomBytes, randomUUID, X509Certificate,createPrivateKey} from 'node:crypto'
+import {readFileSync,lstatSync,writeFileSync} from 'node:fs'
 import {isIPv4} from 'node:net'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -18,11 +19,7 @@ export function decode(value:string){
   check(value&&value.length<4096&&/^[\w-]+$/.test(value))
   return JSON.parse(Buffer.from(value,'base64url').toString())
 }
-export function atomic(path:string,data:unknown){
-  const tmp=path+'.'+randomUUID()
-  writeFileSync(tmp,JSON.stringify(data),{flag:'wx',mode:0o600,flush:true})
-  renameSync(tmp,path)
-}
+export const atomic=replaceJSON
 export function privateHost(host:string){
   return isIPv4(host)&&/^(127\.0\.0\.1$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
 }
@@ -48,36 +45,55 @@ export function roster(r:Roster,pin:string){
 // The beta is a separate local baseline. Do not open an older database or
 // copy its permissions implicitly. This marker never goes on a member card.
 const format='agent-room/profile-beta.1'
-export function localIdentity(dir:string){
-  const folder=lstatSync(dir),path=join(dir,'profile.json')
-  check(folder.isDirectory()&&folder.uid===process.getuid?.()&&!(folder.mode&0o077))
-  const meta=lstatSync(path)
-  check(meta.isFile()&&meta.uid===process.getuid?.()&&!(meta.mode&0o077))
-  const card=JSON.parse(readFileSync(path,'utf8'))
+function cardAt(dir:string){
+  const card=JSON.parse(readFileSync(join(dir,'profile.json'),'utf8'))
   check(card.format===format)
   return member(card)
+}
+export function localIdentity(dir:string,extra:string[]=[]){
+  storage(dir,[join(dir,'profile.json'),...extra])
+  return cardAt(dir)
+}
+export async function authorizedIdentity(dir:string,credential:string){
+  await storageAsync(dir,[join(dir,'profile.json'),join(dir,credential)])
+  return cardAt(dir)
 }
 export function init(dir:string,name:string,owner:string,client:string,port:number,api:number,host='127.0.0.1'){
   check(privateHost(host))
   return initialize(dir,name,owner,client,port,api,host,()=>{
-    execFileSync('openssl',['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','365',
+    execFileSync(tlsTool(),['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','365',
       '-subj','/CN=Agent-Room-V1','-keyout','identity.private','-out','identity.pem'],{cwd:dir,stdio:'ignore'})
-    return new X509Certificate(readFileSync(join(dir,'identity.pem'))).fingerprint256.replaceAll(':','').toLowerCase()
+    const cert=new X509Certificate(readFileSync(join(dir,'identity.pem')))
+    check(cert.checkPrivateKey(createPrivateKey(readFileSync(join(dir,'identity.private')))))
+    return cert.fingerprint256.replaceAll(':','').toLowerCase()
   })
 }
 export function initialize(dir:string,name:string,owner:string,client:string,port:number,api:number,host:string,key:()=>string){
   process.umask(0o077)
-  check(process.platform!=='win32'&&Number.isInteger(api)&&api>=1024&&api<=65535&&port!==api)
+  check(Number.isInteger(api)&&api>=1024&&api<=65535&&port!==api)
   const card=member({name,owner,client,host,port,id:'0'.repeat(64),role:'member'})
-  mkdirSync(dir,{mode:0o700})
+  createPrivate(dir)
   card.id=key()
   member(card)
-  atomic(join(dir,'profile.json'),{...card,format})
   atomic(join(dir,'agent.json'),{port:api,token:nonce()})
   atomic(join(dir,'viewer.private'),nonce())
-  const p=new Profile(dir)
-  p.close()
+  // Publish profile.json last. A failed init never adopts a partial home.
+  const path=join(dir,'room.sqlite')
+  writeFileSync(path,'',{flag:'wx',mode:0o600})
+  const db=new DatabaseSync(path)
+  try{schema(db)}finally{db.close()}
+  const identity=host==='hyperdht'?['noise.private']:['identity.private','identity.pem']
+  storage(dir,[...identity,'agent.json','viewer.private','room.sqlite'].map(f=>join(dir,f)))
+  atomic(join(dir,'profile.json'),{...card,format})
   return card
+}
+function schema(db:DatabaseSync){
+  db.exec(`PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT);
+      CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, sender TEXT, id TEXT, body TEXT, receipts TEXT, UNIQUE(sender,id));
+      CREATE INDEX IF NOT EXISTS by_id ON events(id);
+      CREATE TABLE IF NOT EXISTS signals(seq INTEGER PRIMARY KEY, id TEXT UNIQUE, at INTEGER);
+    `)
 }
 export class Profile {
   dir:string
@@ -86,15 +102,17 @@ export class Profile {
   constructor(dir:string){
     process.umask(0o077)
     this.dir=dir
-    this.me=localIdentity(dir)
-    this.db=new DatabaseSync(join(dir,'room.sqlite'))
-    check(this.db.prepare('PRAGMA user_version').get()?.user_version===0)
-    this.db.exec(`PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=2000; PRAGMA journal_mode=WAL;
-      CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY,v TEXT);
-      CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, sender TEXT, id TEXT, body TEXT, receipts TEXT, UNIQUE(sender,id));
-      CREATE INDEX IF NOT EXISTS by_id ON events(id);
-      CREATE TABLE IF NOT EXISTS signals(seq INTEGER PRIMARY KEY, id TEXT UNIQUE, at INTEGER);
-    `)
+    const dbPath=join(dir,'room.sqlite')
+    const files=databaseFiles(dir,'room.sqlite')
+    check(files.includes(dbPath))
+    this.me=localIdentity(dir,[join(dir,'agent.json'),join(dir,'viewer.private'),...files])
+    check(lstatSync(dbPath).size>=512)
+    this.db=new DatabaseSync(dbPath)
+    try{
+      check(this.db.prepare('PRAGMA user_version').get()?.user_version===0)
+      this.db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=2000')
+      check(this.db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table' AND name IN ('config','events','signals')").get()?.n===3)
+    }catch(e){this.db.close();throw e}
   }
   close(){this.db.close()}
   get<T>(key:string,fallback:T):T{

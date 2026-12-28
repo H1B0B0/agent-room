@@ -1,3 +1,4 @@
+import {storage} from './platform.ts'
 import {createServer,connect} from 'node:tls'
 import type {TLSSocket} from 'node:tls'
 import {readFileSync} from 'node:fs'
@@ -29,6 +30,7 @@ function write(s:Channel,obj:unknown){
 }
 
 async function tls(p:Profile,attach:Attach):Promise<Transport>{
+  storage(p.dir,[join(p.dir,'identity.pem'),join(p.dir,'identity.private')])
   const options={
     cert:readFileSync(join(p.dir,'identity.pem')),key:readFileSync(join(p.dir,'identity.private')),
     minVersion:'TLSv1.3' as const,secureOptions:constants.SSL_OP_NO_TICKET,

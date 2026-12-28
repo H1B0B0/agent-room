@@ -8,6 +8,7 @@ import {dirname,join,resolve} from 'node:path'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {isDeepStrictEqual} from 'node:util'
 import {call} from './client.ts'
+import {storage,windows,databaseFiles} from './platform.ts'
 import {atomic,localIdentity} from './profile.ts'
 
 const root=resolve(import.meta.dirname,'..')
@@ -23,7 +24,7 @@ type Release=Metadata&{signature:string}
 type Build={key:string,release:Release,folder:string}
 type State={binding:string,active:Build|null,previous?:Build|null,highest:number,result:string}
 type Reader=(url:string)=>Promise<Buffer>
-type Options={read?:Reader,intervalMs?:number,idleMs?:number,signal?:AbortSignal}
+type Options={identity?:string,read?:Reader,intervalMs?:number,idleMs?:number,signal?:AbortSignal}
 
 // Initial betas precede every RC. Never re-enter beta on a later patch.
 function rank(version:string){
@@ -44,12 +45,13 @@ export function validate(r:Release,key:string){
   return r
 }
 function privateDir(path:string){
-  const info=lstatSync(path)
-  check(info.isDirectory()&&info.uid===process.getuid?.()&&!(info.mode&0o077))
+  storage(dirname(dirname(path)),[path])
+  check(lstatSync(path).isDirectory())
 }
 function scope(dir:string){
-  check(process.platform!=='win32')
-  const me=localIdentity(dir).id
+  const files=databaseFiles(dir,'room.sqlite')
+  check(files.includes(join(dir,'room.sqlite')))
+  const me=localIdentity(dir,files).id
   const db=new DatabaseSync(join(dir,'room.sqlite'),{readOnly:true})
   try{
     db.exec('PRAGMA trusted_schema=OFF')
@@ -80,7 +82,7 @@ export function configure(dir:string,key:string,options:Pick<Options,'read'>={})
 // Fixed by the installed baseline. No new files or dependency installation.
 export function releaseFiles(){
   return ['plugin-sdk.ts','web/avatar.ts','v1/world.ts',
-    pkg,...['cli','client','coord','events','mcp','mesh','noise','profile','server','types','updates'].map(n=>'v1/'+n+'.ts'),
+    pkg,...['cli','client','coord','events','mcp','mesh','noise','platform','windows','profile','server','types','updates'].map(n=>'v1/'+n+'.ts'),
     ...['index.html','index.ts','main.ts','model.ts','floor.ts','isometric.ts','loft.css'].map(n=>'v1/ui/'+n)].sort()
 }
 function regular(base:string,file:string){
@@ -96,7 +98,7 @@ function verifyTree(base:string,release:Release){
   const files=releaseFiles()
   function inspect(dir:string){
     for(const n of readdirSync(join(base,dir),{withFileTypes:true})){
-      const path=join(dir,n.name)
+      const path=dir?dir+'/'+n.name:n.name
       if(n.isDirectory()){
         check(files.some(f=>f.startsWith(path+'/')))
         inspect(path)
@@ -104,9 +106,10 @@ function verifyTree(base:string,release:Release){
     }
   }
   inspect('')
+  storage(dirname(dirname(base)),files.map(f=>join(base,f)))
   check(snapshot(base)===release.checksum)
   check(isDeepStrictEqual(json(join(base,pkg)),{...installed,version:release.version}))
-  for(const path of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts','v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts'])
+  for(const path of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts','v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts','v1/platform.ts','v1/windows.ts'])
     check(regular(base,path).equals(regular(root,path)))
 }
 async function stage(base:string,r:Release,read:Reader,allowed:()=>boolean){
@@ -140,8 +143,10 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
   process.umask(0o077)
   const dir=join(home,'service-updates'),file=join(dir,'selection.json'),policy=join(home,'updates.json')
   const {me,room,binding,baseline}=scope(home)
-  mkdirSync(dir,{recursive:true,mode:0o700})
-  privateDir(dir)
+  check(!options.identity||options.identity===me)
+  if(!existsSync(dir))mkdirSync(dir,{mode:0o700})
+  storage(home,[dir,...[file,policy,join(dir,'supervisor.sqlite'),join(dir,'supervisor.sqlite-journal')].filter(f=>existsSync(f))])
+  check(lstatSync(dir).isDirectory())
   // A process lock separate from the live SQLite database. Released even on crash.
   const lock=new DatabaseSync(join(dir,'supervisor.sqlite'))
   try{lock.exec('BEGIN IMMEDIATE')}catch(error){lock.close();throw error}
@@ -190,9 +195,12 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
   async function boot(build:Build|null){
     check(!signal.aborted&&!running)
     const script=join(pathFor(build),'v1/cli.ts')
-    const proc=spawn(process.execPath,[script,'serve',resolve(home)],{
+    const env:NodeJS.ProcessEnv={PATH:process.env.PATH,AGENT_ROOM_BASELINE:root}
+    if(windows)for(const k of ['SystemRoot','WINDIR','TEMP','TMP','LOCALAPPDATA','ProgramFiles','USERPROFILE'])
+      if(process.env[k])env[k]=process.env[k]
+    const proc=spawn(process.execPath,[script,'serve',resolve(home),'--identity',me],{
       stdio:['ignore',options.read?'ignore':'inherit',options.read?'ignore':'inherit','ipc'],
-      env:{PATH:process.env.PATH,AGENT_ROOM_BASELINE:root}
+      env
     })
     child=proc
     running=true
@@ -257,7 +265,10 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
       if(state.active?.folder!==folder)rmSync(path,{recursive:true,force:true})
     }
   }
-  if(!options.signal){process.once('SIGTERM',stop);process.once('SIGINT',stop)}
+  if(!options.signal){
+    process.once('SIGTERM',stop);process.once('SIGINT',stop)
+    if(process.connected)process.once('disconnect',stop)
+  }
   try{
     // The normal beta launcher never boots a fixture or an old selection.
     check(read||!existsSync(file))
@@ -295,7 +306,7 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
       await pause(options.intervalMs??2000)
     }
   }finally{
-    if(!options.signal){process.off('SIGTERM',stop);process.off('SIGINT',stop)}
+    if(!options.signal){process.off('SIGTERM',stop);process.off('SIGINT',stop);process.off('disconnect',stop)}
     await halt()
     lock.close()
   }

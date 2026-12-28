@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {join} from 'node:path'
 import {mesh} from './mesh.ts'
-import {check,localIdentity,Profile} from './profile.ts'
+import {check,authorizedIdentity,Profile} from './profile.ts'
 import {Events} from './events.ts'
 import {asset} from './ui/index.ts'
 
@@ -13,8 +13,9 @@ function tokenEqual(value:string|undefined,token:string){
   const expected=Buffer.from('Bearer '+token)
   return input.length===expected.length&&timingSafeEqual(input,expected)
 }
-export async function serve(dir:string){
+export async function serve(dir:string,pin?:string){
   const p=new Profile(dir)
+  check(pin===undefined||p.me.id===pin)
   const e=new Events(p)
   const version=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
   const credential=()=>JSON.parse(readFileSync(join(dir,'agent.json'),'utf8'))
@@ -46,22 +47,23 @@ export async function serve(dir:string){
         (!view&&req.headers.origin))return send({error:'Forbidden'},403)
       // Rotation can happen in another process while the request body or inbox
       // is pending. Check the original bearer against the current role's file.
-      const authorized=()=>{
+      const authorized=async()=>{
         try{
+          if((await authorizedIdentity(dir,view?'viewer.private':'agent.json')).id!==p.me.id)return false
           const token=view?JSON.parse(readFileSync(join(dir,'viewer.private'),'utf8')):credential().token
           return typeof token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(token)&&
-            tokenEqual(req.headers.authorization,token)&&localIdentity(dir).id===p.me.id
+            tokenEqual(req.headers.authorization,token)
         }catch{return false}
       }
       const deny=()=>send({error:'Authentication required'},401)
-      if(!authorized())return deny()
+      if(!await authorized())return deny()
       if(Date.now()-start>10000){start=Date.now();calls=0}
       if(++calls>400)return send({error:'Rate limited'},429)
       let n=0
       const chunks:Buffer[]=[]
       for await(const chunk of req){n+=chunk.length;check(n<=24576);chunks.push(chunk)}
       if(stop||res.destroyed)return
-      if(!authorized())return deny()
+      if(!await authorized())return deny()
       const input=JSON.parse(Buffer.concat(chunks).toString('utf8'))
       if(view)return send({...e.state(),...e.history(input.before,input.search),version})
       const {tool,args:a}=input
@@ -81,7 +83,7 @@ export async function serve(dir:string){
               e.once('inbox',done);res.once('close',done)
             })
             if(stop||res.destroyed)return
-            if(!authorized())return deny()
+            if(!await authorized())return deny()
           }
           return send(e.inbox(a.after))
         }

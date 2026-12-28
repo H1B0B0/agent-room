@@ -12,7 +12,7 @@ import {lab,until} from './harness.ts'
 import type {Message} from './types.ts'
 
 const script = (file:string) => fileURLToPath(new URL(file,import.meta.url))
-const options = {skip:process.platform==='win32',timeout:60_000}
+const options = {timeout:process.platform==='win32'?180000:60_000}
 const denied = (op:Promise<unknown>) => assert.rejects(op,/HTTP 400/)
 const stored = (m:Message) => Object.values(m.receipts).every(v => v === 'stored')
 

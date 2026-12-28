@@ -10,12 +10,13 @@ import {once} from 'node:events'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {lab,ports,until} from './harness.ts'
 import {decode,encode,Profile,privateHost} from './profile.ts'
+import {storage} from './platform.ts'
 import {Events} from './events.ts'
 import type {Message} from './types.ts'
 
 const cli=(...args:string[])=>execFileSync(process.execPath,[join(import.meta.dirname,'cli.ts'),...args],
   {encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim()
-const options={skip:process.platform==='win32',timeout:70000}
+const options={timeout:process.platform==='win32'?180000:70000}
 const read=(dir:string,path:string)=>JSON.parse(readFileSync(join(dir,path),'utf8'))
 const find=(items:Message[],id:string)=>items.find(m=>m.id===id)
 const direct=(to:string,text:string)=>({kind:'question',scope:'direct',to:[to],text,id:randomUUID()})
@@ -28,8 +29,11 @@ test('owner CLI pins both identities, expires, renews, admits once and retires a
   const me=JSON.parse(cli('init',a,'Coder','Ann','MCP',String(p),String(q)))
   const other=JSON.parse(cli('init',b,'Peer','Tom','Dot',String(r),String(s)))
   assert.throws(()=>cli('init',a,'Coder','Ann','MCP',String(p),String(q)))
-  assert.equal(statSync(a).mode&0o077,0)
-  assert.equal(statSync(join(a,'identity.private')).mode&0o077,0)
+  storage(a,[join(a,'identity.private')])
+  if(process.platform!=='win32'){
+    assert.equal(statSync(a).mode&0o077,0)
+    assert.equal(statSync(join(a,'identity.private')).mode&0o077,0)
+  }
   for(const bad of ['0.0.0.0','localhost','8.8.8.8','127.7.7.7','169.254.169.254','10.0.0.1/path'])assert(!privateHost(bad))
   const card=cli('card',b)
   assert.equal(cli('create',a,'--approve'),me.id)

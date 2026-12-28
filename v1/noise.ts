@@ -1,6 +1,7 @@
 // Optional, pinned HyperDHT adapter. No DHT creation or module resolution for TLS profiles.
 import {randomBytes} from 'node:crypto'
 import {join} from 'node:path'
+import {storage} from './platform.ts'
 import {readFileSync,lstatSync,writeFileSync} from 'node:fs'
 import {check,initialize,type Profile} from './profile.ts'
 import type {Member} from './types.ts'
@@ -47,8 +48,10 @@ export function initRemote(dir:string,name:string,owner:string,client:string,api
 export async function openNoise(p:Profile,allowed:(id:string)=>boolean,attach:Attach,injected?:Engine):Promise<Transport>{
   const active=()=>p.discoverable&&(p.ticket?.expires??Infinity)>Date.now()
   check(active())
-  const path=join(p.dir,'noise.private'),st=lstatSync(path)
-  check(st.isFile()&&st.uid===process.getuid?.()&&!(st.mode&0o077)&&st.size===32)
+  const path=join(p.dir,'noise.private')
+  storage(p.dir,[path])
+  const st=lstatSync(path)
+  check(st.isFile()&&st.size===32)
   const D=injected??engine(),keys=D.keyPair(readFileSync(path))
   check(Buffer.from(keys.publicKey).toString('hex')===p.me.id)
   const net=new D({ephemeral:true})

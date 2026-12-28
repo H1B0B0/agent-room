@@ -3,7 +3,8 @@
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {lstatSync,readFileSync,existsSync,rmSync} from 'node:fs'
-import {join} from 'node:path'
+import {storage} from './platform.ts'
+import {join,dirname} from 'node:path'
 import {createHash,randomUUID,timingSafeEqual} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import {Profile,atomic,check,nonce} from './profile.ts'
@@ -20,12 +21,12 @@ const policy='dot-approval.private',key='dot-token.private',proposal='dot-propos
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex')
 const hex=(v:unknown)=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
 function privateDir(dir:string){
-  const s=lstatSync(dir)
-  check(process.platform!=='win32'&&s.isDirectory()&&s.uid===process.getuid?.()&&!(s.mode&0o077))
+  storage(dir)
 }
 function read(path:string){
+  storage(dirname(path),[path])
   const s=lstatSync(path)
-  check(s.isFile()&&s.uid===process.getuid?.()&&!(s.mode&0o077)&&s.size<=8192)
+  check(s.isFile()&&s.size<=8192)
   return readFileSync(path,'utf8')
 }
 function valid(b:Binding){

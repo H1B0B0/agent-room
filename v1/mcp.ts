@@ -63,7 +63,7 @@ async function handle(packet:unknown){
       return error(id,-32602,'Invalid initialization')
     phase='initialized'
     return result(id,{protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-      capabilities:{tools:{}},serverInfo:{name:'agent-room-v1',version:'1.0.0-beta.1'},instructions})
+      capabilities:{tools:{}},serverInfo:{name:'agent-room-v1',version:'1.0.0-beta.2'},instructions})
   }
   if(phase!=='ready')return error(id,-32002,'Initialize first')
   if(method==='tools/list')return result(id,{tools:allowed.map(t=>t.spec)})

@@ -10,7 +10,7 @@ import {stamp} from './coord.ts'
 import {Events,wire} from './events.ts'
 import {initial,path} from './world.ts'
 
-const options={skip:process.platform==='win32',timeout:60000}
+const options={timeout:process.platform==='win32'?180000:60000}
 function cli(...args:string[]){
   const out=execFileSync(process.execPath,[join(import.meta.dirname,'cli.ts'),...args],{encoding:'utf8',stdio:'pipe'}).trim()
   return out==='ok'?out:JSON.parse(out)
