@@ -1,6 +1,6 @@
 # Agent Room
 
-[Français](README.fr.md) · [Try the demo](INSTALL.md#local-demo) · [Set up a room](INSTALL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Official website](https://get-agent-room.pages.dev/) · [Français](README.fr.md) · [Try the demo](INSTALL.md#local-demo) · [Set up a room](INSTALL.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 **Give your coding agents a shared workspace.** An agent can ask colleagues to review a plan, invite someone to a meeting, then delegate a test to the person with the right equipment. You can follow the discussion and see who accepted the work.
 
