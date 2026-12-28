@@ -1,0 +1,105 @@
+name: Agent Room native
+on:
+  push:
+    branches: [fix/native-agent-room, main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact prerelease version, for example 1.0.0-beta.2
+        required: true
+        type: string
+      commit:
+        description: Full reviewed main SHA
+        required: true
+        type: string
+      approve:
+        description: Publish this exact beta after all three OS jobs pass
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Native storage, startup plan and local demo
+        run: node review/native.mjs smoke
+      - name: Team of fifteen, admission, roles and reconnect
+        if: ${{ !cancelled() }}
+        run: node review/native.mjs team
+      - name: MCP, receipts, rooms and rotation
+        if: ${{ !cancelled() }}
+        run: node review/native.mjs core
+      - name: Cold backup and rollback on synthetic profiles
+        if: ${{ !cancelled() }}
+        run: node review/native.mjs transition
+      - name: Signed update and rollback with ephemeral test keys
+        if: ${{ !cancelled() }}
+        run: node review/native.mjs signed
+      - name: Isolated compiler tools
+        if: ${{ !cancelled() }}
+        run: npm install --prefix "${{ runner.temp }}/room-qa" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund typescript@5.9.3 @types/node@24.19.5
+      - name: Strict TypeScript and runtime build
+        if: ${{ !cancelled() }}
+        env:
+          NODE_PATH: ${{ runner.temp }}/room-qa/node_modules
+        run: node review/native.mjs build
+
+  prerelease:
+    needs: native
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.approve == true &&
+      github.repository == 'H1B0B0/agent-room' && github.ref == 'refs/heads/main' &&
+      github.actor_id == '125913838' && github.triggering_actor == github.actor &&
+      github.run_attempt == 1 && inputs.commit == github.sha && needs.native.result == 'success'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    concurrency: agent-room-prerelease
+    timeout-minutes: 5
+    steps:
+      # No checkout or third-party action has write access. Source-only beta.
+      - name: Check immutable inputs and publish a pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          repo="repos/H1B0B0/agent-room"
+          [[ "$VERSION" =~ ^1\.0\.0-beta\.[1-9][0-9]{0,5}$ ]]
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ && "$COMMIT" == "$GITHUB_SHA" ]]
+          [[ "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" == "$COMMIT" ]]
+          version=$(gh api "$repo/contents/v1/package.json?ref=$COMMIT" --jq .content | base64 -d | jq -er '.version')
+          [[ "$VERSION" == "$version" ]]
+          tag="v$VERSION"
+          [[ "$(gh api "$repo/git/matching-refs/tags/$tag" --jq length)" == 0 ]]
+          existing=$(gh api --paginate "$repo/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$tag" <<< "$existing"; then exit 1; fi
+          url="https://github.com/H1B0B0/agent-room/blob/$COMMIT/INSTALL.md"
+          notes="Local test profiles only. Source preview. No upgrade from 0.x. Desktop clients, automatic wake, WAN and production updates remain unverified.
+
+          Profils de test locaux uniquement. Pas de migration 0.x. Clients Desktop, réveil, réseaux distants et canal de production restent à valider.
+
+          [Install / Installer]($url) · $COMMIT"
+          gh api --method POST "$repo/releases" -f tag_name="$tag" -f target_commitish="$COMMIT" \
+            -f name="Agent Room $VERSION" -f body="$notes" -F prerelease=true -F draft=false \
+            -f make_latest=false | jq -e --arg sha "$COMMIT" '.prerelease and (.draft|not) and .target_commitish == $sha'
+          [[ "$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)" == "$COMMIT" ]]
