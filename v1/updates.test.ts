@@ -1,0 +1,212 @@
+import {test,type TestContext} from 'node:test'
+import assert from 'node:assert/strict'
+import {generateKeyPairSync,sign} from 'node:crypto'
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync,readFileSync,existsSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {dirname,join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
+import {once} from 'node:events'
+import {describe} from '../plugin-sdk.ts'
+import {execFileSync,spawn} from 'node:child_process'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {lab,until} from './harness.ts'
+import {configure,releaseFiles,signedText,snapshot,supervise,validate} from './updates.ts'
+import {Profile} from './profile.ts'
+
+const current='1.0.0-rc.1',next='1.0.0-rc.2'
+const support={skip:process.platform==='win32'}
+const json=(file:string)=>JSON.parse(readFileSync(file,'utf8'))
+const choice=(dir:string)=>json(join(dir,'service-updates','selection.json'))
+function publisher(t:TestContext){
+  const {publicKey,privateKey}=generateKeyPairSync('ed25519')
+  const key=publicKey.export({format:'der',type:'spki'}).subarray(-32).toString('hex')
+  const root=mkdtempSync(join(tmpdir(),'v1-synthetic-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  function release(version=next,replace:Record<string,string>={}){
+    const files=new Map<string,Buffer>()
+    for(const path of releaseFiles()){
+      const target=join(root,path)
+      mkdirSync(dirname(target),{recursive:true})
+      const supplied=replace[path]??(path==='v1/package.json'?JSON.stringify({...json(path),version}):undefined)
+      const bytes=supplied===undefined?readFileSync(path):Buffer.from(supplied)
+      files.set(path,bytes)
+      writeFileSync(target,bytes)
+    }
+    const metadata={version,checksum:snapshot(root),commit:'a'.repeat(40)}
+    const info={...metadata,signature:sign(null,signedText(metadata),privateKey).toString('hex')}
+    let manifests=0,artifacts=0
+    async function read(url:string){
+      const raw='https://raw.githubusercontent.com/H1B0B0/agent-room/'
+      if(url===raw+'main/updates/v1.json'){
+        manifests++
+        return Buffer.from(JSON.stringify(info))
+      }
+      artifacts++
+      const prefix=raw+info.commit+'/'
+      assert(url.startsWith(prefix))
+      const bytes=files.get(url.slice(prefix.length))
+      assert(bytes)
+      return bytes
+    }
+    return {info,files,read,get manifests(){return manifests},get artifacts(){return artifacts}}
+  }
+  return {key,release}
+}
+function superviseAll(dirs:string[],read:(url:string)=>Promise<Buffer>){
+  const controllers=dirs.map(()=>new AbortController()),errors:unknown[]=[]
+  const jobs=dirs.map((dir,i)=>supervise(dir,{read,intervalMs:180,idleMs:30,signal:controllers[i].signal})
+    .catch(e=>{errors.push(e)}))
+  const close=async()=>{
+    controllers.forEach(c=>c.abort())
+    await Promise.all(jobs)
+    assert.deepEqual(errors,[])
+  }
+  close.one=async(i:number)=>{controllers[i].abort();await jobs[i]}
+  return close
+}
+
+test('V1 publisher, signature, version, metadata and schema rejection',support,async t=>{
+  const {key,release}=publisher(t),{info}=release()
+  assert.deepEqual(validate(info,key),info)
+  assert.throws(()=>validate(info,publisher(t).key))
+  for(const delta of [{signature:''},{signature:'0'.repeat(128)},{commit:'0'.repeat(40)},{checksum:'0'.repeat(64)},
+    {version:'1.0.1'},{url:'https://invalid.example'}])assert.throws(()=>validate({...info,...delta},key))
+  for(const version of [current,'0.8.4','1.1.0','1.0.0-rc.00'])assert.throws(()=>validate(release(version).info,key))
+  const l=await lab(t,1)
+  await l.stop(0)
+  const db=new DatabaseSync(join(l.dirs[0],'room.sqlite'))
+  db.exec('PRAGMA user_version=1')
+  db.close()
+  assert.throws(()=>configure(l.dirs[0],key))
+  await assert.rejects(supervise(l.dirs[0],{read:release().read}))
+})
+
+test('V1 run CLI starts without consent and stops its child cleanly',{...support,timeout:15000},async t=>{
+  const l=await lab(t,1)
+  await l.stop(0)
+  const dir=l.dirs[0]
+  assert.throws(()=>execFileSync(process.execPath,['v1/cli.ts','updates',dir,'1'.repeat(64)],{stdio:'ignore'}))
+  const child=spawn(process.execPath,['v1/cli.ts','run',dir],{stdio:'ignore'})
+  try{
+    await until(async()=>(await l.call(0,'state')).version===current,10000)
+    assert(!existsSync(join(dir,'updates.json')))
+  }finally{
+    const closed=once(child,'exit')
+    child.kill('SIGTERM')
+    assert.equal((await closed)[0],0)
+  }
+  await assert.rejects(l.call(0,'state'))
+})
+
+test('V1 consent, digest, frozen permissions code, failed candidate, replay floor and recovery',{...support,timeout:45000},async t=>{
+  const {key,release}=publisher(t),l=await lab(t,1)
+  const dir=l.dirs[0]
+  await l.stop(0)
+  let feed=release()
+  const stop=superviseAll([dir],url=>feed.read(url))
+  try{
+    await until(()=>l.call(0,'state'))
+    await sleep(350)
+    assert.equal(feed.manifests,0)
+    await assert.rejects(supervise(dir,{read:feed.read}))
+    feed.files.set('v1/server.ts',Buffer.from('tampered'))
+    execFileSync(process.execPath,['v1/cli.ts','updates',dir,key,'--approve'])
+    await until(async()=>feed.artifacts>=releaseFiles().length)
+    assert.equal((await l.call(0,'state')).version,current)
+    assert(!existsSync(join(dir,'service-updates','selection.json')))
+    feed=release(next,{'v1/profile.ts':'// altered policy'})
+    await until(async()=>feed.artifacts>=releaseFiles().length)
+    assert(!existsSync(join(dir,'service-updates','selection.json')))
+    feed=release(next,{'v1/server.ts':'invalid syntax!'})
+    await until(async()=>choice(dir).result==='recovered')
+    assert.equal((await l.call(0,'state')).version,current)
+    assert.equal(json(join(dir,'updates.json')).enabled,false)
+    feed=release()
+    configure(dir,key)
+    await until(async()=>feed.manifests>=2)
+    assert.equal(feed.artifacts,0)
+    assert.equal(choice(dir).result,'recovered')
+  }finally{await stop()}
+})
+
+test('V1 twelve independent supervisors stage signed code, preserve data and roll back tampered selection',{...support,timeout:90000},async t=>{
+  const {key,release}=publisher(t),l=await lab(t,12)
+  const msg=await l.call(0,'send',{scope:'direct',kind:'question',to:[l.ids[9]],text:'Before hot switch'})
+  await until(async()=>(await l.call(9,'inbox')).messages.some((m:any)=>m.id===msg.id))
+  await Promise.all(l.dirs.map((_,i)=>l.stop(i)))
+  const grants=new Profile(l.dirs[0])
+  const spec=describe({protocol:'duo.plugin/1',id:'marker',version:'1.0.0',types:{alpha:{code:'integer'}},
+    permissions:['receive','send'],source:{project:'test/synthetic',revision:'0'.repeat(40)}})
+  const local=join(l.dirs[0],'test-contract.json')
+  writeFileSync(local,JSON.stringify(spec.manifest))
+  grants.permit(l.ids[1],local,spec.digest,'send')
+  grants.permit(l.ids[2],local,spec.digest,'receive')
+  grants.permit(l.ids[2],local,spec.digest,'off')
+  grants.close()
+  const feed=release()
+  for(const dir of l.dirs)configure(dir,key)
+  let outage=true
+  const stop=superviseAll(l.dirs,async url=>{
+    if(outage){outage=false;throw Error('Synthetic outage')}
+    return feed.read(url)
+  })
+  try{
+    await until(async()=>l.dirs.every(dir=>choice(dir).result==='installed'),45000)
+    assert(!outage)
+    await l.ready()
+    for(const [i,dir] of l.dirs.entries()){
+      const s=await l.call(i,'state')
+      assert.equal(s.version,next)
+      assert.equal(s.me,l.ids[i])
+      assert.equal(s.room,l.ids[0])
+      const copy=new DatabaseSync(join(dir,'service-updates','before-switch.sqlite'),{readOnly:true})
+      assert.equal(copy.prepare('PRAGMA quick_check').get()?.quick_check,'ok')
+      copy.close()
+    }
+    const grants=await l.call(0,'plugins')
+    assert.equal(grants.length,1)
+    assert.equal(grants[0].digest,spec.digest)
+    assert.equal(grants[0].peer,l.ids[1])
+    assert(grants[0].send&&!grants[0].receive)
+    const before=(await l.call(9,'inbox')).messages.filter((m:any)=>m.id===msg.id)
+    assert.equal(before.length,1)
+    const reply=await l.call(9,'send',{scope:'direct',kind:'reply',parent:msg.id,to:[l.ids[0]],text:'After hot switch'})
+    await until(async()=>(await l.call(0,'inbox')).messages.some((m:any)=>m.id===reply.id))
+    await stop.one(11)
+    await until(async()=>!(await l.call(0,'state')).members.find((m:any)=>m.id===l.ids[11]).online)
+    const deferred={scope:'direct',kind:'message',queue:true,to:[l.ids[11]],text:'Offline in rc.2'}
+    await assert.rejects(l.call(0,'send',deferred))
+    execFileSync(process.execPath,['v1/cli.ts','outbox',l.dirs[0],'on','--approve'])
+    const queued=await l.call(0,'send',deferred)
+    assert.equal(queued.receipts[l.ids[11]],'pending')
+    // A copied approval is bound to another member. Restart the installed build
+    // offline from its own verified selection, without any new feed requests.
+    writeFileSync(join(l.dirs[11],'updates.json'),readFileSync(join(l.dirs[0],'updates.json')))
+    let checks=0
+    const restart=superviseAll([l.dirs[11]],async url=>{checks++;return feed.read(url)})
+    try{
+      await l.ready()
+      await until(async()=>(await l.call(0,'history')).messages.find((m:any)=>m.id===queued.id)?.receipts[l.ids[11]]==='stored')
+      assert.equal((await l.call(11,'inbox')).messages.filter((m:any)=>m.id===queued.id).length,1)
+      assert.equal((await l.call(11,'state')).version,next)
+      assert.equal(checks,0)
+    }finally{await restart()}
+  }finally{await stop()}
+  const dir=l.dirs[0]
+  const p=new Profile(dir)
+  p.permit(l.ids[1],local,spec.digest,'off')
+  p.revoke(l.ids[1])
+  p.close()
+  const file=join(dir,'service-updates',choice(dir).active.folder,'v1/server.ts')
+  writeFileSync(file,'modified after install')
+  const close=superviseAll([dir],feed.read)
+  try{
+    await until(async()=>choice(dir).result==='recovered')
+    const state=await l.call(0,'state')
+    assert.equal(state.version,current)
+    assert.deepEqual(await l.call(0,'plugins'),[])
+    assert(!state.members.some((m:any)=>m.id===l.ids[1]))
+    assert.equal((await l.call(0,'inbox')).messages.filter((m:any)=>m.parent===msg.id).length,1)
+    assert.equal(json(join(dir,'updates.json')).enabled,false)
+  }finally{await close()}
+})

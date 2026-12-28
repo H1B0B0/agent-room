@@ -16,3 +16,9 @@ __pycache__/
 studio/Agent-Room-Loft.html
 studio/frame*.png
 /Duo-Replay.html
+# V1 profiles belong outside this checkout.
+**/agent.json
+**/profile.json
+**/identity.pem
+**/service-updates/
+**/updates.json

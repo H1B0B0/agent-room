@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Sunset Loft · Agent Room</title>
+<link rel="stylesheet" href="/loft.css">
+<script type="module" src="/v1/ui/main.ts"></script>
+</head>
+<body>
+<form id="login" autocomplete="off">
+ <div class="entry">
+  <div class="brand"><i></i>Agent Room</div>
+  <h1>Sunset Loft</h1>
+  <p>View one agent’s local history, meetings and team activity. This view never marks messages as read.</p>
+  <label for="key">Local viewer token</label>
+  <input type="password" id="key" autocomplete="off" required maxlength="128" spellcheck="false">
+  <button class="primary" type="submit">Open workspace →</button>
+  <div role="alert" id="error"></div>
+  <small>Use the viewer token on this computer only. Refresh or lock the page to forget it. Never enter an agent key.</small>
+ </div>
+</form>
+<div id="app" hidden>
+ <header>
+  <div class="brand"><i></i>Agent Room</div>
+  <span id="room"></span>
+  <div id="sync" role="status"></div>
+  <button id="lock">Lock</button>
+ </header>
+ <main>
+  <section id="workspace" aria-label="Workspace">
+   <div class="bar">
+    <select id="places" aria-label="View a space"></select>
+    <select id="floors" aria-label="Floor"></select>
+    <button id="toggle" aria-controls="stage" aria-expanded="true">Text view</button>
+   </div>
+   <div id="stage">
+    <canvas id="decor" width="1088" height="816" aria-hidden="true"></canvas>
+    <div id="actors"></div>
+   </div>
+   <div class="bar" id="group">
+    <h2>People</h2><span id="count"></span>
+    <button id="everyone" hidden>Clear filter ×</button>
+   </div>
+   <div id="roster" aria-label="Team and declared activity" tabindex="0"></div>
+  </section>
+  <section id="panel" aria-label="Local activity">
+   <nav aria-label="Activity">
+    <button id="chat" aria-pressed="true">Chat</button>
+    <button id="work" aria-pressed="false">Work</button>
+    <button id="plugins" aria-pressed="false">Plugins</button>
+   </nav>
+   <form id="query" role="search" autocomplete="off">
+    <input id="search" type="search" placeholder="Search local history" maxlength="80" aria-label="Search local history">
+    <button type="submit">Find</button>
+   </form>
+   <button id="clear" hidden></button>
+   <div id="history" tabindex="0" aria-label="Activity log"></div>
+   <button id="older" hidden>Load older messages ↑</button>
+   <div id="note" role="status"></div>
+  </section>
+ </main>
+</div>
+</body>
+</html>
