@@ -105,7 +105,7 @@ function folder(h:NativeHost,parts:string[],create:boolean){
 }
 function exactFile(path:string,expected:string,uid?:number){
   const f=stat(path)
-  check(f?.isFile()&&f.nlink===1&&f.size===Buffer.byteLength(expected))
+  check(f&&f.isFile()&&f.nlink===1&&f.size===Buffer.byteLength(expected))
   if(uid!==undefined)check(f.uid===uid&&!(f.mode&0o077))
   check(readFileSync(path,'utf8')===expected)
 }

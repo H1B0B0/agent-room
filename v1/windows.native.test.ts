@@ -91,7 +91,7 @@ test('simulated Windows IPC · canonical path gate, fresh decisions, serial chec
     assert.equal(packets.length,0)
     api.winCreate(root)
     api.winCheck(root,[nested,file])
-    assert.deepEqual(packets,[['C',root],['V',root,nested,file]])
+    assert.deepEqual(packets,[['C',root],['S',root,nested,file]])
     links=2
     assert.throws(()=>api.winCheck(root,[file]),rejected)
     links=1

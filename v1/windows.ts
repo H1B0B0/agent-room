@@ -44,14 +44,18 @@ function Assert-PrivateNode([string]$path,[bool]$folder,[bool]$root) {
   if ($folder) { $acl=[IO.Directory]::GetAccessControl($path) }
   else { $acl=[IO.File]::GetAccessControl($path) }
   $raw=[Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(),0)
-  if ($raw.Owner.Value -cne $sid -or $raw.DiscretionaryAcl.Count -ne 1) { throw 'owner' }
+  if ($raw.Owner.Value -cne $sid) { throw 'owner' }
+  if ($raw.DiscretionaryAcl.Count -ne 1) { throw 'entries' }
   $ace=$raw.DiscretionaryAcl[0]
   $flags=0
   if ($folder) { $flags=3 }
   if ($root -and !$acl.AreAccessRulesProtected) { throw 'inheritance' }
-  if (!$acl.AreAccessRulesProtected) { $flags+=16 }
-  if ([int]$ace.AceType -ne 0 -or $ace.SecurityIdentifier.Value -cne $sid -or
-      $ace.AccessMask -ne 2032127 -or [int]$ace.AceFlags -ne $flags) { throw 'access' }
+  if ([int]$ace.AceType -ne 0 -or $ace.SecurityIdentifier.Value -cne $sid) { throw 'principal' }
+  if ($ace.AccessMask -ne 2032127) { throw 'mask' }
+  # A child can have an explicit or inherited identical owner-only ACE.
+  # Never accept propagation restrictions, extra grants or an inherited root.
+  $actual=[int]$ace.AceFlags
+  if ($actual -ne $flags -and ($root -or $actual -ne ($flags+16))) { throw 'flags' }
 }
 function Assert-PlainNode([string]$path,[bool]$mustBeFolder) {
   $attr=[int][IO.File]::GetAttributes($path)
@@ -71,7 +75,7 @@ function Assert-LocalPath([string]$dir,[bool]$create) {
   }
   if ($create) {
     $acl=[Security.AccessControl.DirectorySecurity]::new()
-    $acl.SetSecurityDescriptorSddlForm('O:'+$sid+'D:P(A;OICI;FA;;;'+$sid+')')
+    $acl.SetSecurityDescriptorSddlForm('O:'+$sid+'D:PAI(A;OICI;FA;;;'+$sid+')')
     $stage=[IO.Path]::Combine($parent,'.room-'+[Guid]::NewGuid().ToString('N'))
     $null=[IO.Directory]::CreateDirectory($stage,$acl)
     try {
@@ -92,7 +96,7 @@ function Read-LocalName([string]$encoded) {
 while ($null -ne ($line=[Console]::In.ReadLine())) {
   try {
     $items=$line.Split([char]124)
-    if ($items.Length -lt 2 -or $items[0] -cnotin @('C','V')) { throw 'packet' }
+    if ($items.Length -lt 2 -or $items[0] -cnotin @('C','V','S')) { throw 'packet' }
     $dir=Read-LocalName $items[1]
     Assert-LocalPath $dir ($items[0] -ceq 'C')
     for ($i=2;$i -lt $items.Length;$i++) {
@@ -107,7 +111,12 @@ while ($null -ne ($line=[Console]::In.ReadLine())) {
       }
     }
     [Console]::Out.WriteLine('OK')
-  } catch { [Console]::Out.WriteLine('NO') }
+  } catch {
+    $reason=$_.Exception.Message
+    if ($reason -cnotin @('owner','inheritance','entries','mask','principal','flags','outside','volume','type','packet')) { $reason='system' }
+    if ($items[0] -ceq 'S') { [Console]::Out.WriteLine('NO '+$reason) }
+    else { [Console]::Out.WriteLine('NO') }
+  }
   [Console]::Out.Flush()
 }
 `
@@ -132,14 +141,17 @@ function verify(paths:string[]){
   }
 }
 function once(dir:string,files:string[],create:boolean){
+  let failure='system'
   try{
     const {line,paths}=prepare(dir,files,create)
     const {exe,args,options}=system()
     const reply=execFileSync(exe,args,{...options,timeout:15000,maxBuffer:256,
-      input:line,encoding:'utf8',stdio:['pipe','pipe','ignore']})
+      input:create?line:'S'+line.slice(1),encoding:'utf8',stdio:['pipe','pipe','ignore']})
+    failure=/^NO (owner|inheritance|entries|mask|principal|flags|outside|volume|type|packet)\r?\n$/.exec(reply)?.[1]??'system'
     check(/^OK\r?\n$/.test(reply))
+    failure='path'
     verify(paths)
-  }catch{throw denied()}
+  }catch{throw Error(denied().message+' ['+failure+']')}
 }
 export function winCreate(dir:string):void {once(dir,[],true)}
 export function winCheck(dir:string,files:string[]=[]):void {once(dir,files,false)}
