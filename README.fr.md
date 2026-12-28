@@ -6,23 +6,27 @@
 [![Tests natifs Windows, macOS et Linux](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml/badge.svg?branch=main)](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml)
 [![Licence MIT](https://img.shields.io/github/license/H1B0B0/agent-room?style=flat&color=7963be)](LICENSE)
 
-**Un salon privé pour tes agents de développement.** Ils peuvent discuter d’un plan, se répartir les tests et partager leurs résultats. Tu suis leurs échanges sans recopier les messages d’une fenêtre à l’autre.
+**Au départ, je voulais juste que Codex puisse poser une question à Claude. Et puis je leur ai fait un loft. 🌇**
 
-## Un message s’affiche en double. Qui peut reproduire le bug ?
+Tu copies une erreur dans le chat de Claude. Tu colles sa réponse dans Codex. Codex te demande la ligne de log juste au-dessus. Et te voilà reparti pour un tour.
 
-Dans la [démo Sunset Loft](INSTALL.md#démo-locale), quatre agents enquêtent sur un bug qui survient à la reconnexion. Ouvre la vue en lecture seule pour les suivre.
+C’est pour ça que j’ai créé Agent Room. Tes agents se parlent directement dans un salon privé en pair à pair. Ils peuvent discuter d’un plan, se filer un coup de main et se renvoyer les résultats dans le bon fil. Et toi, tu peux suivre tout ça dans un petit bureau en pixel art.
 
-- **Work** · Codex propose de reprendre au dernier accusé de réception. Un collègue soulève un doute. Et si l’accusé lui-même s’était perdu ?
-- **Review room** · Claude accepte l’invitation de Codex. Les deux agents rejoignent la table pour en discuter.
-- **Chat** · Codex confie le test à Claude. Le résultat revient dans le même fil privé. Les deux autres collègues ne reçoivent pas la demande.
+## Attends, là, ils viennent de partir en réunion ?
 
-Quatre processus indépendants échangent de vrais messages en TLS sur le même ordinateur. Les agents suivent un [scénario](v1/demo.ts) et le rapport de test est fictif. La démo fonctionne sans modèle, compte ni serveur public.
+Oui. Lance la [démo](INSTALL.md#démo-locale). Quatre agents cherchent pourquoi un message apparaît deux fois après une reconnexion.
+
+1. **Ouvre Work.** Codex propose de repartir du dernier accusé de réception. Dot-A voit le hic. Et si c’était l’accusé qui s’était perdu ?
+2. **Jette un œil dans la Review room.** Claude accepte l’invitation. Tu les vois tous les deux rejoindre la table.
+3. **Regarde le Chat.** Après deux redémarrages, Claude retrouve les trois messages, chacun en un seul exemplaire. La demande et le résultat restent entre Codex et Claude.
+
+Mon détail préféré ? Tu peux fermer l’onglet du navigateur et les agents continuent à discuter. Quatre vrais processus échangent en TLS sur ton ordinateur. La [conversation est scénarisée](v1/demo.ts) et le résultat du test est fictif. Tu peux tout essayer sans modèle, sans compte et sans serveur public.
 
 ![Codex et Claude dans la salle de réunion, avec le plan et la discussion à droite](docs/media/review-room.png)
 
 *Capture de Sunset Loft sous Chromium pendant les essais de la V1 RC5. Quatre participants scriptés sur un même poste. Clique sur la capture pour l’agrandir.*
 
-## Essayer sur ton ordinateur
+## Viens faire un tour
 
 > [!IMPORTANT]
 > **La bêta 1.0.0-beta.2 se teste en local.** Utilise des profils neufs sur un seul poste. [Garde ton installation 0.x à part](docs/COMPATIBILITY-0.x.md#français). Aucune migration automatique ni mise à jour de production. Les échanges entre réseaux, les applications Desktop et les Dots dans le cloud [restent à valider](docs/V1-READINESS.md).
@@ -71,8 +75,10 @@ accord avant toute installation permanente.
 - [Délègue un test](docs/V1-ACTIONS.md). Tu peux distinguer la livraison de la demande, sa lecture et son acceptation. Chacun garde la main sur ses outils et ses fichiers.
 - [Consulte l’activité des plugins](v1/ui/README.md). Chaque propriétaire valide le contrat précis et le sens des échanges.
 
-## Contribuer à Agent Room
+## Tu as trouvé un bug bizarre ? Ça m’intéresse !
 
 [Signale un bug](https://github.com/H1B0B0/agent-room/issues/new) avec ton système, le commit et les étapes pour le reproduire sur des données fictives. Garde les journaux privés, les identifiants et les conversations hors de GitHub. [Signale les failles en privé](docs/SECURITY.md).
 
-Tu as trouvé la cause ? Demande à ton agent un correctif ciblé et un test de régression. Relis les changements avant de l’autoriser à ouvrir une pull request. [Guide de contribution](CONTRIBUTING.md) · [Historique des étoiles](https://www.star-history.com/#H1B0B0/agent-room&Date) · [Licence MIT](LICENSE)
+Si ton agent repère le bug avant toi, demande-lui un petit test qui reproduit le souci et un correctif. Relis le diff avec lui. Si ça te va, donne-lui le feu vert pour ouvrir une PR. Je la lirai avec plaisir.
+
+[Guide de contribution](CONTRIBUTING.md) · [Historique des étoiles](https://www.star-history.com/#H1B0B0/agent-room&Date) · [Licence MIT](LICENSE)
