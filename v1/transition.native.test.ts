@@ -4,7 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync,spawn} from 'node:child_process'
 import {createHash,randomUUID} from 'node:crypto'
-import {chmodSync,existsSync,mkdirSync,readdirSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
+import {chmodSync,existsSync,mkdirSync,readdirSync,readFileSync,realpathSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {dirname,join,relative} from 'node:path'
 import {createInterface} from 'node:readline'
@@ -38,16 +38,24 @@ function matches(records:ReturnType<typeof inspect>,expected:ReturnType<typeof i
   // Avoid dumping private paths and fingerprints in a failure report.
   assert(isDeepStrictEqual(records,expected),'Cold profile integrity check failed')
 }
-function backup(root:string,dest:string){
+function backup(root:string,dest:string,beforeFile=()=>{}){
   const records=inspect(root)
-  createPrivate(dest)
+  const stage=dest+'-partial'
+  assert(!existsSync(dest),'Refuse existing backup')
+  createPrivate(stage)
   for(const {name,sha} of records){
-    const path=join(dest,name)
+    const path=join(stage,name)
     if(sha===null)mkdirSync(path,{mode:0o700})
-    else writeFileSync(path,readFileSync(join(root,name)),{mode:0o600,flag:'wx',flush:true})
+    else{
+      beforeFile()
+      writeFileSync(path,readFileSync(join(root,name)),{mode:0o600,flag:'wx',flush:true})
+    }
   }
-  matches(inspect(dest),records)
+  matches(inspect(stage),records)
   matches(inspect(root),records)
+  assert(!existsSync(dest))
+  renameSync(stage,dest)
+  matches(inspect(dest),records)
   return records
 }
 
@@ -69,6 +77,31 @@ test('Cold copy refuses excessive access before creating a backup',{timeout:wind
   assert.throws(()=>backup(src,dest),/Private/)
   assert(!existsSync(dest))
 })
+
+test('Interrupted or full-disk cold copy never publishes a partial backup or changes the source',
+  {timeout:windows?90000:15000},t=>{
+    const root=temporary(),src=join(root,'original')
+    createPrivate(root)
+    t.after(()=>cleanup(root))
+    createPrivate(src)
+    for(const marker of ['one','two'])writeFileSync(join(src,marker),marker,{mode:0o600,flag:'wx'})
+    const previous=inspect(src)
+    for(const code of ['ENOSPC','EINTR']){
+      const dest=join(root,code)
+      let writes=0
+      assert.throws(()=>backup(src,dest,()=>{
+        if(++writes===2)throw Object.assign(Error('Synthetic write interruption'),{code})
+      }),{code})
+      assert(!existsSync(dest))
+      assert.equal(inspect(dest+'-partial').length,1)
+      assert.throws(()=>backup(src,dest))
+      matches(inspect(src),previous)
+    }
+    const dest=join(root,'verified')
+    matches(backup(src,dest),previous)
+    assert.throws(()=>backup(src,dest))
+    matches(inspect(dest),previous)
+  })
 
 // Keep the exact generated generic MCP command. Await exit before a cold copy,
 // including on platforms where an open file handle can prevent cleanup.

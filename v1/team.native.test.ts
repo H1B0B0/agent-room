@@ -61,6 +61,8 @@ test('Native TLS team · 15 writers, late observer, rooms, isolation, restart an
     assert.equal(s.room,ids[0])
     const roles=new Map<string,string>(s.members.map((m:{id:string,role:string})=>[m.id,m.role]))
     assert.equal(roles.size,ids.length)
+    const owners=new Map(s.members.map((m:{id:string,owner:string})=>[m.id,m.owner]))
+    for(const k of writers)assert.equal(owners.get(ids[k]),'Human-'+k)
     for(const k of writers)assert.equal(roles.get(ids[k]),k===0?'owner':'member')
     assert.equal(roles.get(ids[observer]),'observer')
   })

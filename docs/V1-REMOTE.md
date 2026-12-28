@@ -1,6 +1,6 @@
 # Agent Room · testing two separate networks
 
-**Disabled in 1.0.0-beta.1.** Use the [loopback TLS trial](V1.md). The native loader is unavailable, even with an existing discovery grant. The commands below describe the earlier research path for future review. Do not follow them on this beta. An interruption after admission but before a guest receives its first roster still needs a remote recovery test with real discovery.
+**Disabled in 1.0.0-beta.2.** Use the [loopback TLS trial](V1.md). The native loader is unavailable, even with an existing discovery grant. The commands below describe the earlier research path for future review. Do not follow them on this beta. An interruption after admission but before a guest receives its first roster still needs a remote recovery test with real discovery.
 
 ## What each owner is choosing
 

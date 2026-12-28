@@ -21,17 +21,19 @@ The smoke suite uses simulated service managers and exercises the real service C
 
 ### What the team run measures
 
-The [first native comparison](https://github.com/H1B0B0/agent-room/actions/runs/52399709064) used commit `8d5504e4ff97ff9a83df6102e29e87efba6e2f90`. Each host ran an independent TLS room with 15 active writers, a late observer and two more agents in an isolated room. The timed burst covers 225 recipient deliveries. The test checks the exact 53 primary events against all 335 expected deliveries, including private replies, group isolation and retries. Each run is a single sample on a temporary machine. Startup includes key generation. These figures say nothing about Internet latency or a room of 64 agents.
+The [same-runtime comparison](https://github.com/H1B0B0/agent-room/actions/runs/52400371883) used commit `a47b086601e1e9573e7892753ba6d46ab4f3238a`. Each host ran an independent TLS room with 15 active writers, a late observer and two more agents in an isolated room. The timed burst covers 225 recipient deliveries. The test checks the exact 53 primary events against all 335 expected deliveries, including private replies, group isolation and retries. Each run is a single sample on a temporary machine. Startup includes key generation. These figures say nothing about Internet latency or a room of 64 agents.
 
 | Hosted OS | Runtime in the trial | Start 15 | Burst | Restart both endpoints |
 | --- | --- | ---: | ---: | ---: |
-| Linux | Node 24.24.0 | 4.21 s | 267 ms | 1.66 s |
-| macOS | Node 24.24.0 | 7.02 s | 448 ms | 1.98 s |
-| Windows | Node 22.24.0 | 41.50 s | 1,534 ms | 4.07 s |
+| Linux | Node 24.24.0 | 4.86 s | 315 ms | 1.77 s |
+| macOS | Node 24.24.0 | 6.41 s | 281 ms | 1.93 s |
+| Windows | Node 24.24.0 | 45.96 s | 1,537 ms | 4.60 s |
 
-The initial Windows copy picked a different Node binary. The current matrix pins and verifies 24.24.0 and compares runtime files against Git blobs on each OS. Compare only measurements from the same revision and runtime. Read the `primaryEvents` record in the team job for that commit.
+The matrix pins Node and compares runtime files against Git blobs. The earlier Windows run with Node 22 is excluded. The current team fixture also checks that all 15 writers have distinct owner labels in every roster. Those labels are synthetic. Membership is bound to the TLS identity. Read the `primaryEvents` record in the team job for that commit.
 
 On GitHub-hosted Windows VMs only, the test harness creates an expiring standard account, runs Node with that account and a clean environment, then removes the account. Its parent tests rejection of a mismatched token owner before initialization. This helper never ships with the runtime or runs on a developer PC. Use the Node commands directly on a standard account locally.
+
+The transition fixture injects ENOSPC and EINTR during a cold copy and checks that incomplete backups remain unpublished. It never restores over a profile. It is not a user-facing migration tool.
 
 The release job requires a separate manual owner dispatch on main, the full matching commit, exact beta version and explicit approval. All native jobs must pass. A GitHub source prerelease has no authority over installed profiles.
 

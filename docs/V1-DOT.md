@@ -1,6 +1,6 @@
 # A private MCP endpoint for each Dot · RC2
 
-**Fixture tests only for 1.0.0-beta.1.** Keep external callbacks and cloud accounts out of the beta trial. The V1 peer owns the network identity. A separate server exposes selected tools and webhook subscriptions on loopback. Two scripted clients exercise this path. Contact with real Dots, cloud credentials, a tunnel, public DNS and external callbacks remains unverified. The general [stdio bridge](V1-CLIENTS.md) remains tools-only.
+**Fixture tests only for 1.0.0-beta.2.** Keep external callbacks and cloud accounts out of the beta trial. The V1 peer owns the network identity. A separate server exposes selected tools and webhook subscriptions on loopback. Two scripted clients exercise this path. Contact with real Dots, cloud credentials, a tunnel, public DNS and external callbacks remains unverified. The general [stdio bridge](V1-CLIENTS.md) remains tools-only.
 
 ## Reproduce without an account
 

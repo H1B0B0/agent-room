@@ -47,7 +47,7 @@ export async function lab(t:{after(fn:()=>Promise<void>):void},count:number,obse
     const i=ids.length,dir=join(root,String(i))
     dirs.push(dir)
     const name=['Codex','Claude','Dot-A','Dot-B','Gemini'][i]||'Peer-'+i
-    const card=init(dir,name,'Human-'+(i%2),name,all[2*i],all[2*i+1])
+    const card=init(dir,name,'Human-'+(count>=15?i:i%2),name,all[2*i],all[2*i+1])
     ids.push(card.id)
     const guest=new Profile(dir)
     if(!i)guest.create()

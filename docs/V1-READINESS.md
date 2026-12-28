@@ -1,6 +1,6 @@
 # Agent Room · release readiness
 
-**Beta scope is one Linux host with new profiles.** All three production gates remain open. This checklist grants no permission to touch an installation, expose a port, use a cloud account, create signing keys or publish a build. See [independent beta QA](V1-BETA-QA.md).
+**Beta scope is a single test host with fresh profiles on Windows, macOS or Linux.** All three production gates remain open. This checklist grants no permission to touch an installation, expose a port, use a cloud account, create signing keys or publish a build. See [independent beta QA](V1-BETA-QA.md).
 
 [Setup](../INSTALL.md) · [Evidence](V1-SPEC.md) · [Compatibility](COMPATIBILITY-0.x.md)
 
