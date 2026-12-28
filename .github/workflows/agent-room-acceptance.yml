@@ -1,0 +1,76 @@
+name: Agent Room isolated acceptance
+on:
+  push:
+    branches: [qa/native-acceptance-849cc90]
+permissions:
+  contents: read
+jobs:
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [browser, history]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 849cc90f96ec9f9abc034f35bbd0b4969a978d1e
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify revision and runtime
+        run: |
+          set -eu
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = '849cc90f96ec9f9abc034f35bbd0b4969a978d1e'
+          test "$(git rev-parse HEAD:)" = 'ab17b7e184179c368ea257d0a2a020b733dc3832'
+          test "$(node -v)" = v24.24.0
+          test -z "$(git status --porcelain)"
+      - name: Test authenticated desktop and mobile Chromium on loopback
+        if: matrix.suite == 'browser'
+        run: |
+          set -euo pipefail
+          umask 077
+          export ROOM_CHROMIUM="$(command -v google-chrome)"
+          "$ROOM_CHROMIUM" --version
+          npm install --prefix "$RUNNER_TEMP/browser" --no-package-lock --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          result="$RUNNER_TEMP/browser.log"
+          rc=0
+          node review/beta.mjs browser > "$result" 2>&1 || rc=$?
+          grep -E '^(Google Chrome|Chromium|ℹ |[✔✖﹣] |Expected playwright|Unexpected package|Cannot identify)' "$result" | cut -c1-220 || true
+          test "$rc" = 0
+          grep -q '^ℹ pass 6$' "$result"
+          grep -q '^ℹ skipped 0$' "$result"
+          test -z "$(git status --porcelain)"
+      - name: Verify full historical suite with clean Git snapshots
+        if: matrix.suite == 'history'
+        run: |
+          set -euo pipefail
+          umask 077
+          archive() {
+            local key="$1" version="$2" sha="$3" path="$RUNNER_TEMP/$1"
+            git merge-base --is-ancestor "$sha" ef11aa9d479177ea7edf2c0916b5fa5b19d0a329
+            mkdir "$path"
+            git archive "$sha" | tar -xf - -C "$path"
+            test "$(jq -r '.version' "$path/package.json")" = "$version"
+            echo "$version $sha"
+            export "$key=$path"
+          }
+          archive AGENT_ROOM_V05  0.5.0 1f67fdf835ed618dc8dc6f092548336597f4f310
+          archive AGENT_ROOM_V060 0.6.0 e2de6513a6345ecaf67fb6406a407974e5682f29
+          archive AGENT_ROOM_V061 0.6.1 1f4555d37d8f24e7850fb4c3df2e5bb138924a61
+          archive AGENT_ROOM_V070 0.7.0 032c1e0be5292859e17525b825078851fe3ef3a0
+          archive AGENT_ROOM_V080 0.8.0 1f93e5ebdc843404b85a32913561ecf0047a0f0c
+          archive AGENT_ROOM_V082 0.8.2 b2d246b5924396cc6b145115c029c25291f69a7a
+          result="$RUNNER_TEMP/history.log"
+          rc=0
+          node --test --test-concurrency=1 test/*.test.js > "$result" 2>&1 || rc=$?
+          grep -E '^(ℹ |[✔✖﹣] )' "$result" | cut -c1-200 || true
+          test "$rc" = 0
+          grep -q '^ℹ pass 77$' "$result"
+          grep -q '^ℹ skipped 0$' "$result"
+          test -z "$(git status --porcelain)"
