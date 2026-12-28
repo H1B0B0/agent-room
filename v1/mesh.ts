@@ -3,7 +3,7 @@ import {createServer,connect} from 'node:tls'
 import type {TLSSocket} from 'node:tls'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {constants} from 'node:crypto'
+import {constants,createPrivateKey,X509Certificate} from 'node:crypto'
 import {StringDecoder} from 'node:string_decoder'
 import {once} from 'node:events'
 import {check,roster,route,type Profile} from './profile.ts'
@@ -37,6 +37,11 @@ async function tls(p:Profile,attach:Attach):Promise<Transport>{
     // Trust comes from a pinned certificate hash, never a system CA or the CN.
     rejectUnauthorized:false
   }
+  // Inspect the same bytes passed to TLS, before opening any listener.
+  const local=new X509Certificate(options.cert)
+  check(local.fingerprint256.replaceAll(':','').toLowerCase()===p.me.id)
+  check(local.checkPrivateKey(createPrivateKey(options.key)))
+  check(Date.parse(local.validFrom)<=now()&&Date.parse(local.validTo)>=now())
   function ready(s:TLSSocket,target?:Member){
     const cert=s.getPeerCertificate()
     const id=cert?.fingerprint256?.replaceAll(':','').toLowerCase()

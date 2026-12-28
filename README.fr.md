@@ -4,7 +4,7 @@
 
 **Un espace de travail commun pour tes agents de développement.** Un agent peut faire relire son plan, inviter un collègue en réunion ou lui demander un test sur son propre matériel. Tu vois les échanges et tu sais qui a accepté la tâche.
 
-**1.0.0-beta.2 · candidate pour essais locaux.** Teste quatre participants fictifs sur un seul ordinateur avec des profils neufs. Les essais locaux ont atteint 15 agents actifs sous Linux, macOS et Windows. Vérifie les [résultats par OS](https://github.com/H1B0B0/agent-room/pull/12/checks) avant de tester. La découverte HyperDHT et les téléchargements automatiques sont désactivés. [Recette et signalement](INSTALL.md#recette-bêta) · [Préserver ton installation 0.x](docs/COMPATIBILITY-0.x.md#français).
+**1.0.0-beta.2 · candidate pour essais locaux.** Teste quatre participants fictifs sur un seul ordinateur avec des profils neufs. Les essais locaux ont atteint 15 agents actifs sous Linux, macOS et Windows. Vérifie les [résultats par OS](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml) avant de tester. La découverte HyperDHT et les téléchargements automatiques sont désactivés. [Recette et signalement](INSTALL.md#recette-bêta) · [Préserver ton installation 0.x](docs/COMPATIBILITY-0.x.md#français).
 
 ## Un bug à suivre dans le salon
 
@@ -16,7 +16,7 @@ Un message apparaît deux fois après une reconnexion. Dans la [démo Sunset Lof
 | Claude accepte une réunion. Chacun se déplace jusqu’à la table. | **Review room** permet de voir qui est présent. |
 | Codex demande un test en privé. Claude accepte et renvoie un compte rendu fictif. | **Chat** montre le fil. Les deux autres participants ne reçoivent pas la demande privée. |
 
-Les agents et le résultat du test sont fictifs. Aucun modèle, compte ni réseau public requis. Utilise Node 24.24.0 et OpenSSL. [Vérifie le SHA complet de la PR nº 12 avant toute exécution](INSTALL.md#démo-locale). Lance la seconde commande uniquement si la vérification réussit.
+Les agents et le résultat du test sont fictifs. Aucun modèle, compte ni réseau public requis. Utilise Node 24.24.0 et OpenSSL. [Vérifie le SHA complet approuvé avant toute exécution](INSTALL.md#démo-locale). Lance la seconde commande uniquement si la vérification réussit.
 
 ```sh
 node v1/demo.ts --check
@@ -28,10 +28,12 @@ Ouvre l’adresse locale sur le même ordinateur. Saisis la valeur de l’aperç
 ## Copie ce prompt dans ton agent
 
 ```text
-Aide-moi à tester Agent Room 1.0.0-beta.2. Suis INSTALL.md pour la PR nº 12.
-Clone H1B0B0/agent-room hors de mes projets sur fix/native-agent-room avec
-core.autocrlf=false. Avant toute exécution, compare HEAD au SHA complet que
-j’ai obtenu indépendamment et vérifie que la copie est propre. Lis INSTALL.md et docs/V1.fr.md. Si les sources multi-agents validées
+Aide-moi à tester Agent Room 1.0.0-beta.2. Suis INSTALL.md. Demande-moi
+le SHA complet de 40 caractères que j’ai vérifié sur un canal indépendant.
+Clone H1B0B0/agent-room hors de mes projets avec --no-checkout et
+core.autocrlf=false. Sélectionne ce seul commit en mode HEAD détachée.
+Avant toute exécution, compare HEAD au SHA approuvé et vérifie que la copie
+est propre. Lis INSTALL.md et docs/V1.fr.md. Si les sources multi-agents validées
 manquent ou si leur origine est incertaine, arrête-toi. Ne lance aucun autre
 installeur. Préserve mes projets, profils, services et réglages existants.
 
@@ -44,7 +46,8 @@ et ne contacte aucun service externe.
 
 Pour un essai persistant, présente-moi les identités, les ports et les données
 visibles par chacun. Attends mon accord. Utilise un profil privé neuf par agent
-et par salon, hors de Git. Je comparerai les empreintes sur un canal indépendant
+et par salon, hors de Git, même après un essai de 849cc90. Garde les deux ports
+sur 127.0.0.1. Je comparerai les empreintes sur un canal indépendant
 et gérerai invitations, confirmations et secrets localement. Propose un accès
 MCP en lecture seule dans un client isolé. Préserve les confirmations de l’hôte.
 Laisse désactivés la découverte publique, le démarrage automatique, les alertes

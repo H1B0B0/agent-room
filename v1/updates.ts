@@ -9,7 +9,7 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {isDeepStrictEqual} from 'node:util'
 import {call} from './client.ts'
 import {storage,windows,databaseFiles} from './platform.ts'
-import {atomic,localIdentity} from './profile.ts'
+import {atomic,checkStore,localIdentity} from './profile.ts'
 
 const root=resolve(import.meta.dirname,'..')
 const json=(path:string)=>JSON.parse(readFileSync(path,'utf8'))
@@ -54,8 +54,7 @@ function scope(dir:string){
   const me=localIdentity(dir,files).id
   const db=new DatabaseSync(join(dir,'room.sqlite'),{readOnly:true})
   try{
-    db.exec('PRAGMA trusted_schema=OFF')
-    check(db.prepare('PRAGMA user_version').get()?.user_version===0)
+    checkStore(db,me)
     const row=db.prepare("SELECT v FROM config WHERE k='roster'").get()
     const room=row&&JSON.parse(String(row.v)).members[0].id
     check(hex(me)&&hex(room))
@@ -123,16 +122,15 @@ async function stage(base:string,r:Release,read:Reader,allowed:()=>boolean){
   }
   verifyTree(base,r)
 }
-function backup(home:string,dir:string){
+function backup(home:string,dir:string,me:string){
   const tmp=join(dir,randomUUID()+'.sqlite')
   const db=new DatabaseSync(join(home,'room.sqlite'),{readOnly:true})
   try{
-    db.exec('PRAGMA trusted_schema=OFF')
-    check(db.prepare('PRAGMA user_version').get()?.user_version===0)
+    checkStore(db,me)
     db.prepare('VACUUM INTO ?').run(tmp)
     const copy=new DatabaseSync(tmp,{readOnly:true})
     try{
-      copy.exec('PRAGMA trusted_schema=OFF')
+      checkStore(copy,me)
       check(copy.prepare('PRAGMA quick_check').get()?.quick_check==='ok')
     }finally{copy.close()}
     renameSync(tmp,join(dir,'before-switch.sqlite'))
@@ -252,7 +250,7 @@ export async function supervise(home:string,options:Options={}):Promise<void>{
       if(signal.aborted)return interval
       try{
         check(allowed())
-        backup(home,dir)
+        backup(home,dir,me)
         check(allowed())
         await boot(candidate)
         check(allowed()&&scope(home).binding===binding)

@@ -12,6 +12,14 @@ The **kit** tests edits to three protected paths and has three separate historic
 
 **Visual follow-up.** On the review machine the arrow next to “Open thread” rendered as a rectangle in some screenshots, including `results/demo-390-review.png`. The text and link remained available. Verify the glyph with the target fonts at mobile and desktop widths. This editorial review leaves the renderer unchanged.
 
+## Desktop checks when the owners are available
+
+1. Use throwaway rooms, spare ports and a fresh local profile for every identity. Verify the approved commit independently and run the [local demo](../INSTALL.md) first. Leave the existing 0.8.x checkout and integration untouched.
+2. On Windows, use a standard account, local NTFS and a disposable Claude Desktop Code project. On macOS, use an isolated Codex Desktop workspace. Start each trial in the foreground and verify the [read-only MCP connector](V1-CLIENTS.md) sees the correct room, identity and roster. Stop on a missing tool or mismatched fingerprint.
+3. After each owner approves write access, exchange fresh synthetic markers in both directions with one correlated reply. Check each authorized history once and an unaddressed observer for absence. Compare storage, receipt and explicit reading. An idle client must be observed separately. Neither a command exit nor a visible message establishes a model wake.
+4. With consent only, test [sign-in registration](V1-SERVICE.md) on one trial profile. Sign out and back in, suspend, resume and reboot. Check the same pinned identity and one resident. Do not reuse trial tokens if a key, database or card is missing. Revoke the guest and remove only trial registrations. Return to the original service and compare a synthetic historical marker and both a previously enabled and a withdrawn grant.
+5. Record OS and client versions, candidate SHA, steps and counts without uploading any logs or credentials. Same-host trials and cross-host connectivity are different checks. A failed network or missing client session remains open.
+
 ## 1 · Independent networks
 
 - [ ] Obtain approval from each network owner. Use two disposable hosts on different authorized networks, no real profiles, no public listener or firewall changes. Check both source revisions and the reviewed dependency lock.

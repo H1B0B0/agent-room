@@ -45,3 +45,57 @@ test('Bound resident refuses an identity substitution and a second lock, then re
     try{assert.throws(()=>new Profile(dir))}
     finally{unlinkSync(other)}
   })
+
+test('A mixed cold restore cannot adopt another database or TLS pair, even from a member of the same room',
+  {timeout:windows?180000:35000},async t=>{
+    const {DatabaseSync}=await import('node:sqlite')
+    const {configure,supervise}=await import('./updates.ts')
+    const room=await lab(t,2)
+    const [a,b]=room.dirs
+    await room.stop(1)
+    await room.stop(0)
+    // Close crashed journals before moving the disposable main databases.
+    for(const dir of [a,b]){
+      const p=new Profile(dir)
+      p.db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+      p.close()
+      assert(!existsSync(join(dir,'room.sqlite-wal')))
+    }
+    const swap=(name:string)=>{
+      const left=join(a,name),right=join(b,name),tmp=left+'.tmp'
+      renameSync(left,tmp)
+      renameSync(right,left)
+      renameSync(tmp,right)
+    }
+    const refuse=(op:string)=>{
+      const result=spawnSync(process.execPath,[join(import.meta.dirname,'cli.ts'),op,a,'--identity',room.ids[0]],
+        {stdio:'pipe',windowsHide:true,timeout:windows?30000:8000})
+      assert(!result.error)
+      assert.equal(result.status,1)
+      assert(!result.stdout.length)
+    }
+    swap('room.sqlite')
+    try{
+      assert.throws(()=>new Profile(a))
+      assert.throws(()=>new Profile(b))
+      assert.throws(()=>configure(a,'1'.repeat(64),{read:async()=>Buffer.alloc(0)}))
+      await assert.rejects(supervise(a))
+      assert(!existsSync(join(a,'updates.json')))
+      assert(!existsSync(join(a,'service-updates')))
+    }finally{swap('room.sqlite')}
+    swap('identity.private')
+    try{
+      refuse('serve')
+      swap('identity.pem')
+      try{refuse('serve');refuse('run')}finally{swap('identity.pem')}
+    }finally{swap('identity.private')}
+    await room.start(0)
+    assert.equal((await room.call(0,'state')).me,room.ids[0])
+    await room.stop(0)
+    const file=join(a,'room.sqlite'),db=new DatabaseSync(file)
+    db.exec("DELETE FROM config WHERE k='local-id'")
+    db.close()
+    assert.throws(()=>new Profile(a))
+    const check=new DatabaseSync(file,{readOnly:true})
+    try{assert(!check.prepare("SELECT v FROM config WHERE k='local-id'").get())}finally{check.close()}
+  })

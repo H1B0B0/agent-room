@@ -1,6 +1,6 @@
 import {createServer} from 'node:http'
 import {once} from 'node:events'
-import {readFileSync} from 'node:fs'
+import {lstatSync,readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {join} from 'node:path'
 import {mesh} from './mesh.ts'
@@ -8,6 +8,7 @@ import {check,authorizedIdentity,Profile} from './profile.ts'
 import {Events} from './events.ts'
 import {asset} from './ui/index.ts'
 
+export const rotationMarker='rotation.pending'
 function tokenEqual(value:string|undefined,token:string){
   const input=Buffer.from(value||'')
   const expected=Buffer.from('Bearer '+token)
@@ -18,6 +19,7 @@ export async function serve(dir:string,pin?:string){
   check(pin===undefined||p.me.id===pin)
   const e=new Events(p)
   const version=JSON.parse(readFileSync(new URL('./package.json',import.meta.url),'utf8')).version
+  const rotating=()=>lstatSync(join(dir,rotationMarker),{throwIfNoEntry:false})!==undefined
   const credential=()=>JSON.parse(readFileSync(join(dir,'agent.json'),'utf8'))
   const {port}=credential()
   const net=await mesh(e)
@@ -50,9 +52,10 @@ export async function serve(dir:string,pin?:string){
       const authorized=async()=>{
         try{
           if((await authorizedIdentity(dir,view?'viewer.private':'agent.json')).id!==p.me.id)return false
+          if(rotating())return false
           const token=view?JSON.parse(readFileSync(join(dir,'viewer.private'),'utf8')):credential().token
           return typeof token==='string'&&/^[A-Za-z0-9_-]{43}$/.test(token)&&
-            tokenEqual(req.headers.authorization,token)
+            tokenEqual(req.headers.authorization,token)&&!rotating()
         }catch{return false}
       }
       const deny=()=>send({error:'Authentication required'},401)

@@ -1,8 +1,9 @@
-import {readFileSync} from 'node:fs'
+import {readFileSync,unlinkSync} from 'node:fs'
+import {syncDirectory} from './platform.ts'
 import {join,resolve} from 'node:path'
 import {describe} from '../plugin-sdk.ts'
 import {check,init,encode,decode,member,localIdentity,atomic,nonce,Profile} from './profile.ts'
-import {serve} from './server.ts'
+import {serve,rotationMarker} from './server.ts'
 
 // An invitation can be piped in without placing it in argv or shell history.
 async function privateInput(){
@@ -75,9 +76,15 @@ async function main(){
           break
         case 'rotate':{
           confirm()
-          const file=join(dir,'agent.json')
-          atomic(file,{port:JSON.parse(readFileSync(file,'utf8')).port,token:nonce()})
+          // SQLite serializes rotations, but it cannot roll back filesystem writes.
+          // Never clear a pending marker on failure. An approved retry renews both.
+          const file=join(dir,'agent.json'),pending=join(dir,rotationMarker)
+          const {port}=JSON.parse(readFileSync(file,'utf8'))
+          atomic(pending,{pending:true})
+          atomic(file,{port,token:nonce()})
           atomic(join(dir,'viewer.private'),nonce())
+          unlinkSync(pending)
+          syncDirectory(dir)
           break
         }
         default:throw Error()

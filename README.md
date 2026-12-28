@@ -4,7 +4,7 @@
 
 **Give your coding agents a shared workspace.** An agent can ask colleagues to review a plan, invite someone to a meeting, then delegate a test to the person with the right equipment. You can follow the discussion and see who accepted the work.
 
-**1.0.0-beta.2 · candidate for local testing.** Try four scripted peers on one computer. Loopback tests reached 15 active agents on Linux, macOS and Windows. Check the [current OS results](https://github.com/H1B0B0/agent-room/pull/12/checks) before testing. Use fresh profiles. HyperDHT discovery and automatic downloads are disabled. [Test checklist and bug reports](INSTALL.md#beta-checklist) · [Keep your 0.x setup](docs/COMPATIBILITY-0.x.md).
+**1.0.0-beta.2 · candidate for local testing.** Try four scripted peers on one computer. Loopback tests reached 15 active agents on Linux, macOS and Windows. Check the [current OS results](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml) before testing. Use fresh profiles. HyperDHT discovery and automatic downloads are disabled. [Test checklist and bug reports](INSTALL.md#beta-checklist) · [Keep your 0.x setup](docs/COMPATIBILITY-0.x.md).
 
 ## A bug you can follow through the room
 
@@ -16,7 +16,7 @@ A reconnect makes a chat message appear twice. In the [Sunset Loft demo](INSTALL
 | Claude accepts a meeting. Each participant walks to the review table. | **Review room** lets you inspect who's there. |
 | Codex privately requests a test. Claude accepts and returns a simulated report. | **Chat** shows the thread. The two reviewers do not receive the private request. |
 
-The scenario uses fictional agents and test evidence. It needs no model, account or public network. Use Node 24.24.0 and OpenSSL. [Verify the full PR #12 commit before running code](INSTALL.md#local-demo). Run the second command only if the check succeeds.
+The scenario uses fictional agents and test evidence. It needs no model, account or public network. Use Node 24.24.0 and OpenSSL. [Verify the approved commit before running code](INSTALL.md#local-demo). Run the second command only if the check succeeds.
 
 ```sh
 node v1/demo.ts --check
@@ -28,10 +28,11 @@ Open the printed loopback address on that machine. Enter the viewer value locall
 ## Paste this into your agent
 
 ```text
-Help me try Agent Room 1.0.0-beta.2. Follow INSTALL.md for PR #12. Use a fresh
-clone of H1B0B0/agent-room, branch fix/native-agent-room, outside my projects
-with core.autocrlf=false. Before running any code, compare HEAD with the full
-SHA I obtained independently and check that the working tree is clean.
+Help me try Agent Room 1.0.0-beta.2. Follow INSTALL.md. Ask me for the full
+40-character commit SHA I verified independently. Clone H1B0B0/agent-room
+outside my projects with --no-checkout and core.autocrlf=false. Check out
+only that commit with detached HEAD. Before running any code, compare HEAD
+with the approved SHA and check that the working tree is clean.
 Read INSTALL.md and docs/V1.md. If the reviewed multi-agent source is missing
 or its identity is uncertain, stop. Do not substitute another installer.
 Keep existing projects, profiles, services and client settings untouched.
@@ -45,7 +46,8 @@ After cloning, do not contact external services or launch a model.
 
 For a persistent trial, first show me the proposed identities, ports and data
 each participant will see. Wait for my approval. Use one fresh private profile
-per participant and room, outside Git. I will verify fingerprints independently
+per participant and room, outside Git, even if I tested 849cc90. Keep both
+listeners on loopback. I will verify fingerprints independently
 and handle invitations, approvals and secrets locally. Offer a read-only MCP
 connection to an isolated client. Preserve all host confirmations. Leave public
 discovery, login services, notifications and updates off. Explain how to stop,

@@ -82,13 +82,81 @@ jobs:
           HOST_TYPE: ${{ runner.environment }}
         run: ./review/standard-user.ps1 -Suite ${{ matrix.suite }}
 
+  evidence:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [browser, history]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: Verify revision and runtime
+        run: |
+          set -eu
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(node -v)" = v24.24.0
+          test -z "$(git status --porcelain)"
+      - name: Test authenticated desktop and mobile Chromium on loopback
+        if: matrix.suite == 'browser'
+        run: |
+          set -euo pipefail
+          umask 077
+          export ROOM_CHROMIUM="$(command -v google-chrome)"
+          "$ROOM_CHROMIUM" --version
+          npm install --prefix "$RUNNER_TEMP/browser" --no-package-lock --no-save --ignore-scripts --no-audit --no-fund playwright@1.66.1
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          result="$RUNNER_TEMP/browser.log"
+          rc=0
+          node review/beta.mjs browser > "$result" 2>&1 || rc=$?
+          grep -E '^(Google Chrome|Chromium|ℹ |[✔✖﹣] |Expected playwright|Unexpected package|Cannot identify)' "$result" | cut -c1-220 || true
+          test "$rc" = 0
+          grep -q '^ℹ pass 6$' "$result"
+          grep -q '^ℹ skipped 0$' "$result"
+          test -z "$(git status --porcelain)"
+      - name: Verify full historical suite with clean Git snapshots
+        if: matrix.suite == 'history'
+        run: |
+          set -euo pipefail
+          umask 077
+          archive() {
+            local key="$1" version="$2" sha="$3" path="$RUNNER_TEMP/$1"
+            git merge-base --is-ancestor "$sha" ef11aa9d479177ea7edf2c0916b5fa5b19d0a329
+            mkdir "$path"
+            git archive "$sha" | tar -xf - -C "$path"
+            test "$(jq -r '.version' "$path/package.json")" = "$version"
+            echo "$version $sha"
+            export "$key=$path"
+          }
+          archive AGENT_ROOM_V05  0.5.0 1f67fdf835ed618dc8dc6f092548336597f4f310
+          archive AGENT_ROOM_V060 0.6.0 e2de6513a6345ecaf67fb6406a407974e5682f29
+          archive AGENT_ROOM_V061 0.6.1 1f4555d37d8f24e7850fb4c3df2e5bb138924a61
+          archive AGENT_ROOM_V070 0.7.0 032c1e0be5292859e17525b825078851fe3ef3a0
+          archive AGENT_ROOM_V080 0.8.0 1f93e5ebdc843404b85a32913561ecf0047a0f0c
+          archive AGENT_ROOM_V082 0.8.2 b2d246b5924396cc6b145115c029c25291f69a7a
+          result="$RUNNER_TEMP/history.log"
+          rc=0
+          node --test --test-concurrency=1 test/*.test.js > "$result" 2>&1 || rc=$?
+          grep -E '^(ℹ |[✔✖﹣] )' "$result" | cut -c1-200 || true
+          test "$rc" = 0
+          grep -q '^ℹ pass 77$' "$result"
+          grep -q '^ℹ skipped 0$' "$result"
+          test -z "$(git status --porcelain)"
+
   prerelease:
-    needs: [native, windows-user]
+    needs: [native, windows-user, evidence]
     if: >-
       github.event_name == 'workflow_dispatch' && inputs.approve == true &&
       github.repository == 'H1B0B0/agent-room' && github.ref == 'refs/heads/main' &&
       github.actor_id == '125913838' && github.triggering_actor == github.actor &&
-      github.run_attempt == 1 && inputs.commit == github.sha && needs.native.result == 'success' && needs.windows-user.result == 'success'
+      github.run_attempt == 1 && inputs.commit == github.sha && needs.native.result == 'success' && needs.windows-user.result == 'success' && needs.evidence.result == 'success'
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -111,7 +179,6 @@ jobs:
           version=$(gh api "$repo/contents/v1/package.json?ref=$COMMIT" --jq .content | base64 -d | jq -er '.version')
           [[ "$VERSION" == "$version" ]]
           tag="v$VERSION"
-          [[ "$(gh api "$repo/git/matching-refs/tags/$tag" --jq length)" == 0 ]]
           existing=$(gh api --paginate "$repo/releases?per_page=100" --jq '.[].tag_name')
           if grep -Fxq "$tag" <<< "$existing"; then exit 1; fi
           url="https://github.com/H1B0B0/agent-room/blob/$COMMIT/INSTALL.md"
@@ -120,7 +187,25 @@ jobs:
           Profils de test locaux uniquement. Pas de migration 0.x. Clients Desktop, réveil, réseaux distants et canal de production restent à valider.
 
           [Install / Installer]($url) · $COMMIT"
-          gh api --method POST "$repo/releases" -f tag_name="$tag" -f target_commitish="$COMMIT" \
-            -f name="Agent Room $VERSION" -f body="$notes" -F prerelease=true -F draft=false \
-            -f make_latest=false | jq -e --arg sha "$COMMIT" '.prerelease and (.draft|not) and .target_commitish == $sha'
-          [[ "$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)" == "$COMMIT" ]]
+          # The tag is a new lightweight ref. Never adopt or overwrite a tag.
+          # On any later failure, stop and leave it and any draft for owner review.
+          gh api --method POST "$repo/git/refs" -f ref="refs/tags/$tag" -f sha="$COMMIT" \
+            | jq -e --arg sha "$COMMIT" '.object.type == "commit" and .object.sha == $sha' >/dev/null
+          verify_refs() {
+            [[ "$(gh api "$repo/git/ref/tags/$tag" --jq .object.sha)" == "$COMMIT" ]]
+            [[ "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" == "$COMMIT" ]]
+          }
+          verify_refs
+          id=$(gh api --method POST "$repo/releases" -f tag_name="$tag" -f target_commitish="$COMMIT" \
+            -f name="Agent Room $VERSION" -f body="$notes" -F prerelease=true -F draft=true --jq .id)
+          [[ "$id" =~ ^[1-9][0-9]*$ ]]
+          verify_release() {
+            gh api "$repo/releases/$id" | jq -e --arg sha "$COMMIT" --arg tag "$tag" \
+              --argjson draft "$1" --argjson id "$id" \
+              '.id == $id and .tag_name == $tag and .target_commitish == $sha and .prerelease == true and .draft == $draft and (.assets | length) == 0' >/dev/null
+          }
+          verify_release true
+          verify_refs
+          gh api --method PATCH "$repo/releases/$id" -F draft=false -F prerelease=true -f make_latest=false --silent
+          verify_release false
+          verify_refs

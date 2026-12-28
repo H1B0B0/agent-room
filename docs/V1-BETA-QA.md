@@ -1,10 +1,10 @@
 # Independent verification · 1.0.0-beta.2
 
-Use the approved full PR head and a clean disposable checkout of `fix/native-agent-room` from [PR #12](https://github.com/H1B0B0/agent-room/pull/12). Record `git rev-parse HEAD`, an empty `git -c core.autocrlf=false status --short`, the date, OS and tool versions. Use new private profiles on loopback. Leave all running installations, network routes and production keys alone.
+Use the [SHA-pinned installation steps](../INSTALL.md#local-demo) with the exact commit under review. If testing a published build, use the independently verified release commit. A merge can have a different SHA from the PR head. Record `git rev-parse HEAD`, an empty `git -c core.autocrlf=false status --short`, the date, OS and tool versions. Use new private profiles on loopback. The identity binding changed after `849cc90`. Keep profiles from that trial separate even though the version label is unchanged. Leave all running installations, network routes and production keys alone.
 
 ## Native checks
 
-Linux and macOS runners passed strict TypeScript, a 15-participant loopback trial, rollback by returning to untouched 0.8.3 profiles and signed-update fixtures. The 64-member roster limit is a safety bound. Use the [PR checks](https://github.com/H1B0B0/agent-room/pull/12/checks) for the exact commit before testing any OS. No native login service, Desktop client, cloud Dot, WAN or production update channel is certified.
+Linux and macOS runners passed strict TypeScript, a 15-participant loopback trial, rollback by returning to untouched 0.8.3 profiles and signed-update fixtures. The 64-member roster limit is a safety bound. Use the [PR checks](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml) for the exact commit before testing any OS. No native login service, Desktop client, cloud Dot, WAN or production update channel is certified.
 
 Follow [installation and SHA verification](../INSTALL.md) first. Run each suite separately from the reviewed root in a provisioned test environment. The transition test uses the repository’s 0.8.3 runner, disposable profiles and in-memory peer streams alongside the new loopback TLS peers. Record any unavailable dependency or skipped test.
 
@@ -35,7 +35,13 @@ On GitHub-hosted Windows VMs only, the test harness creates an expiring standard
 
 The transition fixture injects ENOSPC and EINTR during a cold copy and checks that incomplete backups remain unpublished. It never restores over a profile. It is not a user-facing migration tool.
 
-The release job requires a separate manual owner dispatch on main, the full matching commit, exact beta version and explicit approval. All native jobs must pass. A GitHub source prerelease has no authority over installed profiles.
+The release job requires a separate manual owner dispatch on main, the full matching commit, exact beta version and explicit approval. All native jobs must pass. A GitHub source prerelease has no authority over installed profiles. The runner creates a new tag without overwriting any reference. It verifies the main and tag targets and the draft metadata before publishing. A partial failure can leave a tag or draft for owner review. Never force or repoint one.
+
+The only release trigger is an explicit `workflow_dispatch` from the repository owner on main, once the workflow is present there. Neither a push nor a pull request can publish. From an authenticated owner CLI, inspect the reviewed revision and confirm it is the current main tip. The following command publishes a public source prerelease if the checks pass. Use it only for a separately approved publication.
+
+```bash
+gh workflow run agent-room-native.yml --repo H1B0B0/agent-room --ref main -f version=1.0.0-beta.2 -f commit=REPLACE_WITH_REVIEWED_MAIN_SHA -f approve=true
+```
 
 ## Local suite (Bash)
 
@@ -47,7 +53,7 @@ node --test --test-concurrency=1 v1/*.test.ts &&
 node --test --test-concurrency=1 test/*.test.js
 ```
 
-Record skips explicitly. The default V1 run skips three browser cases and the private native DHT test. The legacy compatibility cases need the six historical sources listed in [the acceptance record](V1-SPEC.md). When investigating a port collision, set `ROOM_TEST_TRACE` to a new private log path outside Git and use `node --import ./review/trace.mjs --test --test-concurrency=1 test/*.test.js`. Keep the original failure. Never stop another process to free a port.
+Record skips explicitly. On Linux, the default V1 run skips three browser cases, the Windows-only NTFS case and the private native DHT test. The legacy compatibility cases need the six historical sources listed in [the acceptance record](V1-SPEC.md). When investigating a port collision, set `ROOM_TEST_TRACE` to a new private log path outside Git and use `node --import ./review/trace.mjs --test --test-concurrency=1 test/*.test.js`. Keep the original failure. Never stop another process to free a port.
 
 ## Strict compiler and browser (Bash)
 

@@ -18,13 +18,14 @@ function fixture(t:TestContext,os:string){
   const dir=join(home,'Private Profile')
   createPrivate(dir)
   const card=(identity=id)=>writeFileSync(join(dir,'profile.json'),JSON.stringify({
-    format:'agent-room/profile-beta.1',id:identity,role:'member',owner:'Example',name:'Fixture',
+    format:'agent-room/profile-beta.2',id:identity,role:'member',owner:'Example',name:'Fixture',
     host:'127.0.0.1',port:18001,client:'Test'}),{mode:0o600})
   card()
   writeFileSync(join(dir,'agent.json'),'never-emit-this-secret',{mode:0o600})
   const calls:string[][]=[]
   const windows=os==='win32'
   const homeWin='C:\\Windows',bin=win32.join(homeWin,'System32')
+  let normalize=(xml:string)=>xml
   let scheduled='',loaded=false,dropIn='',fault=''
   const h:NativeHost={
     os,home,uid:process.getuid?.()??-1,systemRoot:homeWin,
@@ -43,7 +44,7 @@ function fixture(t:TestContext,os:string){
           assert(!scheduled&&!args.includes('/F'))
           const file=args.at(-1)!
           assert(file.startsWith(dir))
-          scheduled=readFileSync(file,'utf16le').trim()
+          scheduled=normalize(readFileSync(file,'utf16le').trim())
         }
         if(args[0]==='/Delete')scheduled=''
       }else if(os==='linux'){
@@ -66,6 +67,7 @@ function fixture(t:TestContext,os:string){
   const op=(s:string)=>manage([s,dir,...(s==='status'||s==='plan'?[]:['--approve'])],h)
   calls.length=0
   return {home,dir,file,h,op,calls,card,setDropIn:(x:string)=>{dropIn=x},
+    readback:(f:typeof normalize)=>{scheduled='';normalize=f},
     tamper:()=>{scheduled+=' changed'},fail:(x:string)=>{fault=x}}
 }
 
@@ -122,6 +124,56 @@ for(const os of ['linux','darwin','win32']){
     assert.match(op('remove'),/removed/)
   })
 }
+
+test('Windows registration requires an exact local non-elevated logon and one unchanged action',t=>{
+  const {op,dir,calls,readback}=fixture(t,'win32')
+  const xml=op('plan')
+  const planned=(tag:string)=>xml.slice(xml.indexOf('<'+tag+'>'),xml.indexOf('</'+tag+'>')+tag.length+3)
+  const foreign='S-1-5-21-123-456-789-9999'
+  const altered=[
+    xml.replace('</RegistrationInfo>','<URI>\\foreign</URI></RegistrationInfo>'),
+    xml.replace('</Settings>','<Enabled>false</Enabled></Settings>'),
+    xml.replace(sid,foreign),
+    xml.replace('Principal id="Owner"><UserId>'+sid,'Principal id="Owner"><UserId>DOMAIN\\Owner'),
+    xml.replace('Principal id="Owner"><UserId>'+sid,'Principal id="Owner"><UserId>'+foreign),
+    xml.replace('InteractiveToken','Password'),
+    xml.replace('LeastPrivilege','HighestAvailable'),
+    xml.replace('</Principals>','<Principal id="Owner"><UserId>'+sid+'</UserId></Principal></Principals>'),
+    xml.replace('</Principal>','<RunLevel>HighestAvailable</RunLevel></Principal>'),
+    xml.replace('Context="Owner"','Context="Other"'),
+    xml.replace('<Enabled>true','<Enabled>false'),
+    xml.replaceAll('LogonTrigger','BootTrigger'),
+    xml.replace('</Triggers>',planned('LogonTrigger')+'</Triggers>'),
+    xml.replace('<UserId>'+sid+'</UserId>',''),
+    xml.replace('node.exe','other.exe'),
+    xml.replace('--identity','--extra --identity'),
+    xml.replace('</Exec>','<Arguments>other</Arguments></Exec>'),
+    xml.replace('</Actions>',planned('Exec')+'</Actions>'),
+    xml.replace('</Actions>','<ComHandler></ComHandler></Actions>'),
+    xml.replace('</Settings>',planned('Exec')+'</Settings>'),
+    xml.replace('</Task>','<Actions Context="Owner">'+planned('Exec')+'</Actions></Task>'),
+    xml.replace('<Task ','<!DOCTYPE Task><Task '),
+    xml.replace('LeastPrivilege','HighestAvailable<!-- LeastPrivilege -->'),
+    xml.replace('<Principal ','<Principal xmlns="other" '),
+    xml.replace('</Task>',' '.repeat(65536)+'</Task>'),
+    xml.replace('</Task>','</Other>')
+  ]
+  for(const [i,value] of altered.entries()){
+    assert.notEqual(value,xml,'unchanged fixture '+i)
+    readback(()=>value)
+    calls.length=0
+    assert.throws(()=>op('install'),/Not allowed/,'invalid XML '+i)
+    assert(calls.some(c=>c.includes('/Create')))
+    assert(!calls.some(c=>c.some(v=>['/Run','/End','/Delete'].includes(v))))
+    assert.deepEqual(readdirSync(dir).sort(),['agent.json','profile.json'])
+  }
+  const label=xml.match(/org\.agentroom\.v1\.[a-f0-9]{16}/)![0]
+  readback(s=>s.replaceAll('><','>\r\n  <').replaceAll('"C:\\','&quot;C:\\').replaceAll('" run','&quot; run')
+    .replace('</Settings>','<Enabled>true</Enabled><Priority>7</Priority></Settings>')
+    .replace('</RegistrationInfo>','<URI>\\'+label+'</URI></RegistrationInfo>'))
+  assert.match(op('install'),/Registered/)
+  assert.match(op('remove'),/removed/)
+})
 
 test('Reject unsupported paths, unsafe expansions, XML, SID and system overrides',()=>{
   for(const bad of ['/tmp/a%b','/tmp/$X','/tmp/a\nb','/tmp/a"b','/tmp/<tag>','/tmp/../x','/tmp/a&b','/abc/']){

@@ -49,6 +49,8 @@ node v1/service.ts remove "PROFILE" --approve
 
 A manager accepting a command does not establish peer availability. Check the actual local room and `room_state`. A connected process says nothing about whether a model is listening. The helper's `status` checks managed registration metadata only. The Windows scheduler can end a process abruptly. Check that the profile has stopped before moving it or starting another instance.
 
+Windows read-back must match a single action, the same arguments, SID, interactive logon and least privilege. A scheduler that returns only a display name or an unsupported XML format will be refused. A task may already have been created at that point. Check the exact label from the plan in Task Scheduler before the next sign-in. Do not run an unrecognized task or raise privileges to work around a refusal.
+
 A failure can leave a partial registration. Inspect the named item in your user manager before retrying. The helper refuses to modify a mismatched definition, a redirected path or an altered Windows receipt. If a reviewed installation was interrupted, use `remove` only on an exact match. Otherwise compare the OS entry, profile and executable with the plan and review the individual item locally. Never delete tasks by prefix or remove an unrelated service.
 
 ## Verification

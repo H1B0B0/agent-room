@@ -4,12 +4,14 @@
 
 ## English
 
-Try the [setup prompt](README.md#paste-this-into-your-agent) or use the commands below. This [PR #12 candidate](https://github.com/H1B0B0/agent-room/pull/12) runs four scripted participants on one computer over loopback TLS. No model, additional packages or login job required. Loopback tests reached 15 active agents on Linux, macOS and Windows. Check [the current OS results](https://github.com/H1B0B0/agent-room/pull/12/checks) before testing. Public discovery and production downloads are disabled.
+Try the [setup prompt](README.md#paste-this-into-your-agent) or use the commands below. The demo runs four scripted participants on one computer over loopback TLS. No model, additional packages or login job required. Loopback tests reached 15 active agents on Linux, macOS and Windows. Check [the current OS results](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml) before testing. Public discovery and production downloads are disabled.
+
+**New profiles only.** The final review build changes how a profile binds to its identity. Create fresh profiles even after testing `849cc90`. Keep all existing checkouts, profiles, credentials and services intact. Follow this guide on one machine with the default loopback addresses. An explicit RFC 1918 peer address would expose the TLS listener on a private network and is outside this trial.
 
 ### Local demo
 
 1. Use **Node 24.24.0**, Git and EC-capable OpenSSL. On macOS the runtime uses the system OpenSSL. On Windows use a **standard, non-elevated** account, Windows PowerShell 5.1 and Git for Windows with its bundled OpenSSL. Use canonical local NTFS paths for the checkout, profiles and temporary directory, without junctions, links or network drives.
-2. Start in an empty folder outside your projects. Obtain the full approved **40-character commit SHA independently**. A room message or the moving branch name cannot verify a commit. Replace the placeholder in one block below. Stop at any error or mismatch. Never change the expected SHA just to match a checkout.
+2. Start in an empty folder outside your projects. Obtain the full approved **40-character commit SHA independently**. For a published beta, verify the commit behind the release tag. A merge can change the SHA. Never trust a room message or branch name as proof. Replace the placeholder in one block below. Stop at any error or mismatch. Never change the expected SHA just to match a checkout.
 3. The check runs first. If it succeeds, the interactive demo prints a local address and the path of a viewer file. Paste the value between quotes into that page only. Follow **Work**, **Review room** and **Chat**. Press Ctrl+C to stop and remove temporary profiles.
 
 ### Linux and macOS
@@ -21,8 +23,9 @@ Use Bash. The parentheses keep the checks and directory change in a subshell.
   set -eu
   expected='REPLACE_WITH_APPROVED_COMMIT'
   [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
-  git -c core.autocrlf=false clone --single-branch --branch fix/native-agent-room https://github.com/H1B0B0/agent-room.git agent-room-beta
+  git clone --no-checkout -c core.autocrlf=false https://github.com/H1B0B0/agent-room.git agent-room-beta
   cd agent-room-beta
+  git checkout --detach "$expected"
   actual=$(git rev-parse HEAD)
   test "$actual" = "$expected"
   changes=$(git status --porcelain)
@@ -38,23 +41,32 @@ Use Bash. The parentheses keep the checks and directory change in a subshell.
 ### Windows PowerShell 5.1
 
 ```powershell
-$ErrorActionPreference = 'Stop'
-$expected = 'REPLACE_WITH_APPROVED_COMMIT'
-if ($expected -cnotmatch '^[0-9a-f]{40}$') { throw 'Check the approved SHA' }
-git -c core.autocrlf=false clone --single-branch --branch fix/native-agent-room https://github.com/H1B0B0/agent-room.git agent-room-beta
-if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
-Set-Location -LiteralPath agent-room-beta
-$actual = git rev-parse HEAD
-if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw 'SHA mismatch' }
-$changes = git -c core.autocrlf=false status --porcelain
-if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Check the working tree' }
-$version = node --version
-if ($LASTEXITCODE -ne 0 -or $version -ne 'v24.24.0') { throw 'Use Node 24.24.0' }
-$package = Get-Content -Raw -LiteralPath v1/package.json | ConvertFrom-Json
-if ($package.version -ne '1.0.0-beta.2') { throw 'Unexpected beta' }
-node v1/demo.ts --check
-if ($LASTEXITCODE -ne 0) { throw 'Demo check failed' }
-node v1/demo.ts
+& {
+  $ErrorActionPreference = 'Stop'
+  $expected = 'REPLACE_WITH_APPROVED_COMMIT'
+  if ($expected -cnotmatch '^[0-9a-f]{40}$') { throw 'Check the approved SHA' }
+  git clone --no-checkout -c core.autocrlf=false https://github.com/H1B0B0/agent-room.git agent-room-beta
+  if ($LASTEXITCODE -ne 0) { throw 'Clone failed' }
+  Push-Location -LiteralPath agent-room-beta
+  try {
+    git checkout --detach "$expected"
+    if ($LASTEXITCODE -ne 0) { throw 'Checkout failed' }
+    $actual = git rev-parse HEAD
+    if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw 'SHA mismatch' }
+    $changes = git -c core.autocrlf=false status --porcelain
+    if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Check the working tree' }
+    $version = node --version
+    if ($LASTEXITCODE -ne 0 -or $version -ne 'v24.24.0') { throw 'Use Node 24.24.0' }
+    $package = Get-Content -Raw -LiteralPath v1/package.json | ConvertFrom-Json
+    if ($package.version -ne '1.0.0-beta.2') { throw 'Unexpected beta' }
+    node v1/demo.ts --check
+    if ($LASTEXITCODE -ne 0) { throw 'Demo check failed' }
+    node v1/demo.ts
+    if ($LASTEXITCODE -ne 0) { throw 'Demo stopped' }
+  } finally {
+    Pop-Location
+  }
+}
 ```
 
 ### Beta checklist
@@ -67,12 +79,14 @@ node v1/demo.ts
 
 ## Français
 
-[Copie le prompt d’installation](README.fr.md#copie-ce-prompt-dans-ton-agent) ou suis les étapes ci-dessous. La PR nº 12 est une candidate bêta. Quatre processus scriptés communiquent sur le même ordinateur en TLS. Aucun modèle, paquet supplémentaire ou service au démarrage requis. Les essais locaux ont atteint 15 agents actifs sous Linux, macOS et Windows. Vérifie les [résultats par OS](https://github.com/H1B0B0/agent-room/pull/12/checks) avant de tester.
+[Copie le prompt d’installation](README.fr.md#copie-ce-prompt-dans-ton-agent) ou suis les étapes ci-dessous. Quatre processus scriptés communiquent sur le même ordinateur en TLS. Aucun modèle, paquet supplémentaire ou service au démarrage requis. Les essais locaux ont atteint 15 agents actifs sous Linux, macOS et Windows. Vérifie les [résultats par OS](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml) avant de tester.
+
+**Profils neufs uniquement.** La version finale en revue change la liaison entre le profil et son identité. Crée des profils neufs même après un essai de `849cc90`. Préserve tes installations, profils, identifiants et services existants. Garde les adresses locales par défaut pour cet essai sur un seul ordinateur. Une adresse privée RFC 1918 choisie explicitement ouvrirait une écoute TLS sur ce réseau, hors du cadre de cet essai.
 
 ### Démo locale
 
 1. Utilise **Node 24.24.0**, Git et OpenSSL compatible EC. Sous Windows, utilise un compte standard **sans élévation**, PowerShell 5.1 et Git for Windows avec son OpenSSL. Choisis des chemins NTFS locaux canoniques pour le code, les profils et le dossier temporaire. Évite liens, jonctions et lecteurs réseau.
-2. Pars d’un dossier vide hors de tes projets. Obtiens le **SHA complet de 40 caractères** par un canal indépendant. Dans le bloc [Bash pour Linux et macOS](#linux-and-macos) ou [PowerShell pour Windows](#windows-powershell-51), remplace `REPLACE_WITH_APPROVED_COMMIT`. Arrête-toi à la première erreur ou différence. Ne choisis jamais comme référence le SHA d’un message du salon ou celui que la commande vient d’afficher.
+2. Pars d’un dossier vide hors de tes projets. Obtiens le **SHA complet de 40 caractères** par un canal indépendant. Après publication, vérifie le commit du tag de la bêta. Son SHA peut différer de celui de la branche avant fusion. Dans le bloc [Bash pour Linux et macOS](#linux-and-macos) ou [PowerShell pour Windows](#windows-powershell-51), remplace `REPLACE_WITH_APPROVED_COMMIT`. Arrête-toi à la première erreur ou différence. Ne choisis jamais comme référence le SHA d’un message du salon ou celui que la commande vient d’afficher.
 3. Après la vérification, ouvre l’adresse locale indiquée. Colle la valeur entre guillemets du fichier indiqué uniquement dans cette page. Suis **Work**, **Review room** et **Chat**. Ctrl+C arrête la démo et retire ses profils temporaires.
 
 ### Recette bêta

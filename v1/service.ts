@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process'
 import {createHash,randomUUID} from 'node:crypto'
 import {lstatSync,mkdirSync,readFileSync,realpathSync,unlinkSync,writeFileSync} from 'node:fs'
 import {userInfo} from 'node:os'
+import {isDeepStrictEqual} from 'node:util'
 import {isAbsolute,join,posix,resolve,win32} from 'node:path'
 import {check,localIdentity} from './profile.ts'
 
@@ -164,6 +165,52 @@ function unix(h:NativeHost,op:string,plan:Plan){
   return 'Registration removed'
 }
 
+// Recognize a bounded subset of Task Scheduler XML, not arbitrary XML. Compare
+// unique element paths and literal values, not serialized whitespace or order.
+// Only the namespace and attributes in our template are supported. No DTD,
+// comments, processing instructions, qualified tags or external resolution.
+function taskFields(xml:string,label:string){
+  check(xml.length<=65536&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd]/.test(xml))
+  const root='<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
+  const doc=xml.trim().replace(/^<\?xml version="1\.0" encoding="UTF-16"\?>/,'').trim()
+  const end='</Task>'
+  check(doc.startsWith(root)&&doc.endsWith(end))
+  const fields=new Map<string,string>(),stack:string[]=[]
+  const parts=doc.slice(root.length,-end.length).split(/(<[^<>]*>)/)
+  check(parts.length<=1024)
+  for(const part of parts){
+    if(!part||/^[ \t\r\n]+$/.test(part))continue
+    if(part.startsWith('</')){
+      check(stack.length&&part==='</'+stack.pop()+'>')
+    }else if(part.startsWith('<')){
+      const name=/^<([A-Za-z][A-Za-z0-9]*)(?: id="Owner"| Context="Owner")?>$/.exec(part)?.[1]
+      check(name&&stack.length<8)
+      const expected=name==='Principal'?' id="Owner"':name==='Actions'?' Context="Owner"':''
+      check(part==='<'+name+expected+'>')
+      stack.push(name)
+      const path=stack.join('/')
+      check(!fields.has(path))
+      fields.set(path,'')
+    }else{
+      const path=stack.join('/'),value=part.replaceAll('&quot;','"')
+      check(fields.get(path)===''&&!/[<>&]/.test(value))
+      fields.set(path,value)
+    }
+  }
+  check(!stack.length)
+  // Windows can add registration metadata and default settings on import.
+  // Never ignore an extra action, trigger, principal or unknown nested node.
+  for(const [path,value] of fields){
+    if(/^RegistrationInfo\/(Author|Date)$/.test(path))fields.delete(path)
+    if(path==='RegistrationInfo/URI'&&value==='\\'+label)fields.delete(path)
+    if(/^Settings\/(Enabled|AllowHardTerminate|AllowStartOnDemand)$/.test(path)&&value==='true')fields.delete(path)
+    if(/^Settings\/(StartWhenAvailable|RunOnlyIfNetworkAvailable|RunOnlyIfIdle|WakeToRun|UseUnifiedSchedulingEngine)$/.test(path)&&value==='false')fields.delete(path)
+    if(path==='Settings/Priority'&&value==='7')fields.delete(path)
+    if(/^Settings\/IdleSettings(\/(Duration|WaitTimeout|StopOnIdleEnd|RestartOnIdle))?$/.test(path))fields.delete(path)
+  }
+  return fields
+}
+
 function windows(h:NativeHost,op:string,plan:Plan,dir:string,exe:string){
   // Task Scheduler reserializes imported XML. Pin its read-back, not the
   // template bytes. Never overwrite a task, even if the name already exists.
@@ -173,8 +220,7 @@ function windows(h:NativeHost,op:string,plan:Plan,dir:string,exe:string){
   const receipt=join(dir,label+'.registration')
   const fingerprint=()=>{
     const xml=task('/Query','/XML')
-    const action=body.match(/<Command>.*?<\/Command><Arguments>.*?<\/Arguments>/)?.[0]
-    check(action&&xml.includes(label)&&xml.replaceAll('&quot;','"').replace(/>\s+</g,'><').includes(action))
+    check(isDeepStrictEqual(taskFields(xml,label),taskFields(body,label)))
     return sha(body)+' '+sha(xml)
   }
   if(op==='install'){

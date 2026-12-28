@@ -44,7 +44,7 @@ export function roster(r:Roster,pin:string){
 }
 // The beta is a separate local baseline. Do not open an older database or
 // copy its permissions implicitly. This marker never goes on a member card.
-const format='agent-room/profile-beta.1'
+const format='agent-room/profile-beta.2'
 function cardAt(dir:string){
   const card=JSON.parse(readFileSync(join(dir,'profile.json'),'utf8'))
   check(card.format===format)
@@ -81,7 +81,12 @@ export function initialize(dir:string,name:string,owner:string,client:string,por
   const path=join(dir,'room.sqlite')
   writeFileSync(path,'',{flag:'wx',mode:0o600})
   const db=new DatabaseSync(path)
-  try{schema(db)}finally{db.close()}
+  try{
+    schema(db)
+    // This key is present even before admission. A pending guest is not
+    // necessarily listed in the roster. Never infer ownership from membership.
+    db.prepare("INSERT INTO config(k,v) VALUES('local-id',?)").run(JSON.stringify(card.id))
+  }finally{db.close()}
   const identity=host==='hyperdht'?['noise.private']:['identity.private','identity.pem']
   storage(dir,[...identity,'agent.json','viewer.private','room.sqlite'].map(f=>join(dir,f)))
   atomic(join(dir,'profile.json'),{...card,format})
@@ -94,6 +99,14 @@ function schema(db:DatabaseSync){
       CREATE INDEX IF NOT EXISTS by_id ON events(id);
       CREATE TABLE IF NOT EXISTS signals(seq INTEGER PRIMARY KEY, id TEXT UNIQUE, at INTEGER);
     `)
+}
+// Called on the connection being used, before reading application data.
+// Missing binding means a foreign or unfinished store. Never backfill on open.
+export function checkStore(db:DatabaseSync,id:string){
+  db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=2000')
+  check(db.prepare('PRAGMA user_version').get()?.user_version===0)
+  check(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table' AND name IN ('config','events','signals')").get()?.n===3)
+  check(db.prepare("SELECT v FROM config WHERE k='local-id'").get()?.v===JSON.stringify(id))
 }
 export class Profile {
   dir:string
@@ -108,18 +121,15 @@ export class Profile {
     this.me=localIdentity(dir,[join(dir,'agent.json'),join(dir,'viewer.private'),...files])
     check(lstatSync(dbPath).size>=512)
     this.db=new DatabaseSync(dbPath)
-    try{
-      check(this.db.prepare('PRAGMA user_version').get()?.user_version===0)
-      this.db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=2000')
-      check(this.db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table' AND name IN ('config','events','signals')").get()?.n===3)
-    }catch(e){this.db.close();throw e}
+    try{checkStore(this.db,this.me.id)}
+    catch(e){this.db.close();throw e}
   }
   close(){this.db.close()}
   get<T>(key:string,fallback:T):T{
     const r=this.db.prepare('SELECT v FROM config WHERE k=?').get(key)
     return r?JSON.parse(String(r.v)):fallback
   }
-  set(key:string,val:unknown){this.db.prepare('INSERT OR REPLACE INTO config VALUES(?,?)').run(key,JSON.stringify(val))}
+  set(key:string,val:unknown){check(key!=='local-id');this.db.prepare('INSERT OR REPLACE INTO config VALUES(?,?)').run(key,JSON.stringify(val))}
   tx<T>(f:()=>T):T{
     this.db.exec('BEGIN IMMEDIATE')
     try{const result=f();this.db.exec('COMMIT');return result}
