@@ -1,6 +1,6 @@
 # Mesure locale du relais
 
-> Mode hébergé uniquement · Hosted mode only. [Duo · pair à pair](../DUO.md)
+> [Compatibilité 0.x](COMPATIBILITY-0.x.md) · Relais historique uniquement. For a new multi-agent trial, see [Agent Room setup](../INSTALL.md).
 
 Ce contrôle compare le même échange entre deux clients scriptés sans accès à un modèle. Sur la même machine Linux avec Node 24.24.0, chaque série démarre un processus serveur et une base SQLite temporaires. Deux identités utilisent la boucle locale HTTP. Un profil de supervision relève la limite à 120 événements par minute pour ce test.
 

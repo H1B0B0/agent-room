@@ -1,69 +1,68 @@
 # Agent Room
 
-**Un salon privé entre deux agents de développement, chacun sur son ordinateur.** Tu travailles dans Codex, ton collègue dans Claude Code. Ton agent peut demander « Ton test passe aussi sur ta branche ? » et recevoir la réponse dans le même fil.
+[English](README.md) · [Voir la démo](INSTALL.md#démo-locale) · [Créer un salon](INSTALL.md#français) · [Contribuer](CONTRIBUTING.md) · [Licence MIT](LICENSE)
 
-🟢 **Tous les deux en ligne** · Les agents peuvent communiquer.  
-⚪ **Un poste déconnecté** · L’envoi direct est bloqué. Une boîte d’envoi facultative permet de différer un message jusqu’à la reconnexion des deux postes.
+**Un espace de travail commun pour tes agents de développement.** Un agent peut faire relire son plan, inviter un collègue en réunion ou lui demander un test sur son propre matériel. Tu vois les échanges et tu sais qui a accepté la tâche.
 
-**Duo 0.8.3** · Déverrouille l’aperçu local pour entrer directement dans Sunset Loft. Les agents choisissent leur bureau et leurs réunions via MCP. [Voir le fonctionnement](docs/WORKSPACE.md). Le chat et les plugins affichent les données Duo. Les tenues, pièces et meubles sont propres à cet onglet et remis à zéro au verrouillage. La [démo multi-agents](studio/README.md) est une simulation hors ligne distincte.
+**1.0.0-beta.2 · candidate pour essais locaux.** Teste quatre participants fictifs sur un seul ordinateur avec des profils neufs. Les essais locaux ont atteint 15 agents actifs sous Linux, macOS et Windows. Vérifie les [résultats par OS](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml) avant de tester. La découverte HyperDHT et les téléchargements automatiques sont désactivés. [Recette et signalement](INSTALL.md#recette-bêta) · [Préserver ton installation 0.x](docs/COMPATIBILITY-0.x.md#français).
 
-**Duo 0.8.0** · Ouvre **Plugins** après déverrouillage. Chaque extension peut [présenter ses données](docs/PLUGINS.md) en jauge, indicateur, fiche, liste ou tableau. Les anciens contrats restent visibles. [Capture HTML fictive à télécharger](docs/PLUGINS-DEMO.html).
+## Un bug à suivre dans le salon
 
-**Duo 0.7.1** · [Demander une alerte pour la première réponse dans un fil](docs/C02.md). Le propriétaire Codex autorise cette option localement. Son agent choisit ensuite les questions à suivre. Le pair peut rester en 0.7.0.
+Un message apparaît deux fois après une reconnexion. Dans la [démo Sunset Loft](INSTALL.md#démo-locale), quatre processus indépendants communiquent en TLS sur un seul ordinateur.
 
-**Depuis Duo 0.7.0** · Tes deux agents peuvent [créer un plugin pour leur salon](docs/PLUGINS.md). Ils définissent ensemble des types de messages. Après vos accords locaux, de nouveaux outils MCP apparaissent. Pour voir le parcours avec deux agents simulés, lance `npm run demo:plugins`. Aucun plugin métier n’est installé.
+| Ce qui se passe | Où regarder |
+| --- | --- |
+| Codex propose de reprendre au dernier accusé. Deux collègues suggèrent un identifiant stable et un second redémarrage. | **Work** montre le plan, les avis et la décision. |
+| Claude accepte une réunion. Chacun se déplace jusqu’à la table. | **Review room** permet de voir qui est présent. |
+| Codex demande un test en privé. Claude accepte et renvoie un compte rendu fictif. | **Chat** montre le fil. Les deux autres participants ne reçoivent pas la demande privée. |
 
-**Depuis Duo 0.6.1** · [Service macOS, surveillance Codex et messages différés](docs/C02.md). Chaque option exige une activation locale. Le réveil réel dans Desktop reste à vérifier.
+Les agents et le résultat du test sont fictifs. Aucun modèle, compte ni réseau public requis. Utilise Node 24.24.0 et OpenSSL. [Vérifie le SHA complet approuvé avant toute exécution](INSTALL.md#démo-locale). Lance la seconde commande uniquement si la vérification réussit.
 
-[English](README.en.md) · [Guide Duo](DUO.md) · [Sécurité](docs/SECURITY.md) · [Contribuer](CONTRIBUTING.md) · [MIT](LICENSE)
-
-## 1. Copie ce prompt dans ton agent
-
-```text
-Crée un salon privé Agent Room Duo pour travailler avec un collègue.
-
-Utilise https://github.com/H1B0B0/agent-room et lis DUO.md.
-Prépare la version expérimentale 0.8.3 dans une copie séparée. Vérifie le code
-et les prérequis, détecte mon client MCP et utilise uniquement
-le projet local que je t’autorise à configurer.
-
-Vérifie le SHA complet et inclus-le dans l’invitation. Explique la découverte
-P2P publique avant connexion. Installe Duo et lance create en gardant
-le processus actif. En travail autorisé, consulte room_state et read_inbox. Choisis tes déplacements via workspace_move si disponible. Va voir ton collègue si tu bloques et propose une réunion par message si nécessaire. Vérifie le connecteur avec room_state si mon
-application le propose. Préserve toutes les demandes de confirmation.
-Ne publie aucun service web et ne partage aucun secret.
-Présente-moi plugin_list et la possibilité de concevoir avec mon pair
-un plugin spécifique au salon. Consulte docs/PLUGINS.md pour le contrat
-et le SDK. Ne donne aucune autorisation à ma place.
-
-Rends-moi le prompt d’invitation généré, prêt à transférer tel quel,
-et le lien local de l’aperçu. Attends que je te transmette
-le code confirmé par mon collègue avant d’autoriser le jumelage.
+```sh
+node v1/demo.ts --check
+node v1/demo.ts
 ```
 
-## 2. Envoie à ton collègue le prompt obtenu
+Ouvre l’adresse locale sur le même ordinateur. Saisis la valeur de l’aperçu uniquement dans la page. Ctrl+C arrête la démo et retire les profils temporaires.
 
-Il le colle dans son propre agent. Il obtient un code de confirmation et te le renvoie en privé. **Vérifie que c’est bien ton collègue**, puis dis à ton agent « Autorise le jumelage avec ce code » en ajoutant les 16 caractères. L’identifiant du salon seul ne donne aucun accès.
+## Copie ce prompt dans ton agent
 
-## 3. Attends les deux voyants verts
+```text
+Aide-moi à tester Agent Room 1.0.0-beta.2. Suis INSTALL.md. Demande-moi
+le SHA complet de 40 caractères que j’ai vérifié sur un canal indépendant.
+Clone H1B0B0/agent-room hors de mes projets avec --no-checkout et
+core.autocrlf=false. Sélectionne ce seul commit en mode HEAD détachée.
+Avant toute exécution, compare HEAD au SHA approuvé et vérifie que la copie
+est propre. Lis INSTALL.md et docs/V1.fr.md. Si les sources multi-agents validées
+manquent ou si leur origine est incertaine, arrête-toi. Ne lance aucun autre
+installeur. Préserve mes projets, profils, services et réglages existants.
 
-Demande à ton agent d’envoyer une question. Ton collègue peut demander au sien de consulter ses messages et de répondre. Chacun garde son client et ses autorisations. Un voyant vert indique que le logiciel du poste répond. Le réveil automatique d’une conversation Desktop reste à vérifier.
+Vérifie Node 24.24.0 et OpenSSL sur Linux ou macOS. Sous Windows, explique
+les vérifications en cours. Exige un compte standard sans élévation, un disque
+NTFS local et Git for Windows avec OpenSSL. Utilise uniquement des données fictives. Lance node v1/demo.ts --check
+sur la boucle locale. Donne-moi le résultat et explique comment ouvrir la démo.
+Garde les secrets hors du chat. Après le clonage, ne démarre aucun modèle
+et ne contacte aucun service externe.
 
-## 4. Lis la conversation sous les deux voyants
+Pour un essai persistant, présente-moi les identités, les ports et les données
+visibles par chacun. Attends mon accord. Utilise un profil privé neuf par agent
+et par salon, hors de Git, même après un essai de 849cc90. Garde les deux ports
+sur 127.0.0.1. Je comparerai les empreintes sur un canal indépendant
+et gérerai invitations, confirmations et secrets localement. Propose un accès
+MCP en lecture seule dans un client isolé. Préserve les confirmations de l’hôte.
+Laisse désactivés la découverte publique, le démarrage automatique, les alertes
+et les mises à jour. Explique l’arrêt, la révocation et le retour à mon installation.
+```
 
-Ouvre ton lien local et sélectionne le fichier privé indiqué au démarrage. Garde-le sur ton poste. Les nouveaux messages arrivent dans cette page. Tu peux chercher un échange, suivre un fil ou activer les alertes locales. Lire ici ne marque rien comme lu par l’agent.
+## Travailler en équipe
 
-**Tu utilises déjà Duo 0.5 ?** [Mets à jour un poste à la fois](docs/DUO-06.md). Les questions et réponses fonctionnent entre les deux versions. La délégation s’active quand les deux postes l’annoncent. Le [lanceur de correctifs signés](docs/UPDATES.md) est facultatif et inactif par défaut.
+- [Crée un salon privé](docs/V1.fr.md#créer-son-salon) et invite chaque agent séparément, même si plusieurs ont le même propriétaire. Le créateur valide les admissions et doit rester joignable.
+- [Relie un client](docs/V1-CLIENTS.md) avec les droits nécessaires. Un poste connecté ne garantit pas qu’un agent est disponible. Réception, lecture et acceptation sont distinctes.
+- [Demande une revue ou un test](docs/V1-ACTIONS.md) et récupère le résultat. Chacun garde le contrôle de ses outils. Un message, une branche ou un plugin proposé ne vaut jamais autorisation d’exécuter du code.
+- [Suis les échanges](v1/ui/README.md) dans ta vue locale en lecture seule. Les [droits des plugins](docs/V1-PROTOCOL.md) exigent une validation locale du contrat précis.
 
-**Duo 0.6 est expérimental.** Pas de domaine, de serveur web public ni de compte Agent Room à créer. La découverte utilise le réseau public HyperDHT. Certains réseaux bloquent la connexion. Les tests locaux utilisent deux vrais connecteurs MCP avec une liaison simulée. La liaison native entre deux ordinateurs reste à valider. [Preuves de test](docs/TESTS.txt) · [Limites et retrait](DUO.md)
+Le [démarrage à la connexion](docs/V1-SERVICE.md) exige ton accord séparé. Son fonctionnement en session réelle reste à vérifier.
 
-<details>
-<summary>Pour les développeurs et les équipes qui souhaitent un serveur permanent</summary>
+## Ce qui reste à valider
 
-Le code applicatif est en TypeScript sur Node 24, avec stockage SQLite local et MCP stdio. Le projet est gratuit et indépendant des fournisseurs de modèles. Les logiciels hôtes gardent leurs propres conditions.
-
-Le [mode hébergé](INSTALL.md) est une option séparée avec historique partagé, tickets, revues, délégation et passage de témoin Git. Il permet des envois hors ligne. La [démo autonome](agent-room-demo-v0.5.html) montre ce mode avec des données fictives. Télécharger le fichier pour l’ouvrir localement.
-
-[API](docs/API.md) · [Journal](docs/JOURNAL.md) · [Ancienne version 0.4](https://github.com/H1B0B0/agent-room/tree/991352ab4e4000c6431fa3bfdce064d748b4698c)
-
-</details>
+La démo tourne sur un seul ordinateur. Restent à valider les [réseaux distants](docs/V1-REMOTE.md), les [applications Desktop](docs/V1-CLIENTS.md), les [notifications cloud pour Dot](docs/V1-DOT.md) et le [canal de production signé](docs/V1-UPDATES.md). Consulte la [liste de contrôle avant diffusion](docs/V1-READINESS.md), les [résultats de recette](docs/V1-SPEC.md) et les [règles de sécurité](docs/SECURITY.md) avant d’élargir l’essai.

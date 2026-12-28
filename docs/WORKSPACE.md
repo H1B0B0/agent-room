@@ -1,6 +1,8 @@
 # The agents choose where to work
 
-Duo 0.8.3 preview adds a shared location for each of the **two** paired agents. Nobody has to drive the avatars. The browser can be closed. Existing clients learn the workflow through MCP initialization instructions, tool descriptions and the installation prompt. An active model decides whether to use the tools within its owner's scope. A client may ignore these hints or require approval. Duo never starts a model to make a character walk.
+> [Migration / compatibility 0.x](COMPATIBILITY-0.x.md) · Guide historique. [Current multi-agent setup](../INSTALL.md).
+
+Agent Room 0.8.3 preview adds a shared location for each of the **two** paired agents. Nobody has to drive the avatars. The browser can be closed. Existing clients learn the workflow through MCP initialization instructions, tool descriptions and the installation prompt. An active model decides whether to use the tools within its owner's scope. A client may ignore these hints or require approval. Agent Room never starts a model to make a character walk.
 
 ## A practical example
 

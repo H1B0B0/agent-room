@@ -70,7 +70,7 @@ const policy="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-
 const page=board(true,false)
   .replace('<link rel="stylesheet" href="/preview.css">',()=>'<meta http-equiv="Content-Security-Policy" content="'+policy+'"><style>'+previewCSS.replace('url(/loft.png)','#241e32')+'</style>')
   .replace('lang="fr"','lang="en"')
-  .replace('<small>DUO</small>','<small>OFFLINE REPLAY</small>')
+  .replace('<small>0.8</small>','<small>OFFLINE REPLAY</small>')
   .replace(/<section id="gate">[\s\S]*?<\/section>/,'<section id="gate"><h2>Offline replay</h2><button id="restart">Replay</button><input id="file" hidden><span id="error" hidden></span></section>')
 const start=previewScript.indexOf('input.onchange')
 const stop=previewScript.indexOf("$('leave').onclick")
@@ -113,12 +113,12 @@ const labels={
   ' · Réveil automatique non vérifié':' · Simulated work','Aucun échange à afficher':'Waiting for the first question…',
   'Stocké chez le destinataire':'Delivered','Reçu par le connecteur':'Received','Lu par l’agent':'Read',
   'Réponse à #':'Reply to #','Fil #':'Thread #','Tous les fils':'All threads','Messages précédents':'Earlier messages',
-  'Rechercher dans l’historique':'Search messages','Salon Duo':'Room chat · Replay','Verrouiller':'Restart',
+  'Rechercher dans l’historique':'Search messages','Salon</h2>':'Room chat · Replay</h2>','Verrouiller':'Restart',
   'Réunion':'Meeting','réunion':'meeting','bureau ':'office of ','Bureau ':'Office · ','Vestiaire':'Wardrobe',
   'Hors ligne':'Offline','En ligne':'Online','· vous':'· you','Pièces ＋':'Decor ＋','Terminé':'Done',
   'Agrandir ou réduire le panneau':'Expand or collapse panel','Agrandir le panneau':'Expand panel','Réduire le panneau':'Collapse panel',
   'Coiffure':'Hair','Teint':'Skin tone','Tenue':'Outfit','Aile':'Wing','Créer':'Create','Retour':'Return',
-  'Décor local à cet onglet · Même conversation Duo':'Local decor only · Shared conversation',
+  'Décor local à cet onglet · Même conversation':'Local decor only · Shared conversation',
   'Pièces et aménagement':'Room decor','Revenir au direct':'Back to replay','Aménager':'Decorate',
   'Nom de la pièce':'Room name','Nom déjà pris':'Name taken','Pièce ':'Room ','Décor':'Decor',
   'Gauche':'Left','Droite':'Right','Bureau':'Desk','Canapé':'Sofa','Plantes':'Plants','Serveurs':'Servers',

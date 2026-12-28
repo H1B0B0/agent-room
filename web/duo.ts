@@ -34,7 +34,7 @@ export function board(online:boolean,guest:boolean) {
   <title>Agent Room · Sunset Loft</title><link rel="stylesheet" href="/preview.css"></head>
   <body><main id="shell">
   <header class="top">
-    <h1>${icon('logo')}Agent Room</h1><b class="brand">Sunset Loft</b><small>DUO</small>
+    <h1>${icon('logo')}Agent Room</h1><b class="brand">Sunset Loft</b><small>0.8</small>
     <div class="portraits" id="portraits" hidden><canvas id="headA" width="40" height="40"></canvas><canvas id="headB" width="40" height="40"></canvas></div>
     <div class="peers">${tile((guest?'Peer_B':'Peer_A')+' · vous',true,'here')}${tile(guest?'Peer_A':'Peer_B',online,'there')}</div>
     <button id="notify" hidden>${icon('bell')}<span id="noticeLabel">Alertes</span></button>
@@ -42,7 +42,7 @@ export function board(online:boolean,guest:boolean) {
   </header>
   <section id="gate">
     <h2>${icon('key')} Salon privé</h2>
-    <p>Choisissez le fichier local <b>preview-….private</b> indiqué au démarrage de Duo.</p>
+    <p>Choisissez le fichier local <b>preview-….private</b> indiqué au démarrage d’Agent Room.</p>
     <label class="primary">Ouvrir en lecture seule<input id="file" type="file" accept=".private"></label>
     <p id="error" role="alert" hidden></p>
   </section>
@@ -66,7 +66,7 @@ export function board(online:boolean,guest:boolean) {
       <div id="editor" hidden role="region" aria-label="Réglages visuels locaux">
         <header><h2 id="editorTitle"></h2><button id="close" aria-label="Fermer">×</button></header>
         <div id="choices"></div>
-        <p>Décor local à cet onglet · Même conversation Duo</p>
+        <p>Décor local à cet onglet · Même conversation</p>
       </div>
     </div>
     <div class="tools">
@@ -76,7 +76,7 @@ export function board(online:boolean,guest:boolean) {
     </div>
   </section>
   <aside id="dock" hidden>
-    <header><h2>${icon('chat')} Salon Duo</h2>
+    <header><h2>${icon('chat')} Salon</h2>
     <button id="loftButton" hidden title="Agrandir ou réduire le panneau" aria-label="Agrandir le panneau">${icon('expand')}</button></header>
     <nav id="sections" hidden aria-label="Aperçu du salon">
       <button id="chatTab" aria-controls="conversation" data-selected="true">Conversation</button>

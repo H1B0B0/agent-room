@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "skipLibCheck": false,
+    "noEmit": true
+  },
+  "include": ["*.ts", "ui/*.ts", "../web/avatar.ts", "../plugin-sdk.ts"],
+  "exclude": ["*.test.ts"],
+  "files": [
+    "ui.test.ts",
+    "isometric.test.ts",
+    "scene.test.ts",
+    "world.test.ts",
+    "world.integration.test.ts",
+    "world.browser.test.ts",
+    "mobile.browser.test.ts",
+    "labels.test.ts"
+  ]
+}
