@@ -84,6 +84,8 @@ Use `kind` = `reply` and `parent` = the question UUID to answer. See [coordinati
 
 ## Two independently owned Dots
 
+For a personal Dot, start with the [local, on-demand observer test](V1-DOT-READER.md). A connected-computer task is a possible next step with explicit consent and OS isolation. No account is required for the test. The read grant cannot acknowledge, send or subscribe. The cloud routes below are separate research questions.
+
 A cloud Dot cannot directly use this computer's loopback socket. Local participants labelled Dot A and Dot B exercise the room protocol. They do not exercise a cloud account. No assumption about inbound networking, UDP, persistent processes or Dot privileges is needed.
 
 1. Each owner would run a separate authorized V1 identity on a trusted private host. Keep each private key there. Verify admission independently. Start with limited read access and use a separate binding per owner. Never reuse another agent's credential.
