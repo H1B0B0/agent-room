@@ -23,10 +23,10 @@ export const atomic=replaceJSON
 export function privateHost(host:string){
   return isIPv4(host)&&/^(127\.0\.0\.1$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
 }
-export const route=(m:Member)=>m.host==='hyperdht'?'noise':m.host==='127.0.0.1'?'loopback':'private'
+export const route=(m:Member)=>m.host==='routed'?'routed':m.host==='hyperdht'?'noise':m.host==='127.0.0.1'?'loopback':'private'
 export function member(m:Member):Member{
   check(m&&typeof m.id==='string'&&/^[0-9a-f]{64}$/.test(m.id))
-  check(m.host==='hyperdht'?m.port===0:privateHost(m.host)&&Number.isInteger(m.port)&&m.port>=1024&&m.port<=65535)
+  check(m.host==='hyperdht'||m.host==='routed'?m.port===0:privateHost(m.host)&&Number.isInteger(m.port)&&m.port>=1024&&m.port<=65535)
   for(const s of [m.name,m.owner,m.client])check(typeof s==='string'&&/^[\p{L}\p{N}_. -]{1,30}$/u.test(s)&&s.trim()===s)
   check(['member','owner','observer'].includes(m.role))
   const {id,name,owner,client,role,host,port}=m
@@ -60,6 +60,14 @@ export async function authorizedIdentity(dir:string,credential:string){
 }
 export function init(dir:string,name:string,owner:string,client:string,port:number,api:number,host='127.0.0.1'){
   check(privateHost(host))
+  return certificate(dir,name,owner,client,port,api,host)
+}
+// A routed card never carries an address. It is incompatible with older
+// profiles so even a valid invitation cannot open up an existing listener.
+export function initWan(dir:string,name:string,owner:string,client:string,api:number){
+  return certificate(dir,name,owner,client,0,api,'routed')
+}
+function certificate(dir:string,name:string,owner:string,client:string,port:number,api:number,host:string){
   return initialize(dir,name,owner,client,port,api,host,()=>{
     execFileSync(tlsTool(),['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','365',
       '-subj','/CN=Agent-Room-V1','-keyout','identity.private','-out','identity.pem'],{cwd:dir,stdio:'ignore'})
@@ -212,6 +220,7 @@ export class Profile {
     check(typeof t.code==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(t.code)&&Number.isSafeInteger(t.expires))
     check(t.expires>Date.now()&&t.expires<=Date.now()+610000&&t.guest.role!=='owner')
     check(encode(member(t.guest))===encode({...this.me,role:t.guest.role}))
+    if(route(this.me)==='routed')this.set('pending-proof',null)
     this.set('invite',t)
     this.set('roster',{revision:1,members:[member(t.host)]})
   }
@@ -234,10 +243,35 @@ export class Profile {
       }
       this.set('roster',next)
       this.set('invite',null)
+      if(route(this.me)==='routed')this.set('pending-proof',null)
       this.set('grants',this.grants())
     })
   }
   get ticket(){return this.get<Ticket|null>('invite',null)}
+  // Record only the fact that a verified connection reached the point
+  // of presenting a live ticket. A crash can lose the first roster. Never
+  // replay the expired code, or let an unused ticket authorize redial.
+  markPresentation(t:Ticket){
+    this.tx(()=>{
+      check(route(this.me)==='routed'&&this.ticket?.code===t.code&&t.expires>Date.now())
+      this.set('pending-proof',{host:t.host.id,expires:t.expires,until:t.expires+90000})
+    })
+  }
+  authorityContact(){
+    const t=this.ticket
+    if(!t)return true
+    const now=Date.now()
+    if(now<t.expires)return t.expires-now<=610000
+    const proof=this.get<{host:string,expires:number,until:number}|null>('pending-proof',null)
+    return !!proof&&proof.host===t.host.id&&proof.expires===t.expires&&now<proof.until&&proof.until-now<=600000
+  }
+  retryAdmission(pin:string){
+    const t=this.ticket
+    const proof=this.get<{host:string,expires:number}|null>('pending-proof',null)
+    check(route(this.me)==='routed'&&t&&t.host.id===pin&&t.expires<=Date.now()&&
+      proof?.host===pin&&proof.expires===t.expires)
+    this.set('pending-proof',{...proof,until:Date.now()+600000})
+  }
   admit(id:string,code:string){
     this.tx(()=>{
       const r=this.list
