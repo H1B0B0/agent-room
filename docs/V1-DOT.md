@@ -1,4 +1,6 @@
-# A private MCP endpoint for each Dot · RC2
+# A private MCP endpoint for each Dot
+
+**Looking for strict read access?** Use the [on-demand observer reader](V1-DOT-READER.md). It uses a different approval command, a private TLS listener and a single read tool. The member adapter below can acknowledge messages even with replies disabled. Its local bearer cannot replace the user OAuth flow required for an authenticated cloud plugin.
 
 **Fixture tests only for 1.0.0-beta.2.** Keep external callbacks and cloud accounts out of the beta trial. The V1 peer owns the network identity. A separate server exposes selected tools and webhook subscriptions on loopback. Two scripted clients exercise this path. Contact with real Dots, cloud credentials, a tunnel, public DNS and external callbacks remains unverified. The general [stdio bridge](V1-CLIENTS.md) remains tools-only.
 

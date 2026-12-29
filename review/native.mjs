@@ -27,7 +27,7 @@ switch(suite){
     tests('windows.native','service.native','safety','resident.native')
     run('v1/demo.ts','--check')
     break
-  case 'core':tests('mesh','rotation','client','actions.integration','world.integration','subscriptions');break
+  case 'core':tests('mesh','rotation','client','actions.integration','world.integration','subscriptions','dot-read');break
   case 'signed':tests('updates');break
   case 'team':tests('team.native');break
   case 'transition':tests('transition.native');break
