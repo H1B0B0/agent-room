@@ -31,6 +31,26 @@ For an independent **loopback smoke test** of the same CLI sequence, run `bash r
 
 The isolated routed test models loss of peer reachability by withdrawing routes. NAT mapping, CGNAT, ISP filtering and physical hosts on different networks each need separate evidence. A real trial also needs an operator-approved reachable relay if none of the peers can accept a direct connection. Record only sanitized path status, test outcomes and build SHA. Keep profiles, invitation codes and keys private.
 
+## Latency and lost receipts
+
+On Windows, macOS or Linux run `node --test --test-concurrency=1 v1/pair.test.ts v1/pending.test.ts v1/latency.test.ts`. The first tests use fresh certificates, local signatures, three live processes on outbound-only links, fourteen individually addressed contacts for a fifteen-person roster and a simulated expiry clock. The impairment test inserts 45 ms each way on three fixed loopback TCP paths. It withholds a storage receipt, resets a path, restarts the sender and checks exactly one copy, a correlated response and revocation. Report measured storage and recovery time separately from injected delay. These are local measurements.
+
+## ICE under two simulated mappings
+
+From a disposable Linux checkout with Python 3.9+, system libnice (`libnice.so.10` with reliable UDP support), GLib, Node 24.24.0 and OpenSSL, run the opt-in fixture:
+
+```sh
+python3 -I review/ice-lab.py
+```
+
+The fixture uses [libnice](https://libnice.freedesktop.org/libnice/NiceAgent.html) for ICE checks, nomination and reliable PseudoTCP delivery. It binds IPv4 loopback only, disables UPnP and ICE TCP, and uses no external STUN service. It builds two port mappings and exchanges their locally generated session descriptions in memory. Never feed the fixture external input. There is no production dependency or runtime switch.
+
+- With all mapped UDP denied, both sides must send checks and neither may be ready during the observation window. This is a blocked-path sample, not a CGNAT diagnosis.
+- With port-restricted filtering, each simulated border permits replies only after its local peer has sent to the opposite mapping. Both agents must become ready after a dropped check.
+- Three real Agent Room processes use fresh credentials. The authority has ordinary loopback TLS links. A single guest-to-guest TLS stream crosses the two ICE agents through local byte adapters. The clients verify a question, its correlated reply, both storage receipts, one copy each and no private messages in the authority history. The adapters check for the plaintext markers without logging payloads.
+
+These checks establish stream feasibility with known mappings. They do not establish public address discovery, remote signaling, traversal across physical networks, restrictive NAT support, or native packaging. A product adapter would need a reviewed native ICE stack with per-destination egress controls including peer-reflexive candidates. Bind short-lived signaling to the approved pair, policy generation and room. Disable unrelated interfaces, mDNS, UPnP and unapproved STUN/TURN. Require a fresh grant for changed routes, keep peer TLS inside the stream and retain the optional operator-approved relay when UDP fails.
+
 ## Optional relay load trial
 
 On a disposable Linux host with capacity for 210 relay sockets, run the following from the reviewed checkout. It creates fifteen independent Agent Room processes with no peer listeners. Each must observe fourteen relayed paths. The test sends a ring of private questions, verifies storage receipts and checks each local history for unexpected copies. All connections stay on loopback.
@@ -40,6 +60,8 @@ AGENT_ROOM_TEST_RELAY_TEAM=1 node --test --test-name-pattern='15 outbound-only' 
 ```
 
 ## En français
+
+Le test de latence injecte 90 ms aller-retour. Le [labo ICE](#ice-under-two-simulated-mappings) vérifie un échange privé réel entre deux invités via libnice. Les deux mappages UDP, le filtrage et la signalisation sont simulés sur la même machine. Le produit ne découvre pas encore les adresses publiques automatiquement.
 
 Sur une machine Linux de test autorisée, lancez `bash review/routed-lab.sh --check`, puis `bash review/routed-lab.sh`. Le test crée quatre sous-réseaux sans accès extérieur. Trois agents s'admettent et échangent en direct. Après une coupure, chacun approuve le relais de test. Le message en attente doit arriver avant toute répétition. La révocation du troisième agent doit laisser les deux autres communiquer.
 

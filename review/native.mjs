@@ -28,7 +28,7 @@ switch(suite){
     run('v1/demo.ts','--check')
     break
   case 'core':
-    tests('endpoint','relay','wan','mesh','rotation','client','actions.integration','world.integration','subscriptions','dot-read')
+    tests('endpoint','relay','wan','pending','pair','latency','mesh','rotation','client','actions.integration','world.integration','subscriptions','dot-read')
     // Only on a disposable hosted VM. Never request elevated privileges or
     // alter the host's network policy when unprivileged namespaces are denied.
     if(process.platform==='linux'&&env.GITHUB_ACTIONS==='true'&&env.RUNNER_ENVIRONMENT==='github-hosted'){

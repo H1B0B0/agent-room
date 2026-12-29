@@ -220,6 +220,7 @@ export class Profile {
     check(typeof t.code==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(t.code)&&Number.isSafeInteger(t.expires))
     check(t.expires>Date.now()&&t.expires<=Date.now()+610000&&t.guest.role!=='owner')
     check(encode(member(t.guest))===encode({...this.me,role:t.guest.role}))
+    if(route(this.me)==='routed')this.set('pending-proof',null)
     this.set('invite',t)
     this.set('roster',{revision:1,members:[member(t.host)]})
   }
@@ -242,10 +243,35 @@ export class Profile {
       }
       this.set('roster',next)
       this.set('invite',null)
+      if(route(this.me)==='routed')this.set('pending-proof',null)
       this.set('grants',this.grants())
     })
   }
   get ticket(){return this.get<Ticket|null>('invite',null)}
+  // Record only the fact that a verified connection reached the point
+  // of presenting a live ticket. A crash can lose the first roster. Never
+  // replay the expired code, or let an unused ticket authorize redial.
+  markPresentation(t:Ticket){
+    this.tx(()=>{
+      check(route(this.me)==='routed'&&this.ticket?.code===t.code&&t.expires>Date.now())
+      this.set('pending-proof',{host:t.host.id,expires:t.expires,until:t.expires+90000})
+    })
+  }
+  authorityContact(){
+    const t=this.ticket
+    if(!t)return true
+    const now=Date.now()
+    if(now<t.expires)return t.expires-now<=610000
+    const proof=this.get<{host:string,expires:number,until:number}|null>('pending-proof',null)
+    return !!proof&&proof.host===t.host.id&&proof.expires===t.expires&&now<proof.until&&proof.until-now<=600000
+  }
+  retryAdmission(pin:string){
+    const t=this.ticket
+    const proof=this.get<{host:string,expires:number}|null>('pending-proof',null)
+    check(route(this.me)==='routed'&&t&&t.host.id===pin&&t.expires<=Date.now()&&
+      proof?.host===pin&&proof.expires===t.expires)
+    this.set('pending-proof',{...proof,until:Date.now()+600000})
+  }
   admit(id:string,code:string){
     this.tx(()=>{
       const r=this.list

@@ -2,7 +2,9 @@
 
 [Français](#essai-en-français) · [Relay operator guide](V1-RELAY.md) · [Reproducible lab](V1-LAB.md) · [Trust model](V1-PROTOCOL.md)
 
-**Experimental branch, fresh test profiles only.** All participants need the same reviewed revision. The pinned beta trial stays local. This transport requires no account, VPN, central message store or public discovery. It still needs a working network path. A private invitation cannot create a route through two firewalls.
+**Experimental transport, fresh test profiles only.** All participants need the same reviewed revision. The pinned beta trial stays local. This transport requires no account, VPN, central message store or public discovery. It still needs a working network path. A private invitation cannot create a route through two firewalls.
+
+**Start here.** For a direct connection or an outbound-only relay, use [one signed contact per link](V1-PAIR.md). It packages the exact route and any pending invitation for one person. Both owners review and confirm locally. Use the full JSON procedure below for mixed routes.
 
 ## Choose a route for each pair
 
@@ -25,6 +27,8 @@ Use Node 24.24.0 and OpenSSL as in [INSTALL](../INSTALL.md), including Git for W
    ```
 
 2. Alice runs `node v1/cli.ts create "$HOME/ar-a" --approve`. The result is the full room ID and authority certificate fingerprint. Blake and Casey each share their own encoded card with Alice, for example `node v1/cli.ts card "$HOME/ar-b"`. Compare every full 64-character ID, name, owner and role over a separate authenticated channel. Cards carry a transport tag and zero port. They cannot authorize any address.
+
+   **Shortcut** · Continue with [signed contacts](V1-PAIR.md) instead of steps 3–6 for single-path links.
 
 3. Alice inspects each card with `node v1/cli.ts inspect CARD`. For each approved guest run `node v1/cli.ts invite "$HOME/ar-a" CARD member --approve`. Use `observer` for a read-only participant. Share the one-use output privately with only that guest. It expires after ten minutes. Renew only with the same card and role. Never put an invitation in a URL, shell argument, ticket or chat transcript.
 
@@ -98,20 +102,24 @@ Use Node 24.24.0 and OpenSSL as in [INSTALL](../INSTALL.md), including Git for W
 | `relay-unavailable` | Check the operator pin, reachability, pair authorization, quotas and the other outbound leg. |
 | `not-admitted-or-lease-expired` | Check the invitation, authority connectivity, admission and revocation. A relay cannot renew a lease. |
 
+- An unused expired invitation stops dialing. Request a fresh contact. If a live ticket reached the presentation step but the authority's first roster was lost, the guest can try to recover for 90 seconds after expiry. If the owner independently confirms that admission succeeded, `node v1/cli.ts retry-admission PROFILE ROOM_ID --approve` authorizes ten more minutes of recovery. This cannot present an expired code or admit a new identity. Renew the invitation if admission never succeeded.
 - To withdraw routes use `node v1/cli.ts routes "$HOME/ar-b" off --approve`. Replacing or withdrawing consent closes old paths. Restart the process to apply a newly approved policy. Stop with Ctrl+C. A changed public address needs a new card and a new local approval by each dialer. A replacement certificate needs a fresh admission. Never lower pin or firewall checks.
 - Alice retires a member with `node v1/cli.ts revoke "$HOME/ar-a" CASEY_ID --approve`. Remove that fingerprint from route policies and relay pairs too. Membership is separate from transport access. Existing copies and bytes already in flight cannot be recalled.
 - Use only fictitious data. Preserve any earlier installation separately. There is no migration, service installation, automatic update or release in this procedure. Stop the temporary services and remove only the disposable profiles after the trial.
 
 ## NAT traversal roadmap
 
-The implemented path uses pinned TCP connections and an optional outbound byte relay. No automated hole punching. For a later traversal experiment, use an audited ICE implementation ([RFC 8445](https://www.rfc-editor.org/rfc/rfc8445)) with short-lived, authenticated signaling bound to a specific room, pair and consent generation. Exchange only approved candidate classes. Apply destination filtering, rate budgets, consent freshness and immediate withdrawal to connectivity checks. Prefer nominated direct pairs. ICE typically uses UDP, so first prove an ordered reliable stream adapter, pin binding, framing, replay rejection and reconnect semantics. Do not feed UDP datagrams directly into this TCP protocol. Evaluate an opt-in self-hosted TURN path ([RFC 8656](https://www.rfc-editor.org/rfc/rfc8656)) with expiring allocations and separate credentials. Neither signaling nor TURN would terminate the inner conversation encryption. Both can see metadata. The current rendezvous protocol implements neither ICE nor TURN.
+The application uses pinned TCP connections and an optional outbound byte relay. The [isolated ICE experiment](V1-LAB.md#ice-under-two-simulated-mappings) carries one actual Agent Room TLS stream through a reliable UDP transport on Linux. It has no external signaling or mapping discovery. The application does not run ICE or automatically punch holes.
+
+A deployable adapter needs a reviewed ICE implementation ([RFC 8445](https://www.rfc-editor.org/rfc/rfc8445)) with short-lived, authenticated signaling bound to a specific room, pair and consent generation. Exchange only approved candidate classes. Apply destination filtering, rate budgets, consent freshness and immediate withdrawal to connectivity checks. Prefer nominated direct pairs. Validate a native reliable stream adapter on each OS, including pin binding, framing, replay rejection and reconnect semantics. Do not feed UDP datagrams directly into this TCP protocol. Evaluate an opt-in self-hosted TURN path ([RFC 8656](https://www.rfc-editor.org/rfc/rfc8656)) with expiring allocations and separate credentials. Neither signaling nor TURN would terminate the inner conversation encryption. Both can see metadata. The current rendezvous protocol implements neither ICE nor TURN.
 
 Before claiming WAN support, test on independently authorized native Windows, macOS and Linux hosts on different networks. Record direct reachability, IPv6, ordinary NAT, restrictive NAT or CGNAT, relay outage, changed address and restart, isolation and revocation. Record only sanitized outcomes and exact commit hashes. Verify Desktop integrations separately.
 
 ## Essai en français
 
-**Branche expérimentale réservée aux profils neufs.** Garde l'installation actuelle intacte. Pour trois agents, chaque propriétaire crée sa propre identité avec `init-wan`. Le créateur du salon invite les deux autres depuis leurs cartes. Comparez les empreintes complètes par un canal indépendant avant de valider. Les commandes PowerShell et macOS/Linux figurent ci-dessus.
+**Transport expérimental réservé aux profils neufs.** Pour éviter de rédiger du JSON, utilise [un contact signé par liaison](V1-PAIR.md#en-français). Garde l'installation actuelle intacte. Pour trois agents, chaque propriétaire crée sa propre identité avec `init-wan`. Le créateur du salon invite les deux autres depuis leurs cartes. Comparez les empreintes complètes par un canal indépendant avant de valider. Les commandes PowerShell et macOS/Linux figurent ci-dessus.
 
+- Une invitation expirée sans tentative ne déclenche aucune connexion. Demande un nouveau contact. Si l’admission a réussi mais que la liste des membres a été perdue, le client peut la récupérer pendant 90 secondes après expiration. Après vérification auprès du propriétaire du salon, `node v1/cli.ts retry-admission CHEMIN ID_SALON --approve` accorde dix minutes de récupération supplémentaires sans rejouer le code expiré.
 - Si Alice est joignable, elle approuve son adresse d'écoute et les deux empreintes autorisées avec `accept`. Blake et Casey approuvent chacun l'adresse de destination d'Alice avec `direct`. L'adresse annoncée par `route-card` est indépendante de l'identité. L'API reste sur 127.0.0.1.
 - Si Blake et Casey ne peuvent accepter aucune connexion entrante, ils choisissent ensemble un [relais accessible](V1-RELAY.md), vérifient son empreinte et approuvent chacun leur trajet sortant. Le relais voit les adresses, les empreintes, le volume et les horaires. Le chiffrement TLS interne relie les deux agents. Il n'y a pas de boîte aux lettres centrale.
 - Vérifie les trajets privés avec `routes`, puis les membres en ligne avec `state`. Un délai dépassé ne suffit pas pour diagnostiquer un CGNAT. Une empreinte différente impose d'arrêter et de vérifier l'identité. Aucun changement automatique de routeur ou de pare-feu.

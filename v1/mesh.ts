@@ -203,6 +203,8 @@ export async function mesh(e:Events,injected?:Engine){
   const budgets=new Map<string,{start:number,n:number}>()
   function allowed(id:string){
     if(stopped||me.id===id||!/^[a-f0-9]{64}$/.test(id))return false
+    if(routed&&id===authority.id&&!p.authorityContact())return false
+    if(routed&&p.get('retired:'+id,false))return false
     if(known(id))return true
     return admin&&(p.get<{expires:number}|null>('ticket:'+id,null)?.expires??0)>now()
   }
@@ -225,11 +227,15 @@ export async function mesh(e:Events,injected?:Engine){
       // A lost first roster may leave a stale ticket after durable admission.
       // Only the pinned identity can reconnect. Never send an expired code.
       const ticket=target?.id===authority.id?p.ticket:null
+      if(routed){
+        check(wan?.current()&&allowed(id))
+        if(ticket&&ticket.expires>now())p.markPresentation(ticket)
+      }
       write(s,{op:'hello',protocol:1,room:authority.id,code:ticket&&ticket.expires>now()?ticket.code:undefined})
     }
-    if(target)hello()
+    if(target){try{hello()}catch{s.destroy();return}}
     function handle(f:any){
-      check(!stopped&&(!wan||wan.current())&&(!remote||p.discoverable)&&f&&typeof f.op==='string')
+      check(!stopped&&(!wan||wan.current()&&allowed(id))&&(!remote||p.discoverable)&&f&&typeof f.op==='string')
       if(link){receive(link,f);return}
       check(f.op==='hello'&&f.protocol===1&&f.room===authority.id)
       if(admin){p.admit(id,f.code);refresh()}

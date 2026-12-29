@@ -5,9 +5,9 @@ import {randomUUID} from 'node:crypto'
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {connect,createServer} from 'node:tls'
+import {connect,createServer,TLSSocket} from 'node:tls'
 import {execFileSync,spawn,type ChildProcess} from 'node:child_process'
-import {retryDelay} from './wan.ts'
+import {openWan,retryDelay} from './wan.ts'
 import {Lease,leaseMs} from './lease.ts'
 import {call} from './client.ts'
 import {init,initWan,encode,Profile,route} from './profile.ts'
@@ -288,4 +288,92 @@ test('staggered restart after missing the reciprocal relay window, no direct lis
   await ready()
   await api(1,'send',{kind:'question',scope:'direct',to:[ids[0]],text:'Reconnected'})
   await until(async()=> (await api(0,'inbox')).messages.length===1)
+})
+
+test('withdrawal during the relay handshake withholds the target fingerprint',{timeout},async t=>{
+  const {home,ids,range,config,approve,address,services}=await fixture(t,2)
+  const operator=initWan(home(2),'Relay','Operator','Test',range[4])
+  const relay={...address(5),pin:operator.id}
+  let bytes=0,seen=''
+  // The client can abort before the server sees TLS Finished. Observe the
+  // actual certificate checked by the client, without changing the result.
+  const original=TLSSocket.prototype.getPeerCertificate
+  t.mock.method(TLSSocket.prototype,'getPeerCertificate',function(this:TLSSocket,...args:unknown[]){
+    const cert=Reflect.apply(original,this,args)
+    if(this.remotePort===relay.port)seen=cert.fingerprint256.replaceAll(':','').toLowerCase()
+    return cert
+  })
+  const server=createServer({...read(home(2)),requestCert:true,rejectUnauthorized:false,
+    ALPNProtocols:['agent-room-rendezvous/1']},s=>{
+    s.on('error',()=>s.destroy())
+    s.on('data',chunk=>{bytes+=chunk.length;s.destroy()})
+  })
+  server.listen(address(5))
+  await once(server,'listening')
+  services.push(server)
+  approve(1,{...config(1),listen:null,advertise:null,peers:[{id:ids[0],relay}]})
+  const p=new Profile(home(1))
+  services.push(p)
+  const transport=await openWan(p,read(home(1)),{permitted:()=>true,attach:s=>s.destroy()})
+  services.push(transport)
+  const closed=new Promise<void>(resolve=>server.once('connection',s=>s.once('close',()=>resolve())))
+  transport.tick()
+  // Consent changes synchronously while the outbound handshake is in flight.
+  // No subsequent tick or abort signal can hide an unguarded selection write.
+  approve(1,null)
+  await closed
+  assert.equal(seen,operator.id)
+  assert.equal(bytes,0)
+})
+
+test('wrong peer pin with an expired certificate still stops before fallback',{timeout},async t=>{
+  const {home,ids,range,config,approve,address,inspect,services}=await fixture(t,2)
+  const other=initWan(home(2),'Other','Operator','Test',range[4])
+  const direct=address(0),relay={...address(5),pin:other.id}
+  let contacts=0,expired=false
+  const listener=createServer({...read(home(2)),requestCert:true,rejectUnauthorized:false},s=>s.on('error',()=>s.destroy()))
+  const fallback=createServer(read(home(2)))
+  fallback.on('connection',s=>{contacts++;s.destroy()})
+  for(const [server,i] of [[listener,0],[fallback,5]] as const){
+    server.listen(address(i))
+    await once(server,'listening')
+    services.push(server)
+  }
+  // Keep the real TLS handshake and pins. Only the peer's expiry is simulated.
+  const original=TLSSocket.prototype.getPeerCertificate
+  t.mock.method(TLSSocket.prototype,'getPeerCertificate',function(this:TLSSocket,...args:unknown[]){
+    const cert=Reflect.apply(original,this,args)
+    if(this.remotePort!==direct.port)return cert
+    expired=true
+    return {...cert,valid_to:'Jan 1 00:00:00 2000 GMT'}
+  })
+  approve(1,{...config(1),listen:null,advertise:null,peers:[{id:ids[0],direct,relay}]})
+  const p=new Profile(home(1))
+  services.push(p)
+  const transport=await openWan(p,read(home(1)),{permitted:()=>true,attach:s=>s.destroy()})
+  services.push(transport)
+  await until(async()=>{transport.tick();return contacts||inspect(1).status?.peers[0].issue})
+  assert.equal(expired,true)
+  assert.equal(contacts,0)
+  assert.equal(inspect(1).status?.peers[0].issue,'identity-mismatch')
+})
+
+test('a persistent WAN listener stops when the local certificate expires',{timeout},async t=>{
+  const {home,config,approve,address,services}=await fixture(t,2)
+  approve(0,config(0))
+  const p=new Profile(home(0))
+  services.push(p)
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  let attached=false
+  const transport=await openWan(p,read(home(0)),{permitted:()=>true,attach:()=>{attached=true}})
+  services.push(transport)
+  const client=connect({...address(0),...read(home(1)),minVersion:'TLSv1.3',rejectUnauthorized:false})
+  client.on('error',()=>client.destroy())
+  const closed=new Promise<void>(resolve=>client.once('close',()=>resolve()))
+  await until(async()=>attached)
+  assert.equal(transport.current(),true)
+  t.mock.timers.tick(366*86400000)
+  assert.equal(transport.current(),false)
+  transport.tick()
+  await closed
 })

@@ -152,3 +152,15 @@ test('operator CLI creates a distinct private identity and refuses to expose an 
   assert.throws(()=>cli('init',dir,'--approve'))
   assert.throws(()=>cli('serve',dir,'--approve'))
 })
+
+test('relay certificate expiry closes existing circuits without a restart',{timeout:60000},async t=>{
+  const {a,b,dial}=await fixture(t)
+  const pair=await Promise.all([dial(a,b),dial(b,a)])
+  const closed=Promise.all(pair.map(s=>new Promise<void>(resolve=>{
+    s.once('close',()=>resolve())
+    s.resume()
+  })))
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  t.mock.timers.tick(366*86400000)
+  await closed
+})

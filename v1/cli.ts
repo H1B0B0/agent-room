@@ -21,6 +21,7 @@ async function main(){
   const [op,path,...args]=process.argv.slice(2)
   check(path)
   const dir=resolve(path)
+  if(op==='pair')return (await import('./pair.ts')).pair([path,...args])
   if(op==='init-remote'||(op==='discovery'&&args[0]==='on')){
     console.error('HyperDHT discovery is disabled in this beta. Use fresh loopback TLS profiles.')
     process.exit(1)
@@ -69,6 +70,7 @@ async function main(){
         case 'create':confirm();p.create();return p.me.id
         case 'invite':confirm();check(b==='member'||b==='observer');return p.invite(a,b)
         case 'join':confirm();p.join(a,b);break
+        case 'retry-admission':confirm();check(args.length===2);p.retryAdmission(a);break
         case 'members':return p.list
         case 'layout':{
           if(!args.length)return p.layout

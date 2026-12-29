@@ -21,8 +21,10 @@ const current=(start:string,end:string)=>Date.parse(start)<=Date.now()&&Date.now
 function requireValid(ok:unknown):asserts ok{if(!ok)throw Error('Invalid relay configuration')}
 function identity({cert,key}:Credentials){
   const leaf=new X509Certificate(cert)
-  requireValid(leaf.checkPrivateKey(createPrivateKey(key))&&current(leaf.validFrom,leaf.validTo))
-  return normalize(leaf.fingerprint256)
+  const from=Date.parse(leaf.validFrom),to=Date.parse(leaf.validTo)
+  const valid=()=>{const now=Date.now();return from<=now&&now<=to}
+  requireValid(leaf.checkPrivateKey(createPrivateKey(key))&&valid())
+  return {pin:normalize(leaf.fingerprint256),valid}
 }
 // These certificates are independently provisioned. Root store and subject
 // names grant nothing. No application bytes before manual pin verification.
@@ -43,9 +45,10 @@ export class RelayPinMismatch extends Error {}
 
 // A single byte separates the rendezvous response from the inner ClientHello.
 // Never consume bytes beyond it, even if TCP coalesces the two writes.
-export async function rendezvous(relay:Address&{pin:string},credentials:Credentials,target:string,signal:AbortSignal){
+export async function rendezvous(relay:Address&{pin:string},credentials:Credentials,target:string,
+  signal:AbortSignal,canSelect:()=>boolean=()=>true){
   const {host,port}=endpoint({host:relay.host,port:relay.port})
-  const expected=relay.pin,me=identity(credentials)
+  const expected=relay.pin,{pin:me,valid}=identity(credentials)
   requireValid(pin(expected)&&pin(target)&&new Set([expected,me,target]).size===3)
   signal.throwIfAborted()
   return new Promise<TLSSocket>((resolve,reject)=>{
@@ -63,6 +66,11 @@ export async function rendezvous(relay:Address&{pin:string},credentials:Credenti
     })
     s.once('secureConnect',()=>{
       if(remote(s)!==expected){reject(new RelayPinMismatch());return cancel()}
+      // Recheck consent after the asynchronous handshake. The next tick
+      // may not yet have aborted this socket after a route withdrawal.
+      try{
+        if(s.destroyed||signal.aborted||!valid()||!canSelect())return cancel()
+      }catch{return cancel()}
       selectedAt=performance.now()
       s.setNoDelay(true)
       s.pause()
@@ -115,7 +123,7 @@ function bridge(a:TLSSocket,b:TLSSocket){
 }
 
 export async function openRelay(config:Policy,credentials:Credentials){
-  const me=identity(credentials)
+  const {pin:me,valid}=identity(credentials)
   const {listen,allowed,participants}=policy(config,me)
   const live=new Set<Socket>(),active=new Set<string>()
   const waiting=new Map<string,{socket:TLSSocket,timer:NodeJS.Timeout}>()
@@ -127,7 +135,7 @@ export async function openRelay(config:Policy,credentials:Credentials){
     const drop=()=>s.destroy()
     // Reject unknown certificates before starting a selection timer, reading
     // a target or allocating any per-identity state.
-    if(!id||!participants.has(id)||stopped)return drop()
+    if(!id||!participants.has(id)||stopped||!valid())return drop()
     s.setNoDelay(true)
     s.pause()
     const expiry=setTimeout(drop,4000)
@@ -169,7 +177,7 @@ export async function openRelay(config:Policy,credentials:Credentials){
   // can still establish all 15 * 14 outbound legs in a single window.
   const admit=admissionBudget(512,256)
   const server=createServer(raw=>{
-    if(stopped||!admit(raw.remoteAddress)){raw.destroy();return}
+    if(stopped||!valid()||!admit(raw.remoteAddress)){raw.destroy();return}
     // Do not allocate a TLS session or process certificates before admission.
     const s=new TLSSocket(raw,{...tlsOptions,isServer:true,secureContext:context,requestCert:true})
     live.add(s)
@@ -181,14 +189,20 @@ export async function openRelay(config:Policy,credentials:Credentials){
   server.maxConnections=Math.min(512,allowed.size*2+32)
   server.listen({...listen,ipv6Only:listen.host.includes(':')})
   await once(server,'listening')
-  return {pin:me,async close(){
+  // The operator can keep the relay running for months. Stop existing
+  // circuits as well as new handshakes once the operator certificate expires.
+  const expiry=setInterval(()=>{if(!valid())void close()},1000)
+  expiry.unref()
+  async function close(){
     if(stopped)return
     stopped=true
+    clearInterval(expiry)
     const closed=once(server,'close')
     server.close()
     for(const s of live)s.destroy()
     await closed
-  }}
+  }
+  return {pin:me,close}
 }
 
 async function main(){
@@ -205,7 +219,7 @@ async function main(){
   }
   storage(dir,[key,cert,file])
   const credentials={cert:readFileSync(cert),key:readFileSync(key)}
-  if(op==='init'){console.log(identity(credentials));return}
+  if(op==='init'){console.log(identity(credentials).pin);return}
   requireValid(op==='serve'&&statSync(file).size<=384*1024)
   const relay=await openRelay(JSON.parse(readFileSync(file,'utf8')),credentials)
   console.log('Agent Room rendezvous listening. SHA-256',relay.pin)

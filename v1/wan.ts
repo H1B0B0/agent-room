@@ -3,7 +3,7 @@
 import {createServer,type Socket} from 'node:net'
 import {connect,createSecureContext,TLSSocket} from 'node:tls'
 import {once} from 'node:events'
-import {constants} from 'node:crypto'
+import {constants,X509Certificate} from 'node:crypto'
 import {approved,type Path,type Observation} from './routes.ts'
 import {admissionBudget} from './endpoint.ts'
 import {rendezvous,PairingTimeout,RelayPinMismatch} from './relay.ts'
@@ -45,12 +45,17 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
   const options={...credentials,minVersion:'TLSv1.3' as const,maxVersion:'TLSv1.3' as const,
     secureOptions:constants.SSL_OP_NO_TICKET,rejectUnauthorized:false}
   const context=createSecureContext(options)
+  const local=new X509Certificate(credentials.cert)
+  const from=Date.parse(local.validFrom),to=Date.parse(local.validTo)
   let stopped=false,nextReport=0
   const admit=admissionBudget(192,80)
   function current(){
-    if(stopped)return false
+    // A long-running service may resume from sleep past certificate expiry.
+    const now=Date.now()
+    if(stopped||!(from<=now&&now<=to))return false
     try{return p.get('route-generation','')===generation}catch{return false}
   }
+  check(current())
   const permitted=(id:string)=>current()&&paths.has(id)&&hooks.permitted(id)
   function track(s:Socket){
     all.add(s)
@@ -97,11 +102,12 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
           const cert=s.getPeerCertificate()
           const id=cert?.fingerprint256?.replaceAll(':','').toLowerCase()
           check(!signal?.aborted&&!s.destroyed&&id&&s.getProtocol()==='TLSv1.3'&&!s.isSessionReused())
-          check(Date.parse(cert.valid_from)<=Date.now()&&Date.parse(cert.valid_to)>=Date.now())
+          // A wrong pin must suppress fallback even on an expired certificate.
           if(expected&&id!==expected.id){
             issues.set(expected.id,'identity-mismatch')
             throw Error()
           }
+          check(Date.parse(cert.valid_from)<=Date.now()&&Date.parse(cert.valid_to)>=Date.now())
           check(permitted(id)&&!live.has(id))
           if(!expected)check(paths.get(id)?.accept)
           clearTimeout(timeout)
@@ -153,7 +159,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
     if(!relay||!active())return
     let stream:TLSSocket|undefined
     try{
-      stream=await rendezvous(relay,credentials,id,signal)
+      stream=await rendezvous(relay,credentials,id,signal,active)
       check(active())
       // Both sides dial out. Fingerprint order assigns exactly one inner TLS server.
       await secure(stream,identity<id,'relay',row,signal)
