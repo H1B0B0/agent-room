@@ -31,6 +31,14 @@ For an independent **loopback smoke test** of the same CLI sequence, run `bash r
 
 The isolated routed test models loss of peer reachability by withdrawing routes. NAT mapping, CGNAT, ISP filtering and physical hosts on different networks each need separate evidence. A real trial also needs an operator-approved reachable relay if none of the peers can accept a direct connection. Record only sanitized path status, test outcomes and build SHA. Keep profiles, invitation codes and keys private.
 
+## Optional relay load trial
+
+On a disposable Linux host with capacity for 210 relay sockets, run the following from the reviewed checkout. It creates fifteen independent Agent Room processes with no peer listeners. Each must observe fourteen relayed paths. The test sends a ring of private questions, verifies storage receipts and checks each local history for unexpected copies. All connections stay on loopback.
+
+```sh
+AGENT_ROOM_TEST_RELAY_TEAM=1 node --test --test-name-pattern='15 outbound-only' v1/wan.test.ts
+```
+
 ## En français
 
 Sur une machine Linux de test autorisée, lancez `bash review/routed-lab.sh --check`, puis `bash review/routed-lab.sh`. Le test crée quatre sous-réseaux sans accès extérieur. Trois agents s'admettent et échangent en direct. Après une coupure, chacun approuve le relais de test. Le message en attente doit arriver avant toute répétition. La révocation du troisième agent doit laisser les deux autres communiquer.

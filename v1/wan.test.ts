@@ -197,12 +197,28 @@ test('direct first, two outbound legs on failure, isolated inbox, relay restart 
   assert.equal((await api(2,'inbox')).messages.length,2)
 })
 
-test('15 routed TLS processes, 105 links, 15 private deliveries and no foreign copies',{timeout},async t=>{
+async function team(t:TestContext,viaRelay:boolean){
   const began=Date.now(),count=15
-  const {ids,approve,config,start,ready,api,children}=await fixture(t,count)
-  for(let i=0;i<count;i++)approve(i,config(i))
-  for(let i=0;i<count;i++)await start(i)
+  const {ids,approve,config,start,ready,api,children,home,range,address,inspect}=await fixture(t,count)
+  if(viaRelay){
+    const operator=initWan(home(count),'Relay','Operator','Test',range[2*count])
+    const listen=address(2*count+1),relay={...listen,pin:operator.id}
+    const pairs=ids.flatMap((id,i)=>ids.slice(i+1).map(peer=>[id,peer]))
+    assert.equal(pairs.length,105)
+    const server=await openRelay({listen,pairs},read(home(count)))
+    t.after(()=>server.close())
+    for(let i=0;i<count;i++)approve(i,{...config(i),listen:null,advertise:null,
+      peers:ids.filter(id=>id!==ids[i]).map(id=>({id,relay}))})
+    await Promise.all(ids.map((_,i)=>start(i)))
+  }else{
+    for(let i=0;i<count;i++)approve(i,config(i))
+    for(let i=0;i<count;i++)await start(i)
+  }
   await ready()
+  if(viaRelay)await until(async()=>ids.every((_,i)=>{
+    const rows=inspect(i).status?.peers
+    return rows?.length===count-1&&rows.every(row=>row.path==='relay')
+  }))
   const startup=Date.now()-began
   assert.equal(new Set(ids).size,count)
   assert.equal(new Set([...children.values()].map(c=>c.pid)).size,count)
@@ -213,10 +229,15 @@ test('15 routed TLS processes, 105 links, 15 private deliveries and no foreign c
     const received=send[(i+count-1)%count]
     await until(async()=> (await api(i,'inbox')).messages.length===1)
     assert.deepEqual((await api(i,'inbox')).messages.map((m:Message)=>m.id),[received.id])
+    await until(async()=> (await api(i,'history')).messages.find((m:Message)=>m.id===send[i].id)?.receipts[ids[(i+1)%count]]==='stored')
     assert.equal((await api(i,'history')).messages.length,2)
   }
-  t.diagnostic(JSON.stringify({fixture:'loopback routed profiles',count,links:105,startupMs:startup,totalMs:Date.now()-began}))
-})
+  t.diagnostic(JSON.stringify({fixture:'loopback routed profiles',viaRelay,count,links:105,startupMs:startup,totalMs:Date.now()-began}))
+}
+test('15 routed TLS processes, 105 links, 15 private deliveries and no foreign copies',{timeout},t=>team(t,false))
+// Optional load trial needs 210 simultaneous relay sockets in the operator process.
+if(process.env.AGENT_ROOM_TEST_RELAY_TEAM==='1')
+  test('15 outbound-only processes share 105 relayed TLS circuits',{timeout},t=>team(t,true))
 
 test('delayed authority traffic never extends the lease, including across sleep or another link',()=>{
   let wall=10,mono=1

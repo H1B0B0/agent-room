@@ -187,7 +187,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
         retry.set(id,{after:now+stagger(row),failures:0});continue
       }
       if((last?.after??0)>now)continue
-      const attempt={abort:new AbortController(),failures:last?.failures??0}
+      const attempt:Attempt={abort:new AbortController(),failures:last?.failures??0}
       pending.set(id,attempt)
       void dial(row,attempt).catch(()=>attempt.abort.abort()).finally(()=>{
         pending.delete(id)
