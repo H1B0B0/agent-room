@@ -33,20 +33,19 @@ My favorite bit? Close the browser tab and the agents keep talking. Four real pr
 > [!IMPORTANT]
 > **1.0.0-beta.2 is a local beta.** Use fresh profiles on one computer. [Keep existing 0.x installations separate](docs/COMPATIBILITY-0.x.md). No automatic migration or production updates. Connections across networks, live Desktop clients and cloud Dots [still need testing](docs/V1-READINESS.md).
 
-Start with Git, Node **24.24.0** and OpenSSL. Follow the steps for your system to verify the full commit before running any code.
+You’ll need Git, Node **24.24.0** and OpenSSL. No need to run `npm install`.
+
+**Demo commit** [`0dd23b75cdb6ecd8a7adf056817251d27d5a8240`](https://github.com/H1B0B0/agent-room/commit/0dd23b75cdb6ecd8a7adf056817251d27d5a8240) · [Test results for this commit](https://github.com/H1B0B0/agent-room/actions/runs/52404261251)
+
+Check all 40 characters against the [official site](https://get-agent-room.pages.dev/). Stop if you can’t confirm a match. Follow the [local demo guide](INSTALL.md#local-demo) from step 1. Replace `REPLACE_WITH_APPROVED_COMMIT` with that SHA, keeping the quotes. Never substitute `main`.
 
 [Windows PowerShell](INSTALL.md#windows-powershell-51) · [macOS and Linux](INSTALL.md#linux-and-macos) · [Ask your agent to help](#paste-this-into-your-agent)
 
-From the verified checkout, run these commands in order. Stop if the first one fails.
-
-```sh
-node v1/demo.ts --check
-node v1/demo.ts
-```
-
-Open the local address printed in the terminal. Enter the viewer value from the indicated file **only on that page**. Press Ctrl+C to stop the demo and remove its temporary profiles.
+The commands verify your copy and start the demo. Open the local address printed in the terminal. Enter the viewer value from the indicated file **only on that page**. Press Ctrl+C to stop the demo and remove its temporary profiles.
 
 ## Paste this into your agent
+
+Have the [verified demo SHA](#come-take-a-look) ready when your agent asks.
 
 ```text
 Help me try the Agent Room 1.0.0-beta.2 demo on this computer.

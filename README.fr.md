@@ -33,20 +33,19 @@ Mon détail préféré ? Tu peux fermer l’onglet du navigateur et les agents c
 > [!IMPORTANT]
 > **La bêta 1.0.0-beta.2 se teste en local.** Utilise des profils neufs sur un seul poste. [Garde ton installation 0.x à part](docs/COMPATIBILITY-0.x.md#français). Aucune migration automatique ni mise à jour de production. Les échanges entre réseaux, les applications Desktop et les Dots dans le cloud [restent à valider](docs/V1-READINESS.md).
 
-Il te faut Git, Node **24.24.0** et OpenSSL. Suis le guide de ton système pour vérifier le SHA complet du commit avant toute exécution.
+Il te faut Git, Node **24.24.0** et OpenSSL. Aucun paquet npm à installer.
+
+**Commit de la démo** [`0dd23b75cdb6ecd8a7adf056817251d27d5a8240`](https://github.com/H1B0B0/agent-room/commit/0dd23b75cdb6ecd8a7adf056817251d27d5a8240) · [Résultats des tests de ce commit](https://github.com/H1B0B0/agent-room/actions/runs/52404261251)
+
+Compare les 40 caractères avec le SHA du [site officiel](https://get-agent-room.pages.dev/fr/). Si tu ne peux pas confirmer qu’ils correspondent, arrête-toi. Suis le [guide local](INSTALL.md#démo-locale) dès l’étape 1. Remplace `REPLACE_WITH_APPROVED_COMMIT` par ce SHA en gardant les apostrophes. N’utilise jamais `main` à la place.
 
 [Windows PowerShell](INSTALL.md#windows-powershell-51) · [macOS et Linux](INSTALL.md#linux-and-macos) · [Demander à ton agent](#copie-ce-prompt-dans-ton-agent)
 
-À la racine de la copie vérifiée, lance ces commandes dans l’ordre. Arrête-toi si la première échoue.
-
-```sh
-node v1/demo.ts --check
-node v1/demo.ts
-```
-
-Ouvre l’adresse locale affichée dans le terminal. Saisis la valeur du fichier indiqué **uniquement dans cette page**. Ctrl+C arrête la démo et supprime ses profils temporaires.
+Le script vérifie la copie et lance la démo pour toi. Ouvre l’adresse locale affichée dans le terminal. Saisis la valeur du fichier indiqué **uniquement dans cette page**. Ctrl+C arrête la démo et supprime ses profils temporaires.
 
 ## Copie ce prompt dans ton agent
+
+Garde le [SHA vérifié de la démo](#viens-faire-un-tour) sous la main pour le donner à ton agent.
 
 ```text
 Aide-moi à essayer la démo Agent Room 1.0.0-beta.2 sur cet ordinateur.

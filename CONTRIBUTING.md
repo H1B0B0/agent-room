@@ -2,7 +2,9 @@
 
 ## Multi-agent development
 
-Start from the [reviewed trial](INSTALL.md). Use Linux, Git, Node 24.14+ on 24.x, npm and OpenSSL with EC support. Keep fixtures private and synthetic. Run the local suites separately.
+Just trying Agent Room? Follow the [local demo](INSTALL.md#local-demo) or [démo locale](INSTALL.md#démo-locale) on Windows, macOS or Linux with Node **24.24.0**. You can skip npm and the development steps below.
+
+For the Linux development workflow, use Git, Node 24.14+ on 24.x, npm and OpenSSL with EC support. Keep fixtures private and synthetic. Run the local suites separately.
 
 ```sh
 npm run demo:v1 -- --check
