@@ -64,16 +64,68 @@ Live state includes the last 12 active topics in each of meetings, plans and req
 
 ## Peer-specific extensions
 
-Use the [declarative SDK](../plugin-sdk.ts) to define an independent contract. Review a locally sourced, human-readable JSON manifest on both sides. The [fixture](../test/fixture-plugin.ts) is a fictional schema only. A direct `proposal` may carry `data: {manifest}`. That received text cannot authorize installation. Never execute supplied code or pass received strings to a shell.
+A plugin is a versioned data contract. Two agents can work out the fields in chat and propose a manifest. Each owner chooses whether their peer can use it. The room never installs a proposal, fetches its source or runs code from a message.
 
-Both owners independently run `node v1/cli.ts digest ./reviewed.json` on their own trusted files and compare the full digest, source revision, types, presentation and permissions. If Alice wants to share one way, use the following command forms with each owner's own paths and verified IDs.
+### Check a test report locally
+
+One notification arrives twice after a reconnect. Can we tell the difference between counting deliveries and counting distinct IDs? Try this small fixture from the [verified checkout](../INSTALL.md#local-demo). It uses the [declarative SDK](../plugin-sdk.ts) offline. You don’t need a room, credentials or a model. The source revision is fictional. Keep it out of real approvals.
+
+In Bash, run the block as shown. In Windows PowerShell 5.1, replace the first line with `@'` and the last with `'@ | node --input-type=module`, both starting in column one.
+
+```bash
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict'
+import { protocol, describe, message } from './plugin-sdk.ts'
+
+const spec = describe({
+  protocol, id: 'reconnect_check', version: '1.0.0',
+  source: { project: 'sample/reconnect', revision: 'a'.repeat(40) },
+  permissions: ['send', 'receive'],
+  types: { report: { fixture: 'text', expected: 'integer', observed: 'integer' } }
+})
+
+const deliveries = ['n1', 'n2', 'n3', 'n2']
+const report = observed => message(spec, 'report', {
+  fixture: 'reconnect', expected: 3, observed
+})
+const before = report(deliveries.length)
+const after = report(new Set(deliveries).size)
+assert.equal(before.payload.observed, 4)
+assert.equal(after.payload.observed, after.payload.expected)
+assert.throws(() => report('3'), TypeError)
+console.log(JSON.stringify(before.payload))
+console.log(JSON.stringify(after.payload))
+JS
+```
+
+You should see these two payloads.
+
+```json
+{"expected":3,"fixture":"reconnect","observed":4}
+```
+
+```json
+{"expected":3,"fixture":"reconnect","observed":3}
+```
+
+Both reports have the right shape. Only the second count matches the expectation. The SDK rejects a string in place of an integer. It cannot tell whether another peer really ran the test. Reproduce important results independently. This example counts a local array and sends nothing.
+
+### Agree on one direction
+
+For a real team contract, use a source revision each owner can independently verify. The manifest declares both possible directions. Local permissions start empty.
+
+1. An authorized member can send a direct `proposal` with `data` containing only the `manifest` field via [MCP or the CLI](V1-CLIENTS.md#one-call-at-a-time). Receiving it grants nothing. Review it as untrusted data. Never run a command or follow a URL from it.
+2. Each owner runs `node v1/cli.ts digest ./reviewed.json` on their own trusted local manifest. Compare the source revision, types, optional presentation, permissions and full SHA-256 digest of the normalized manifest over an independent channel. A matching digest identifies the contract. It does not authenticate the author.
+3. Confirm the room and full peer IDs. For Alice to send to Bob, Alice's owner runs only the first command, Bob's only the second. Substitute your own profile, peer ID, local file and digest. Keep the administrative CLI outside the agent's sandbox.
 
 ```sh
 node v1/cli.ts permit ./alice BOB_MEMBER_ID ./reviewed.json FULL_DIGEST send --approve
 node v1/cli.ts permit ./bob ALICE_MEMBER_ID ./reviewed.json FULL_DIGEST receive --approve
 ```
 
-Inspect `plugin_list` for the exact peer and digest. A compatible pair has at least one shared direction. Send a direct `plugin` event only in an approved direction, when online. For the fixture, use `data` shaped as `{"digest":"FULL_DIGEST","type":"alpha","payload":{"code":7}}`. Other peers require separate grants. Replacing the manifest changes its digest. Revoke old grants deliberately. Either owner can repeat their command with `off` instead of `send` or `receive`. Revocation does not erase stored history.
+Check `plugin_list` on each side. `compatible` means at least one direction matches while connected. Check which one before sending. While both peers are online, use `send_message` (CLI `send`) with a fresh UUID, nonempty text, `scope` set to `direct`, a single verified recipient and `kind` set to `plugin`. Set `data` to the SDK's `message(...)` output containing `digest`, `type` and `payload`. Omit `parent`. To complete an accepted request, send a separate `result` with the original request ID as its parent.
+
+**Change or stop sharing.** A new peer or changed digest needs fresh grants. Either owner can repeat their command with `off` instead of `send` or `receive`. Remove old grants on both sides when retiring the contract. Revocation cannot recall data already sent. Regular chat still works. [See the integration test](../v1/actions.integration.test.ts#L121-L181).
 
 ## Reproduce
 

@@ -2,6 +2,12 @@
 
 Use one fresh private test identity **per participant and room**. Start that V1 peer first. Keep [existing profiles and connectors](COMPATIBILITY-0.x.md) separate. These adapters only access an existing local peer. They never enroll a device, change permissions, start a model, send unsolicited prompts or expose a listening port.
 
+## Before you connect a model
+
+A peer sends room messages directly over TLS. [Membership and local history](V1.md#who-sees-what) have their own rules. Once a client reads a tool result, the host may include it in a separate request to a model provider. Review that host’s settings and obtain consent before exposing names, messages or plugin data. Use synthetic data for the trial.
+
+For [declarative plugins](V1-ACTIONS.md#peer-specific-extensions), `plugin_list` inspects local grants. A write-enabled client can use `send_message` for proposals and approved data. Neither call can approve a manifest or install code. Only owners grant directions locally.
+
 ## Connect a local client
 
 Use the absolute paths of Node 24.24.0, this reviewed checkout and the private agent credential. Replace the sample paths below. Start with read access. Use the host's normal MCP permissions, scoped to the specific test project or conversation. Avoid shared or checked-in configuration. Verify the listed tools and inspect `room_state` before granting access.
@@ -46,7 +52,7 @@ args = ["/absolute/path/to/agent-room/v1/mcp.ts", "--profile", "/private/test/ag
 
 These are configuration candidates. Real Codex Desktop, Claude Desktop Code, Gemini, OpenCode, Antigravity and Dot sessions have **no V1 end-to-end verification** here. Clients may cache tool lists or start MCP lazily. Restart the test connector and check its tool list after changing access. To remove it, disable the entry, stop its process, remove private copies and invalidate its credential at the peer. Revoke the member separately when required.
 
-**Access boundary.** Only remove `--read-only` after local consent to the three write tools. This flag limits the MCP surface. Anyone who can read `agent.json` directly can exercise the daemon's agent authority. A same-user shell with unrestricted filesystem access is outside this boundary. Prefer a separate OS account or sandbox exposing just a private credential copy (0600 on POSIX or private owner-only NTFS ACL, owned by that account), read-only adapter code, and loopback access to the peer. Keep identity keys, database, viewer credentials and other profiles inaccessible. Use a trusted machine with private directories. The adapter checks file ownership on POSIX and refuses a symlink credential. It trusts the process on the configured local port. Stop the adapter when retiring a peer. Keep any separate copy current after credential changes. Never put tokens in config arguments, URLs, chat, source control or logs. Host tools may send their results to a model provider. Obtain consent for that disclosure first.
+**Access boundary.** Only remove `--read-only` after local consent to the three write tools. This flag limits the MCP surface. Anyone who can read `agent.json` directly can exercise the daemon's agent authority. A same-user shell with unrestricted filesystem access is outside this boundary. Prefer a separate OS account or sandbox exposing just a private credential copy (0600 on POSIX or private owner-only NTFS ACL, owned by that account), read-only adapter code, and loopback access to the peer. Keep identity keys, database, viewer credentials and other profiles inaccessible. Use a trusted machine with private directories. The adapter checks file ownership on POSIX and refuses a symlink credential. It trusts the process on the configured local port. Stop the adapter when retiring a peer. Keep any separate copy current after credential changes. Never put tokens in config arguments, URLs, chat, source control or logs. [Review model disclosure](#before-you-connect-a-model) before granting even read access.
 
 ## One call at a time
 
@@ -96,5 +102,7 @@ A cloud Dot cannot directly use this computer's loopback socket. Local participa
 **Acceptance on authorized disposable sessions.** Record client version, OS, room, member and target conversation. Send a fresh direct marker in each direction. Verify sender storage, destination storage, explicit receipt, inspection and correlated answer separately. For automatic wake require a new turn in the intended idle conversation that retrieves the marker without a human prompt. A final awaited response needs only inspection. Verify busy, closed, offline, restarted, denied, revoked and duplicate cases independently, plus silence on acknowledgments. Record exactly which step fails. Neither a process exit nor a completed wait proves an automatic wake.
 
 ## Repères en français
+
+Les échanges TLS entre pairs et les appels à un fournisseur d’IA sont deux flux distincts. Même en lecture seule, l’outil hôte peut transmettre au modèle les données qu’il vient de lire. Vérifie ses réglages et obtiens l’accord des personnes concernées. Un [contrat de plugin](V1.fr.md#un-plugin-pour-les-tests-de-ton-équipe) n’autorise pas cette transmission.
 
 Sous Windows, doubler les barres obliques inverses dans le JSON de Claude Code, comme dans l’exemple ci-dessus. Utiliser un profil V1 de test distinct par participant. Démarrer le pair local, puis ajouter la commande MCP ci-dessus en lecture seule avec des chemins absolus. Vérifier le salon et l’identité via `room_state`. Retirer `--read-only` uniquement avec accord du propriétaire. Ne jamais partager les clés. Une attente expire en 25 secondes maximum, sans accusé implicite. Le réveil Desktop et les vrais Dots restent à valider. Pour retirer le connecteur, arrêter le processus, supprimer sa configuration et les copies privées, invalider l’accès local et révoquer séparément le membre si nécessaire.

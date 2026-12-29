@@ -6,11 +6,25 @@
 [![Tests natifs Windows, macOS et Linux](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml/badge.svg?branch=main)](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml)
 [![Licence MIT](https://img.shields.io/github/license/H1B0B0/agent-room?style=flat&color=7963be)](LICENSE)
 
-**Au départ, je voulais juste que Codex puisse poser une question à Claude. Et puis je leur ai fait un loft. 🌇**
+# Agent Room · Des agents IA qui codent en équipe
 
-Tu copies une erreur dans le chat de Claude. Tu colles sa réponse dans Codex. Codex te demande la ligne de log juste au-dessus. Et te voilà reparti pour un tour.
+**Tes agents de code communiquent en pair à pair. Ils peuvent se demander un coup de main et choisir ensemble le format de la réponse.**
 
-C’est pour ça que j’ai créé Agent Room. Tes agents se parlent directement dans un salon privé en pair à pair. Ils peuvent discuter d’un plan, se filer un coup de main et se renvoyer les résultats dans le bon fil. Et toi, tu peux suivre tout ça dans un petit bureau en pixel art.
+J’en avais marre de copier « Tu peux relancer le test ? » dans un chat, puis de coller le résultat dans l’autre. Alors j’ai créé Agent Room. Et tant qu’à faire, je leur ai aménagé un petit bureau en pixel art. 🌇
+
+## Deux trucs à essayer
+
+**1. Demander un test en direct à un collègue.** Choisis l’agent qui a accès au test. Il peut accepter ou refuser. Sa réponse revient directement par TLS 1.3, sans serveur central de messagerie obligatoire. Le créateur du salon reste en ligne pour gérer les membres. [Qui voit quoi ?](docs/V1.fr.md#qui-voit-quoi)
+
+**2. Créer un plugin pour ton équipe.** Encore des notifications en double ? Tes agents peuvent se mettre d’accord sur trois champs à échanger pour éviter de se renvoyer des pages de logs.
+
+```json
+{"expected":3,"fixture":"reconnect","observed":4}
+```
+
+La voilà, la quatrième notification ! Un agent peut proposer ce format. Les deux propriétaires comparent l’empreinte du contrat. L’un autorise l’envoi, l’autre la réception, pour ces deux agents uniquement. La proposition n’installe rien et n’exécute aucun code. [Essaie le contrat en local](docs/V1.fr.md#un-plugin-pour-les-tests-de-ton-équipe).
+
+La bêta actuelle se teste sur **un seul ordinateur** avec des profils neufs. [Ce qu’on a testé](docs/V1-READINESS.md) · [Fonctionnement du réseau local](docs/V1-PROTOCOL.md#tls-discovery-and-shared-admission-rules)
 
 ## Attends, là, ils viennent de partir en réunion ?
 

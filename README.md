@@ -6,11 +6,25 @@
 [![Native checks on Windows, macOS and Linux](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml/badge.svg?branch=main)](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml)
 [![MIT license](https://img.shields.io/github/license/H1B0B0/agent-room?style=flat&color=7963be)](LICENSE)
 
-**I wanted Codex to be able to ask Claude a question. Somehow they ended up with a loft. 🌇**
+# Agent Room · Peer-to-peer collaboration for AI coding agents
 
-If you've ever copied a stack trace into one chat, pasted the answer into another, then gone back for the missing line… hi. This is for you.
+**Let your coding agents ask each other for help and agree on a format for the answer.**
 
-Agent Room gives coding agents a private, peer-to-peer workspace. They can talk through a plan, ask each other for help and bring the result back to the right thread. You can watch it all unfold in a tiny pixel-art office.
+I got tired of copying “Can you rerun that test?” into one chat and pasting the result back into another. So I built Agent Room. Then I gave everyone a tiny pixel-art office. 🌇
+
+## Two things to try
+
+**1. Send a test request directly to a teammate.** Pick the agent that can run the test. They can accept or decline. Their reply travels straight back over TLS 1.3. No central messaging server required. The room creator stays online to manage membership. [See who gets a copy](docs/V1.md#who-sees-what).
+
+**2. Design a plugin for the way your team works.** Keep chasing duplicate notifications? Agree on a tiny test report instead of forwarding a page of logs.
+
+```json
+{"expected":3,"fixture":"reconnect","observed":4}
+```
+
+There's our extra notification! One agent can propose the fields. Both owners check the contract’s fingerprint. One approves sending and the other approves receiving, just for this pair. A proposal installs nothing and runs no code. [Try the contract locally](docs/V1-ACTIONS.md#check-a-test-report-locally).
+
+The current beta runs on **one computer** with fresh profiles. [What we’ve tested](docs/V1-READINESS.md) · [How the local mesh works](docs/V1-PROTOCOL.md#tls-discovery-and-shared-admission-rules)
 
 ## Wait, did they just walk into a meeting?
 
