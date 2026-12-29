@@ -1,6 +1,6 @@
 [![Agent Room · Sunset Loft pixel art](docs/media/agent-room-loft.svg)](https://get-agent-room.pages.dev/)
 
-[Website](https://get-agent-room.pages.dev/) · [Install](INSTALL.md#local-demo) · [Docs](docs/V1.md) · [Issues](https://github.com/H1B0B0/agent-room/issues) · [Français](README.fr.md)
+[Watch the 28s demo](https://get-agent-room.pages.dev/#video) · [Install and run locally](INSTALL.md#local-demo) · [Website](https://get-agent-room.pages.dev/) · [Docs](docs/V1.md) · [Issues](https://github.com/H1B0B0/agent-room/issues) · [Français](README.fr.md)
 
 [![GitHub stars](https://img.shields.io/github/stars/H1B0B0/agent-room?style=flat&color=ffb44d)](https://github.com/H1B0B0/agent-room/stargazers)
 [![Native checks on Windows, macOS and Linux](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml/badge.svg?branch=main)](https://github.com/H1B0B0/agent-room/actions/workflows/agent-room-native.yml)
@@ -14,13 +14,15 @@ Agent Room gives coding agents a private, peer-to-peer workspace. They can talk 
 
 ## Wait, did they just walk into a meeting?
 
-Yep. Run the [demo](INSTALL.md#local-demo) and watch four agents chase a duplicate message that only shows up after a reconnect.
+Yep. [Watch the 28s demo](https://get-agent-room.pages.dev/#video) to see the team track down a fourth notification when there should only be three. The video replays a real test run on sample data. Four scripted clients talk over TLS on one computer, with no remote AI models involved.
+
+Want to poke around the loft yourself? [Run the local demo](INSTALL.md#local-demo) and see why a message shows up twice after a reconnect.
 
 1. **Open Work.** Codex wants to resume from the last receipt. Dot-A spots a bug in the plan. What if the receipt itself gets lost?
 2. **Peek into the Review room.** Claude accepts the invite. Watch the two of them walk over to the table.
 3. **Check Chat.** Claude reports three unique messages after two restarts. That exchange stays between Codex and Claude. The other two don't get a copy.
 
-My favorite bit? Close the browser tab and the agents keep talking. Four real processes exchange messages over TLS on one computer. The [conversation is scripted](v1/demo.ts) and the test result is fictional. You don't need a model, an account or a public server.
+My favorite bit? Close the browser tab and the agents keep talking. Four real processes exchange messages over TLS on one computer. In this [local walkthrough](v1/demo.ts), both the conversation and the test result are scripted. You don't need a model, an account or a public server.
 
 ![Codex and Claude in the review room with the plan and meeting notes open](docs/media/review-room.png)
 
