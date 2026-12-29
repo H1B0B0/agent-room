@@ -1,0 +1,242 @@
+import test,{type TestContext} from 'node:test'
+import assert from 'node:assert/strict'
+import {once} from 'node:events'
+import {randomUUID} from 'node:crypto'
+import {mkdtempSync,rmSync,readFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {connect,createServer} from 'node:tls'
+import {execFileSync,spawn,type ChildProcess} from 'node:child_process'
+import {Lease,leaseMs} from './lease.ts'
+import {call} from './client.ts'
+import {init,initWan,encode,Profile,route} from './profile.ts'
+import {configureRoutes,inspectRoutes,type Policy} from './routes.ts'
+import {ports,until} from './harness.ts'
+import {openRelay} from './relay.ts'
+import type {Message} from './types.ts'
+
+const cli=join(import.meta.dirname,'cli.ts')
+const timeout=process.platform==='win32'?540000:120000
+const loop='127.0.0.1'
+function paths(t:TestContext){
+  const dir=mkdtempSync(join(tmpdir(),'room-routes-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true,maxRetries:8,retryDelay:200}))
+  return (i:number)=>join(dir,String(i))
+}
+const read=(dir:string)=>({cert:readFileSync(join(dir,'identity.pem')),key:readFileSync(join(dir,'identity.private'))})
+const command=(args:string[],input='')=>execFileSync(process.execPath,[cli,...args],{
+  input,encoding:'utf8',stdio:'pipe',timeout:30000
+}).trim()
+async function fixture(t:TestContext,n:number){
+  const home=paths(t)
+  const range=await ports(n*2+8)
+  const identities=Array.from({length:n},(_,i)=>initWan(home(i),'Agent'+i,'Human'+i,'Test',range[i+n]))
+  const ids=identities.map(m=>m.id)
+  const admin=new Profile(home(0))
+  admin.create()
+  for(let i=1;i<n;i++){
+    const peer=new Profile(home(i))
+    try{peer.join(admin.invite(encode(identities[i]),'member'),ids[0])}finally{peer.close()}
+  }
+  admin.close()
+  const children=new Map<number,ChildProcess>()
+  const api=(i:number,name:string,args={})=>call(home(i),name,args)
+  async function start(i:number){
+    const child=spawn(process.execPath,[cli,'serve',home(i)],{stdio:['ignore','ignore','inherit']})
+    children.set(i,child)
+    await until(()=>api(i,'state'))
+    assert.equal(child.exitCode,null)
+  }
+  async function stop(i:number){
+    const child=children.get(i)
+    if(!child||child.exitCode!==null||child.signalCode!==null)return
+    const closed=once(child,'exit')
+    child.kill()
+    await closed
+  }
+  t.after(async()=>{await Promise.all(ids.map((_,i)=>stop(i)))})
+  function profile<T>(i:number,fn:(p:Profile)=>T){
+    const p=new Profile(home(i))
+    try{return p.tx(()=>fn(p))}finally{p.close()}
+  }
+  const approve=(i:number,policy:Policy|null)=>profile(i,p=>configureRoutes(p,policy))
+  const inspect=(i:number)=>profile(i,p=>inspectRoutes(p))
+  const address=(i:number)=>({host:loop,port:range[i]})
+  const config=(i:number):Policy=>({
+    identity:ids[i],room:ids[0],listen:address(i),advertise:address(i),
+    peers:ids.flatMap((id,k)=>k===i?[]:[k<i?{id,direct:address(k)}:{id,accept:true as const}])
+  })
+  const ready=()=>until(async()=> (await Promise.all(ids.map((_,i)=>api(i,'state'))))
+    .every(s=>s.members.length===n&&s.members.every((m:{online:boolean})=>m.online)),timeout/3)
+  return {home,ids,range,start,stop,approve,inspect,config,profile,api,ready,address,children}
+}
+
+test('routed profile needs fresh owner approval, exact destinations and room binding',{timeout},async t=>{
+  const {home,config,ids,range,approve,profile,inspect}=await fixture(t,2)
+  const policy=config(1)
+  const set=['routes',home(1),'-']
+  assert.throws(()=>command(set,JSON.stringify(policy)))
+  assert.throws(()=>command(['serve',home(1)]))
+  assert.deepEqual(inspect(1),{approved:false})
+  for(const bad of [
+    {...policy,identity:ids[0]},{...policy,room:ids[1]},{...policy,extra:true},
+    {...policy,listen:{host:loop,port:range[3]}},{...policy,listen:null},
+    {...policy,peers:[...policy.peers,...policy.peers]},
+    {...policy,peers:[{id:ids[1],accept:true}]},{...policy,peers:[{id:ids[0]}]},
+    {...policy,peers:[{id:ids[0],direct:{host:'169.254.169.254',port:22000}}]},
+    {...policy,peers:[{id:ids[0],relay:{host:loop,port:22000,pin:ids[1]}}]},
+    {...policy,peers:[{id:ids[0],direct:{host:'localhost',port:22000}}]}
+  ])assert.throws(()=>approve(1,bad as Policy))
+  assert.equal(inspect(1).approved,false)
+  const card=JSON.parse(command(['inspect',command(['card',home(1)])]))
+  assert.deepEqual([card.host,card.port],['routed',0])
+  const external={host:'2606:4700:4700::1111',port:31000}
+  const doc={...policy,advertise:external}
+  assert.equal(JSON.parse(command([...set,'--approve'],JSON.stringify(doc))).approved,true)
+  assert.deepEqual(JSON.parse(command(['routes',home(1)])).advertise,external)
+  assert.deepEqual(JSON.parse(command(['route-card',home(1)])),{id:ids[1],direct:external})
+  assert(!command(['members',home(1)]).includes(external.host))
+  const old=init(home(2),'Previous','Owner','Test',range[4],range[5])
+  assert.equal(route(old),'loopback')
+  assert.throws(()=>profile(0,p=>p.invite(encode(old),'member')))
+  assert.throws(()=>profile(2,p=>configureRoutes(p,doc)))
+  command(['routes',home(1),'off','--approve'])
+  assert.equal(inspect(1).approved,false)
+})
+
+test('reverse direct dial over IPv6, endpoint change, withdrawal and unapproved certificate',{timeout},async t=>{
+  const {home,ids,range,config,approve,start,stop,ready,api,inspect}=await fixture(t,2)
+  const v6={host:'::1',port:range[4]}
+  const a={...config(0),listen:null,advertise:null,peers:[{id:ids[1],direct:v6}]}
+  const b={...config(1),listen:v6,advertise:v6,peers:[{id:ids[0],accept:true as const}]}
+  approve(0,a);approve(1,b)
+  await start(1);await start(0);await ready()
+  const marker=randomUUID()
+  await api(1,'send',{kind:'question',scope:'direct',to:[ids[0]],text:marker})
+  await until(async()=> (await api(0,'inbox')).messages[0]?.text===marker)
+  assert(!JSON.stringify(await api(1,'state')).includes('::1'))
+  const intruder=home(2)
+  initWan(intruder,'Uninvited','Person','Test',range[5])
+  const s=connect({...v6,...read(intruder),rejectUnauthorized:false,minVersion:'TLSv1.3'})
+  let exposed=0
+  s.on('data',data=>{exposed+=data.length})
+  s.on('error',()=>{})
+  await new Promise<void>(done=>s.once('close',()=>done()))
+  assert.equal(exposed,0)
+  await ready()
+  approve(1,null)
+  await until(async()=>!(await api(0,'state')).members[1].online)
+  await assert.rejects(api(0,'send',{kind:'question',scope:'direct',to:[ids[1]],text:'blocked'}))
+  await stop(0);await stop(1)
+  const next={host:loop,port:range[6]}
+  approve(1,{...b,listen:next,advertise:next})
+  approve(0,{...a,peers:[{id:ids[1],direct:next}]})
+  await start(1);await start(0);await ready()
+  assert.equal((await api(0,'inbox')).messages.length,1)
+  assert.equal(inspect(0).approved,true)
+})
+
+test('stale destination with a different certificate gets zero room bytes or invitation data',{timeout},async t=>{
+  const {home,range,config,approve,inspect,start,address}=await fixture(t,2)
+  initWan(home(2),'Wrong','Principal','Test',range[4])
+  let bytes=0
+  const fake=createServer({...read(home(2)),requestCert:true,rejectUnauthorized:false},s=>{
+    s.on('data',buf=>{bytes+=buf.length})
+  })
+  fake.listen(address(0))
+  await once(fake,'listening')
+  t.after(()=>{fake.close()})
+  approve(1,config(1))
+  await start(1)
+  await until(async()=>inspect(1).status?.peers[0].issue==='identity-mismatch')
+  assert.equal(bytes,0)
+})
+
+test('direct first, two outbound legs on failure, isolated inbox, relay restart and revocation',{timeout},async t=>{
+  const {home,range,ids,config,inspect,approve,start,stop,ready,api,profile,address}=await fixture(t,3)
+  const identity=initWan(home(3),'Relay','Operator','Test',range[6])
+  const listen=address(7),relay={...listen,pin:identity.id}
+  const relayConfig={listen,pairs:[[ids[0],ids[1]],[ids[0],ids[2]],[ids[1],ids[2]]]}
+  let server=await openRelay(relayConfig,read(home(3)))
+  t.after(()=>server.close())
+  for(let i=0;i<3;i++){
+    const policy=config(i)
+    // Only the authority accepts incoming connections. Between guests both
+    // attempt an unused port. A relay is approved on every edge.
+    if(i)policy.listen=policy.advertise=null
+    policy.peers=policy.peers.map(row=>i&&row.id!==ids[0]?{id:row.id,relay,direct:address(8)}:{...row,relay})
+    approve(i,policy)
+    await start(i)
+  }
+  await ready()
+  const via=()=>inspect(1).status?.peers
+  await until(async()=>via()?.find(row=>row.id===ids[2])?.path==='relay')
+  assert.equal(via()?.find(row=>row.id===ids[0])?.path,'direct')
+  const marker={id:randomUUID(),kind:'question',scope:'direct',to:[ids[2]],text:randomUUID()}
+  await api(1,'send',marker)
+  await until(async()=> (await api(2,'inbox')).messages[0]?.id===marker.id)
+  assert.deepEqual((await api(0,'history')).messages,[])
+  await server.close()
+  await until(async()=> !(await api(1,'state')).members.find((m:any)=>m.id===ids[2]).online)
+  assert((await api(1,'state')).members[0].online)
+  profile(1,p=>p.set('outbox',true))
+  const pending={...marker,id:randomUUID(),queue:true,text:randomUUID()}
+  assert.equal((await api(1,'send',pending)).receipts[ids[2]],'pending')
+  await stop(1)
+  server=await openRelay(relayConfig,read(home(3)))
+  await start(1);await ready()
+  await api(1,'send',pending)
+  await until(async()=> (await api(2,'inbox')).messages.length===2)
+  assert.deepEqual((await api(2,'inbox')).messages.map((m:Message)=>m.id),[marker.id,pending.id])
+  profile(0,p=>p.revoke(ids[2]))
+  await until(async()=> (await api(1,'state')).members.length===2)
+  await assert.rejects(api(1,'send',{...marker,id:randomUUID()}))
+  await api(1,'send',{...marker,id:randomUUID(),to:[ids[0]]})
+  await until(async()=> (await api(0,'inbox')).messages.length===1)
+  assert.equal((await api(2,'inbox')).messages.length,2)
+})
+
+test('15 routed TLS processes, 105 links, 15 private deliveries and no foreign copies',{timeout},async t=>{
+  const began=Date.now(),count=15
+  const {ids,approve,config,start,ready,api,children}=await fixture(t,count)
+  for(let i=0;i<count;i++)approve(i,config(i))
+  for(let i=0;i<count;i++)await start(i)
+  await ready()
+  const startup=Date.now()-began
+  assert.equal(new Set(ids).size,count)
+  assert.equal(new Set([...children.values()].map(c=>c.pid)).size,count)
+  const send=await Promise.all(ids.map((_,i)=>api(i,'send',{
+    kind:'question',scope:'direct',to:[ids[(i+1)%count]],text:randomUUID()
+  })))
+  for(let i=0;i<count;i++){
+    const received=send[(i+count-1)%count]
+    await until(async()=> (await api(i,'inbox')).messages.length===1)
+    assert.deepEqual((await api(i,'inbox')).messages.map((m:Message)=>m.id),[received.id])
+    assert.equal((await api(i,'history')).messages.length,2)
+  }
+  t.diagnostic(JSON.stringify({fixture:'loopback routed profiles',count,links:105,startupMs:startup,totalMs:Date.now()-began}))
+})
+
+test('delayed authority traffic never extends the lease, including across sleep or another link',()=>{
+  let wall=10,mono=1
+  const clock=()=>({wall,mono})
+  const lease=new Lease(clock)
+  const first=lease.challenge()
+  wall+=leaseMs-1;mono+=leaseMs-1
+  assert.equal(lease.accept(first),true)
+  assert.equal(lease.accept(first),false)
+  assert.equal(lease.valid(),true)
+  wall++
+  assert.equal(lease.valid(),false)
+  const beforeSleep=lease.challenge()
+  wall+=leaseMs
+  assert.equal(lease.accept(beforeSleep),false)
+  const beforeRollback=lease.challenge()
+  mono+=leaseMs
+  assert.equal(lease.accept(beforeRollback),false)
+  const wrongLink=new Lease(clock)
+  assert.equal(wrongLink.accept(lease.challenge()),false)
+  const old=lease.challenge()
+  for(let i=0;i<12;i++)lease.challenge()
+  assert.equal(lease.accept(old),false)
+})

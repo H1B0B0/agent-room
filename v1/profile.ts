@@ -23,10 +23,10 @@ export const atomic=replaceJSON
 export function privateHost(host:string){
   return isIPv4(host)&&/^(127\.0\.0\.1$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
 }
-export const route=(m:Member)=>m.host==='hyperdht'?'noise':m.host==='127.0.0.1'?'loopback':'private'
+export const route=(m:Member)=>m.host==='routed'?'routed':m.host==='hyperdht'?'noise':m.host==='127.0.0.1'?'loopback':'private'
 export function member(m:Member):Member{
   check(m&&typeof m.id==='string'&&/^[0-9a-f]{64}$/.test(m.id))
-  check(m.host==='hyperdht'?m.port===0:privateHost(m.host)&&Number.isInteger(m.port)&&m.port>=1024&&m.port<=65535)
+  check(m.host==='hyperdht'||m.host==='routed'?m.port===0:privateHost(m.host)&&Number.isInteger(m.port)&&m.port>=1024&&m.port<=65535)
   for(const s of [m.name,m.owner,m.client])check(typeof s==='string'&&/^[\p{L}\p{N}_. -]{1,30}$/u.test(s)&&s.trim()===s)
   check(['member','owner','observer'].includes(m.role))
   const {id,name,owner,client,role,host,port}=m
@@ -60,6 +60,14 @@ export async function authorizedIdentity(dir:string,credential:string){
 }
 export function init(dir:string,name:string,owner:string,client:string,port:number,api:number,host='127.0.0.1'){
   check(privateHost(host))
+  return certificate(dir,name,owner,client,port,api,host)
+}
+// A routed card never carries an address. It is incompatible with older
+// profiles so even a valid invitation cannot open up an existing listener.
+export function initWan(dir:string,name:string,owner:string,client:string,api:number){
+  return certificate(dir,name,owner,client,0,api,'routed')
+}
+function certificate(dir:string,name:string,owner:string,client:string,port:number,api:number,host:string){
   return initialize(dir,name,owner,client,port,api,host,()=>{
     execFileSync(tlsTool(),['req','-x509','-newkey','ec','-pkeyopt','ec_paramgen_curve:prime256v1','-nodes','-days','365',
       '-subj','/CN=Agent-Room-V1','-keyout','identity.private','-out','identity.pem'],{cwd:dir,stdio:'ignore'})

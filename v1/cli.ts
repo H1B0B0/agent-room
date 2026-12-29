@@ -2,16 +2,17 @@ import {readFileSync,unlinkSync} from 'node:fs'
 import {syncDirectory} from './platform.ts'
 import {join,resolve} from 'node:path'
 import {describe} from '../plugin-sdk.ts'
-import {check,init,encode,decode,member,localIdentity,atomic,nonce,Profile} from './profile.ts'
+import {check,init,initWan,encode,decode,member,localIdentity,atomic,nonce,Profile} from './profile.ts'
+import {approved,configureRoutes,inspectRoutes} from './routes.ts'
 import {serve,rotationMarker} from './server.ts'
 
 // An invitation can be piped in without placing it in argv or shell history.
-async function privateInput(){
+async function privateInput(limit=4096){
   check(!process.stdin.isTTY)
   let text=''
   for await(const chunk of process.stdin){
     text+=chunk
-    check(text.length<=4096)
+    check(text.length<=limit)
   }
   return text.trim()
 }
@@ -27,6 +28,10 @@ async function main(){
   if(op==='join'&&args[0]==='-')args[0]=await privateInput()
   const [a,b,c,d,f,g]=args
   const confirm=()=>check(args.at(-1)==='--approve')
+  if(op==='init-wan'){
+    confirm();check(args.length===5)
+    return initWan(dir,a,b,c,Number(d))
+  }
   if(op==='init')return init(dir,a,b,c,Number(d),Number(f),g)
   if(op==='inspect'){
     const details=decode(path==='-'?await privateInput():path)
@@ -46,10 +51,20 @@ async function main(){
     confirm()
     return u.configure(dir,a)
   }
+  const policy=op==='routes'&&a==='-'?JSON.parse(await privateInput(65536)):null
   const p=new Profile(dir)
   try{
     return p.tx(()=>{
       switch(op){
+        case 'route-card':{
+          const {identity,advertise}=approved(p).policy
+          return {id:identity,direct:advertise}
+        }
+        case 'routes':{
+          if(!args.length)return inspectRoutes(p)
+          confirm();check(args.length===2&&(a==='off'||(a==='-'&&policy)))
+          return configureRoutes(p,policy)
+        }
         case 'card':return encode(p.me)
         case 'create':confirm();p.create();return p.me.id
         case 'invite':confirm();check(b==='member'||b==='observer');return p.invite(a,b)

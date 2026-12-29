@@ -1,3 +1,5 @@
+import {Lease,leaseMs as lease} from './lease.ts'
+import {openWan} from './wan.ts'
 import {storage} from './platform.ts'
 import {createServer,connect} from 'node:tls'
 import type {TLSSocket} from 'node:tls'
@@ -11,9 +13,8 @@ import {Events,wire} from './events.ts'
 import type {Member} from './types.ts'
 import {openNoise,type Channel,type Transport,type Attach,type Engine} from './noise.ts'
 
-type Link={s:Channel,id:string,revision:number,last:number,sent:number,busy:string,until:number}
+type Link={s:Channel,id:string,revision:number,last:number,sent:number,busy:string,until:number,lease?:Lease,echo?:string}
 const heartbeat=1000
-const lease=4500
 const max=65536
 const now=()=>Date.now()
 const stalled=new WeakSet<Channel>()
@@ -29,7 +30,7 @@ function write(s:Channel,obj:unknown){
   }
 }
 
-async function tls(p:Profile,attach:Attach):Promise<Transport>{
+function credentials(p:Profile){
   storage(p.dir,[join(p.dir,'identity.pem'),join(p.dir,'identity.private')])
   const options={
     cert:readFileSync(join(p.dir,'identity.pem')),key:readFileSync(join(p.dir,'identity.private')),
@@ -42,6 +43,10 @@ async function tls(p:Profile,attach:Attach):Promise<Transport>{
   check(local.fingerprint256.replaceAll(':','').toLowerCase()===p.me.id)
   check(local.checkPrivateKey(createPrivateKey(options.key)))
   check(Date.parse(local.validFrom)<=now()&&Date.parse(local.validTo)>=now())
+  return options
+}
+async function tls(p:Profile,attach:Attach):Promise<Transport>{
+  const options=credentials(p)
   function ready(s:TLSSocket,target?:Member){
     const cert=s.getPeerCertificate()
     const id=cert?.fingerprint256?.replaceAll(':','').toLowerCase()
@@ -74,12 +79,18 @@ export async function mesh(e:Events,injected?:Engine){
   const authority=list.members[0]
   check(authority&&route(authority)===route(me))
   roster(list,authority.id)
-  const remote=route(me)==='noise'
+  const remote=route(me)==='noise',routed=route(me)==='routed'
+  let wan:Awaited<ReturnType<typeof openWan>>|undefined
   const links=new Map<string,Link>()
   const dialing=new Set<string>(),sockets=new Set<Channel>()
   let lastRoster=0,stopped=false,lastTraffic=0
   let changed=false,lastBroadcast=0
-  function fresh(){return !stopped&&(admin||(links.has(authority.id)&&now()-lastRoster<lease&&now()>=lastRoster))}
+  function fresh(){
+    if(stopped||wan&&!wan.current())return false
+    if(admin)return true
+    const owner=links.get(authority.id)
+    return !!owner&&!owner.s.destroyed&&(routed?!!owner.lease?.valid():now()-lastRoster<lease&&now()>=lastRoster)
+  }
   function known(id:string){return list.members.some(m=>m.id===id)}
   function valid(l:Link){
     return fresh()&&known(l.id)&&l.revision===list.revision&&links.get(l.id)===l&&!l.s.destroyed&&now()-l.last<lease
@@ -97,13 +108,15 @@ export async function mesh(e:Events,injected?:Engine){
     e.prune()
   }
   function sync(l:Link){
+    if(stopped||wan&&!wan.current()){l.s.destroy();return}
     const grants=p.grants().filter(g=>g.peer===l.id).map(({digest,send,receive})=>({digest,send,receive}))
     // Location data waits for a fresh lease and matching membership on this
     // link. Never broadcast a new pose while a connection is only negotiating.
     const share=valid(l)
-    write(l.s,{op:'sync',revision:list.revision,roster:admin?list:undefined,grants,
+    write(l.s,{op:'sync',challenge:l.lease?.challenge(),echo:l.echo,revision:list.revision,roster:admin?list:undefined,grants,
       layout:admin&&share?p.layout:undefined,confirmations:admin&&share?p.confirmations():undefined,
       selfPosition:share?p.positions[me.id]:undefined})
+    l.echo=undefined
     l.sent=now()
   }
   function pump(l:Link){
@@ -125,7 +138,14 @@ export async function mesh(e:Events,injected?:Engine){
     if(admin)refresh()
     if(f.op==='sync'){
       check(Number.isSafeInteger(f.revision)&&Array.isArray(f.grants)&&f.grants.length<=32)
+      if(routed&&admin){
+        check(typeof f.challenge==='string'&&/^[a-f0-9]{48}$/.test(f.challenge))
+        l.echo=f.challenge
+      }
       if(l.id===authority.id){
+        // The initial sync may have crossed our first challenge. Ignore it
+        // and any delayed or replayed response before reading its roster.
+        if(routed&&!l.lease?.accept(f.echo))return
         const r=roster(f.roster,authority.id)
         check(r.revision>=list.revision&&r.revision===f.revision&&r.members.some(m=>m.id===me.id))
         if(r.revision>list.revision){
@@ -209,7 +229,7 @@ export async function mesh(e:Events,injected?:Engine){
     }
     if(target)hello()
     function handle(f:any){
-      check(!stopped&&(!remote||p.discoverable)&&f&&typeof f.op==='string')
+      check(!stopped&&(!wan||wan.current())&&(!remote||p.discoverable)&&f&&typeof f.op==='string')
       if(link){receive(link,f);return}
       check(f.op==='hello'&&f.protocol===1&&f.room===authority.id)
       if(admin){p.admit(id,f.code);refresh()}
@@ -217,6 +237,7 @@ export async function mesh(e:Events,injected?:Engine){
       const pos=(key:string)=>list.members.findIndex(m=>m.id===key)
       check(!links.has(id)&&(target?id===authority.id||pos(id)<pos(me.id):pos(id)>pos(me.id)))
       link={s,id,revision:0,last:now(),sent:0,busy:'',until:0}
+      if(routed&&id===authority.id)link.lease=new Lease()
       clearTimeout(timeout)
       // The stream may respond synchronously to hello. Install the link first.
       links.set(id,link)
@@ -242,14 +263,24 @@ export async function mesh(e:Events,injected?:Engine){
       }catch{s.destroy()}
     })
   }
-  const transport=remote?await openNoise(p,allowed,attach,injected):await tls(p,attach)
+  // Transport direction and application direction are independent. A guest
+  // sends the invitation proof even if only the authority can dial out.
+  if(routed)wan=await openWan(p,credentials(p),{
+    permitted:id=>allowed(id)&&(admin||id===authority.id||fresh()),
+    attach(s,id){
+      const index=list.members.findIndex(m=>m.id===id)
+      const initiator=id===authority.id||(!admin&&index>=0&&index<list.members.findIndex(m=>m.id===me.id))
+      attach(s,id,initiator?list.members[index]:undefined)
+    }
+  })
+  const transport=routed?undefined:remote?await openNoise(p,allowed,attach,injected):await tls(p,attach)
   const backoff=new Map<string,{delay:number,until:number}>()
   function dial(m:Member){
     if(dialing.has(m.id)||links.has(m.id)||(backoff.get(m.id)?.until??0)>now())return
     const delay=Math.min(30000,(backoff.get(m.id)?.delay??600)*2)
     if(remote)backoff.set(m.id,{delay,until:now()+delay})
     let s:Channel
-    try{s=transport.dial(m)}catch{return}
+    try{s=transport!.dial(m)}catch{return}
     dialing.add(m.id)
     sockets.add(s)
     const timeout=setTimeout(()=>{if(links.get(m.id)?.s!==s)s.destroy()},remote?18000:5000)
@@ -265,8 +296,12 @@ export async function mesh(e:Events,injected?:Engine){
   let nextDial=0
   const timer=setInterval(()=>{
     if(remote&&(!p.discoverable||(p.ticket?.expires??Infinity)<=now())){void close();return}
+    if(wan&&!wan.current()){void close();return}
     if(admin)refresh()
-    if(now()>=nextDial){
+    if(wan){
+      try{wan.tick()}catch{void close();return}
+      if(!wan.current()){void close();return}
+    }else if(now()>=nextDial){
       nextDial=now()+1200
       if(!admin)dial(authority)
       if(fresh())for(const m of list.members){if(m.id===me.id)break;dial(m)}
@@ -287,7 +322,8 @@ export async function mesh(e:Events,injected?:Engine){
     stopped=true
     clearInterval(timer)
     for(const s of sockets)s.destroy()
-    closing=transport.close().catch(()=>{process.exitCode=1})
+    wan?.close()
+    closing=transport?transport.close().catch(()=>{process.exitCode=1}):Promise.resolve()
     return closing
   }
   return {

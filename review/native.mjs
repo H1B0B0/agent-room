@@ -1,5 +1,5 @@
 // No host registration, terminal injection, external peers, passwords or production publisher.
-import {execFileSync} from 'node:child_process'
+import {execFileSync,spawnSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {join,dirname} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -27,7 +27,17 @@ switch(suite){
     tests('windows.native','service.native','safety','resident.native')
     run('v1/demo.ts','--check')
     break
-  case 'core':tests('mesh','rotation','client','actions.integration','world.integration','subscriptions','dot-read');break
+  case 'core':
+    tests('endpoint','relay','wan','mesh','rotation','client','actions.integration','world.integration','subscriptions','dot-read')
+    // Only on a disposable hosted VM. Never request elevated privileges or
+    // alter the host's network policy when unprivileged namespaces are denied.
+    if(process.platform==='linux'&&env.GITHUB_ACTIONS==='true'&&env.RUNNER_ENVIRONMENT==='github-hosted'){
+      const lab='review/routed-lab.sh'
+      const probe=spawnSync('bash',[lab,'--check'],{stdio:'inherit'})
+      if(probe.status===0)execFileSync('bash',[lab],{stdio:'inherit'})
+      else console.log('ROUTED LAB BLOCKED: namespace prerequisites unavailable. No network result.')
+    }
+    break
   case 'signed':tests('updates');break
   case 'team':tests('team.native');break
   case 'transition':tests('transition.native');break
