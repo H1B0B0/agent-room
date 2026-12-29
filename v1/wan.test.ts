@@ -19,17 +19,26 @@ import type {Message} from './types.ts'
 const cli=join(import.meta.dirname,'cli.ts')
 const timeout=process.platform==='win32'?540000:120000
 const loop='127.0.0.1'
-function paths(t:TestContext){
-  const dir=mkdtempSync(join(tmpdir(),'room-routes-'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true,maxRetries:8,retryDelay:200}))
-  return (i:number)=>join(dir,String(i))
-}
 const read=(dir:string)=>({cert:readFileSync(join(dir,'identity.pem')),key:readFileSync(join(dir,'identity.private'))})
 const command=(args:string[],input='')=>execFileSync(process.execPath,[cli,...args],{
   input,encoding:'utf8',stdio:'pipe',timeout:30000
 }).trim()
 async function fixture(t:TestContext,n:number){
-  const home=paths(t)
+  const dir=mkdtempSync(join(tmpdir(),'room-routes-'))
+  const home=(i:number)=>join(dir,String(i))
+  const children=new Map<number,ChildProcess>()
+  const services:{close:()=>unknown}[]=[]
+  // node:test runs after hooks in registration order. Stop every process
+  // before unlinking SQLite files, which Windows locks until process exit.
+  // Keep the relay cleanup in the same hook even on a failed assertion.
+  t.after(async()=>{
+    try{
+      await Promise.all([...children.keys()].map(i=>stop(i)))
+    }finally{
+      try{await Promise.all(services.map(s=>s.close()))}
+      finally{rmSync(dir,{recursive:true,force:true,maxRetries:8,retryDelay:200})}
+    }
+  })
   const range=await ports(n*2+8)
   const identities=Array.from({length:n},(_,i)=>initWan(home(i),'Agent'+i,'Human'+i,'Test',range[i+n]))
   const ids=identities.map(m=>m.id)
@@ -40,7 +49,6 @@ async function fixture(t:TestContext,n:number){
     try{peer.join(admin.invite(encode(identities[i]),'member'),ids[0])}finally{peer.close()}
   }
   admin.close()
-  const children=new Map<number,ChildProcess>()
   const api=(i:number,name:string,args={})=>call(home(i),name,args)
   async function start(i:number){
     const child=spawn(process.execPath,[cli,'serve',home(i)],{stdio:['ignore','ignore','inherit']})
@@ -55,7 +63,6 @@ async function fixture(t:TestContext,n:number){
     child.kill()
     await closed
   }
-  t.after(async()=>{await Promise.all(ids.map((_,i)=>stop(i)))})
   function profile<T>(i:number,fn:(p:Profile)=>T){
     const p=new Profile(home(i))
     try{return p.tx(()=>fn(p))}finally{p.close()}
@@ -69,7 +76,7 @@ async function fixture(t:TestContext,n:number){
   })
   const ready=()=>until(async()=> (await Promise.all(ids.map((_,i)=>api(i,'state'))))
     .every(s=>s.members.length===n&&s.members.every((m:{online:boolean})=>m.online)),timeout/3)
-  return {home,ids,range,start,stop,approve,inspect,config,profile,api,ready,address,children}
+  return {home,ids,range,start,stop,approve,inspect,config,profile,api,ready,address,children,services}
 }
 
 test('routed profile needs fresh owner approval, exact destinations and room binding',{timeout},async t=>{
@@ -138,7 +145,7 @@ test('reverse direct dial over IPv6, endpoint change, withdrawal and unapproved 
 })
 
 test('stale destination with a different certificate gets zero room bytes or invitation data',{timeout},async t=>{
-  const {home,range,config,approve,inspect,start,address}=await fixture(t,2)
+  const {home,range,config,approve,inspect,start,address,services}=await fixture(t,2)
   initWan(home(2),'Wrong','Principal','Test',range[4])
   let bytes=0
   const fake=createServer({...read(home(2)),requestCert:true,rejectUnauthorized:false},s=>{
@@ -146,7 +153,7 @@ test('stale destination with a different certificate gets zero room bytes or inv
   })
   fake.listen(address(0))
   await once(fake,'listening')
-  t.after(()=>{fake.close()})
+  services.push(fake)
   approve(1,config(1))
   await start(1)
   await until(async()=>inspect(1).status?.peers[0].issue==='identity-mismatch')
@@ -154,12 +161,12 @@ test('stale destination with a different certificate gets zero room bytes or inv
 })
 
 test('direct first, two outbound legs on failure, isolated inbox, relay restart and revocation',{timeout},async t=>{
-  const {home,range,ids,config,inspect,approve,start,stop,ready,api,profile,address}=await fixture(t,3)
+  const {home,range,ids,config,inspect,approve,start,stop,ready,api,profile,address,services}=await fixture(t,3)
   const identity=initWan(home(3),'Relay','Operator','Test',range[6])
   const listen=address(7),relay={...listen,pin:identity.id}
   const relayConfig={listen,pairs:[[ids[0],ids[1]],[ids[0],ids[2]],[ids[1],ids[2]]]}
-  let server=await openRelay(relayConfig,read(home(3)))
-  t.after(()=>server.close())
+  const server=await openRelay(relayConfig,read(home(3)))
+  services.push(server)
   for(let i=0;i<3;i++){
     const policy=config(i)
     // Only the authority accepts incoming connections. Between guests both
@@ -184,7 +191,7 @@ test('direct first, two outbound legs on failure, isolated inbox, relay restart 
   const pending={...marker,id:randomUUID(),queue:true,text:randomUUID()}
   assert.equal((await api(1,'send',pending)).receipts[ids[2]],'pending')
   await stop(1)
-  server=await openRelay(relayConfig,read(home(3)))
+  services.push(await openRelay(relayConfig,read(home(3))))
   await start(1);await ready()
   await api(1,'send',pending)
   await until(async()=> (await api(2,'inbox')).messages.length===2)
@@ -199,14 +206,14 @@ test('direct first, two outbound legs on failure, isolated inbox, relay restart 
 
 async function team(t:TestContext,viaRelay:boolean){
   const began=Date.now(),count=15
-  const {ids,approve,config,start,ready,api,children,home,range,address,inspect}=await fixture(t,count)
+  const {ids,approve,config,start,ready,api,children,home,range,address,inspect,services}=await fixture(t,count)
   if(viaRelay){
     const operator=initWan(home(count),'Relay','Operator','Test',range[2*count])
     const listen=address(2*count+1),relay={...listen,pin:operator.id}
     const pairs=ids.flatMap((id,i)=>ids.slice(i+1).map(peer=>[id,peer]))
     assert.equal(pairs.length,105)
     const server=await openRelay({listen,pairs},read(home(count)))
-    t.after(()=>server.close())
+    services.push(server)
     for(let i=0;i<count;i++)approve(i,{...config(i),listen:null,advertise:null,
       peers:ids.filter(id=>id!==ids[i]).map(id=>({id,relay}))})
     await Promise.all(ids.map((_,i)=>start(i)))
@@ -268,11 +275,11 @@ test('staggered restart after missing the reciprocal relay window, no direct lis
   // the other leg's wait. Unreachable destinations keep their normal limits.
   assert(retryDelay(20,0)>=30000)
   for(const offset of [0,900,3800])assert(retryDelay(20,offset,true)+3500<8500)
-  const {home,ids,config,inspect,approve,start,ready,api,address,range}=await fixture(t,2)
+  const {home,ids,config,inspect,approve,start,ready,api,address,range,services}=await fixture(t,2)
   const identity=initWan(home(2),'Relay','Operator','Test',range[4])
   const listen=address(5),relay={...listen,pin:identity.id}
   const server=await openRelay({listen,pairs:[ids]},read(home(2)))
-  t.after(()=>server.close())
+  services.push(server)
   for(let i=0;i<2;i++)
     approve(i,{...config(i),listen:null,advertise:null,peers:[{id:ids[1-i],relay}]})
   await start(0)
