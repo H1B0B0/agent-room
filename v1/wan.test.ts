@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {connect,createServer} from 'node:tls'
 import {execFileSync,spawn,type ChildProcess} from 'node:child_process'
+import {retryDelay} from './wan.ts'
 import {Lease,leaseMs} from './lease.ts'
 import {call} from './client.ts'
 import {init,initWan,encode,Profile,route} from './profile.ts'
@@ -239,4 +240,24 @@ test('delayed authority traffic never extends the lease, including across sleep 
   const old=lease.challenge()
   for(let i=0;i<12;i++)lease.challenge()
   assert.equal(lease.accept(old),false)
+})
+
+test('staggered restart after missing the reciprocal relay window, no direct listener',{timeout},async t=>{
+  // Even after prolonged unreachability the next pairing attempt fits in
+  // the other leg's wait. Unreachable destinations keep their normal limits.
+  assert(retryDelay(20,0)>=30000)
+  for(const offset of [0,900,3800])assert(retryDelay(20,offset,true)+3500<8500)
+  const {home,ids,config,inspect,approve,start,ready,api,address,range}=await fixture(t,2)
+  const identity=initWan(home(2),'Relay','Operator','Test',range[4])
+  const listen=address(5),relay={...listen,pin:identity.id}
+  const server=await openRelay({listen,pairs:[ids]},read(home(2)))
+  t.after(()=>server.close())
+  for(let i=0;i<2;i++)
+    approve(i,{...config(i),listen:null,advertise:null,peers:[{id:ids[1-i],relay}]})
+  await start(0)
+  await until(async()=>inspect(0).status?.peers[0].issue==='waiting-for-peer',40000)
+  await start(1)
+  await ready()
+  await api(1,'send',{kind:'question',scope:'direct',to:[ids[0]],text:'Reconnected'})
+  await until(async()=> (await api(0,'inbox')).messages.length===1)
 })

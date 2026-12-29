@@ -59,3 +59,18 @@ export function endpoint(raw:unknown):Endpoint{
     throw Error('Expected an allowed literal IP address and port 1024..65535')
   return {host,port}
 }
+
+// Apply before TLS allocation. A source which has spent its allowance cannot
+// exhaust the global counter. The map is bounded by the global allowance.
+export function admissionBudget(total:number,perSource:number){
+  let since=Date.now(),used=0
+  const sources=new Map<string,number>()
+  return (source:string|undefined)=>{
+    const now=Date.now()
+    if(now<since||now-since>=10000){since=now;used=0;sources.clear()}
+    if(!source||used>=total||(sources.get(source)??0)>=perSource)return false
+    sources.set(source,(sources.get(source)??0)+1)
+    used++
+    return true
+  }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {endpoint} from './endpoint.ts'
+import {admissionBudget,endpoint} from './endpoint.ts'
 
 test('owner routes accept exact loopback, private and global unicast literals',()=>{
   for(const host of ['127.0.0.1','::1','10.0.1.2','172.31.1.2','192.168.1.1','1.1.1.1',
@@ -35,4 +35,13 @@ test('route validation is exact, bounded and never invokes endpoint getters',()=
     ...[-1,0,443,1023,65536,NaN,Infinity,3000.1,'34000',false,null].map(port=>({host,port}))])
     assert.throws(()=>endpoint(raw))
   assert.equal(reads,0)
+})
+
+test('a rate-limited source cannot spend other sources’ connection budget',()=>{
+  const admit=admissionBudget(192,80)
+  for(let i=0;i<80;i++)assert(admit('first'))
+  for(let i=0;i<1000;i++)assert(!admit('first'))
+  for(let i=0;i<80;i++)assert(admit('second'))
+  for(let i=0;i<32;i++)assert(admit('third'))
+  assert(!admit('fourth'))
 })

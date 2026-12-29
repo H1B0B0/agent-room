@@ -5,12 +5,13 @@ import {connect,createSecureContext,TLSSocket} from 'node:tls'
 import {once} from 'node:events'
 import {constants} from 'node:crypto'
 import {approved,type Path,type Observation} from './routes.ts'
-import {rendezvous} from './relay.ts'
+import {admissionBudget} from './endpoint.ts'
+import {rendezvous,PairingTimeout,RelayPinMismatch} from './relay.ts'
 import {check,type Profile} from './profile.ts'
 
 type Lane='direct'|'relay'
 type Live={s:TLSSocket,path:Lane}
-type Attempt={abort:AbortController,failures:number}
+type Attempt={abort:AbortController,failures:number,missed?:boolean}
 type Hooks={
   permitted:(id:string)=>boolean
   attach:(s:TLSSocket,id:string)=>void
@@ -25,6 +26,14 @@ function failure(error:unknown){
   }
 }
 
+// A 30s delay after a successful relay contact can leave two 10s waiting
+// windows permanently out of phase. Leave room for a 3.5s direct attempt,
+// a new relay handshake and the scheduling tick before the other leg expires.
+export function retryDelay(count:number,stagger:number,missed=false){
+  const normal=Math.min(30000,800*2**Math.min(count,6))+stagger
+  return (missed?Math.min(normal,4500):normal)+Math.random()*500
+}
+
 export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hooks:Hooks){
   const {generation,policy}=approved(p)
   const {identity,listen,peers}=policy
@@ -36,8 +45,8 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
   const options={...credentials,minVersion:'TLSv1.3' as const,maxVersion:'TLSv1.3' as const,
     secureOptions:constants.SSL_OP_NO_TICKET,rejectUnauthorized:false}
   const context=createSecureContext(options)
-  let stopped=false,nextReport=0,window=0,attempts=0
-  const sources=new Map<string,number>()
+  let stopped=false,nextReport=0
+  const admit=admissionBudget(192,80)
   function current(){
     if(stopped)return false
     try{return p.get('route-generation','')===generation}catch{return false}
@@ -59,9 +68,9 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
   // A listener that can also rendezvous waits a complete direct handshake
   // window before contacting the relay. Stagger reciprocal dials on retries.
   const stagger=(row?:Path)=>!row?.accept?0:!row.direct?3800:identity>row.id?900:0
-  function retryLater(id:string,count:number){
-    const delay=Math.min(30000,800*2**Math.min(count,6))
-    retry.set(id,{after:Date.now()+delay+stagger(paths.get(id))+Math.random()*500,failures:count})
+  function retryLater(id:string,count:number,missed=false){
+    const delay=retryDelay(count,stagger(paths.get(id)),missed)
+    retry.set(id,{after:Date.now()+delay,failures:count})
   }
   // A relay stream is only a byte pipe. Wrap it in a second, independent
   // TLS session. No hello (including a join code) until *both* pins match.
@@ -117,12 +126,9 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
     })
   }
   const server=listen?createServer(raw=>{
-    const now=Date.now(),source=raw.remoteAddress
-    if(now<window||now-window>=10000){window=now;attempts=0;sources.clear()}
-    if(!source||++attempts>192||all.size>=160||(sources.get(source)??0)>=80||!current()){
+    if(all.size>=160||!admit(raw.remoteAddress)||!current()){
       raw.destroy();return
     }
-    sources.set(source,(sources.get(source)??0)+1)
     track(raw)
     void secure(raw,true,'direct').catch(()=>raw.destroy())
   }):null
@@ -151,9 +157,12 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
       check(active())
       // Both sides dial out. Fingerprint order assigns exactly one inner TLS server.
       await secure(stream,identity<id,'relay',row,signal)
-    }catch{
+    }catch(error){
       stream?.destroy()
-      if(active()&&issues.get(id)!=='identity-mismatch')issues.set(id,'relay-unavailable')
+      if(!active()||issues.get(id)==='identity-mismatch')return
+      attempt.missed=error instanceof PairingTimeout
+      if(error instanceof RelayPinMismatch)issues.set(id,'identity-mismatch')
+      else issues.set(id,attempt.missed?'waiting-for-peer':'relay-unavailable')
     }
   }
   function tick(){
@@ -182,7 +191,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
       pending.set(id,attempt)
       void dial(row,attempt).catch(()=>attempt.abort.abort()).finally(()=>{
         pending.delete(id)
-        if(!live.has(id))retryLater(id,attempt.failures+1)
+        if(!live.has(id))retryLater(id,attempt.failures+1,attempt.missed)
       })
     }
     if(now>=nextReport){

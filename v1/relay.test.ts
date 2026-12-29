@@ -7,7 +7,7 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {connect,createSecureContext,TLSSocket} from 'node:tls'
-import {openRelay,rendezvous} from './relay.ts'
+import {openRelay,rendezvous,RelayPinMismatch} from './relay.ts'
 import {ports} from './harness.ts'
 import {init} from './profile.ts'
 
@@ -91,7 +91,7 @@ test('pins, reciprocal approval, strict destinations, cancellation and shutdown'
   await assert.rejects(openRelay({listen,pairs:[[relay.id,a.id]]},relay))
   const controller=new AbortController()
   await assert.rejects(rendezvous({...route,host:'localhost'},a,b.id,controller.signal))
-  await assert.rejects(rendezvous({...route,pin:c.id},a,b.id,controller.signal))
+  await assert.rejects(rendezvous({...route,pin:c.id},a,b.id,controller.signal),RelayPinMismatch)
   await assert.rejects(dial(a,c))
   await assert.rejects(dial(a,a))
   // Even an authenticated member cannot send an extra byte in its

@@ -93,7 +93,8 @@ Use Node 24.24.0 and OpenSSL as in [INSTALL](../INSTALL.md), including Git for W
 | `no-route` | Check the address family and route on this host. A private address may belong to a different LAN. |
 | `connection-refused` | Check the peer's process, selected interface and port, and whether it accepts this fingerprint. |
 | `timeout` or `handshake-failed` | A firewall, NAT, unavailable peer or slow TLS path is possible. A timeout cannot identify CGNAT. Check the router or provider with permission. |
-| `identity-mismatch` | Stop. No automatic switch on a mismatched direct certificate. Independently recheck the peer identity and address before restart. |
+| `identity-mismatch` | Stop. No automatic switch on a mismatched peer or relay pin. Independently recheck the peer identity and address before restart. |
+| `waiting-for-peer` | The pinned relay was reached but the reciprocal leg did not arrive in time. Check that the other participant is online and has approved the same pair. |
 | `relay-unavailable` | Check the operator pin, reachability, pair authorization, quotas and the other outbound leg. |
 | `not-admitted-or-lease-expired` | Check the invitation, authority connectivity, admission and revocation. A relay cannot renew a lease. |
 

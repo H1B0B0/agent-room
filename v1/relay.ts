@@ -7,7 +7,7 @@ import {readFileSync,statSync} from 'node:fs'
 import {createServer,type Socket} from 'node:net'
 import {join,resolve} from 'node:path'
 import {connect,createSecureContext,TLSSocket} from 'node:tls'
-import {endpoint} from './endpoint.ts'
+import {admissionBudget,endpoint} from './endpoint.ts'
 import {createPrivate,replaceJSON,storage,tlsTool} from './platform.ts'
 
 type Credentials={cert:Buffer,key:Buffer}
@@ -36,6 +36,11 @@ function remote(s:TLSSocket){
   if(cert?.fingerprint256&&current(cert.valid_from,cert.valid_to))return normalize(cert.fingerprint256)
 }
 
+// Only a long wait after selection on the pinned relay qualifies for an
+// earlier rendezvous retry. Refusals and unreachable hosts keep backing off.
+export class PairingTimeout extends Error {}
+export class RelayPinMismatch extends Error {}
+
 // A single byte separates the rendezvous response from the inner ClientHello.
 // Never consume bytes beyond it, even if TCP coalesces the two writes.
 export async function rendezvous(relay:Address&{pin:string},credentials:Credentials,target:string,signal:AbortSignal){
@@ -45,6 +50,7 @@ export async function rendezvous(relay:Address&{pin:string},credentials:Credenti
   signal.throwIfAborted()
   return new Promise<TLSSocket>((resolve,reject)=>{
     const s=connect({...tlsOptions,host,port,cert:credentials.cert,key:credentials.key})
+    let selectedAt:number|undefined
     const cancel=()=>s.destroy()
     const deadline=setTimeout(cancel,12000)
     signal.addEventListener('abort',cancel,{once:true})
@@ -52,10 +58,12 @@ export async function rendezvous(relay:Address&{pin:string},credentials:Credenti
     s.once('close',()=>{
       clearTimeout(deadline)
       signal.removeEventListener('abort',cancel)
-      reject(Error('Relay unavailable or pairing refused'))
+      const expired=selectedAt!==undefined&&performance.now()-selectedAt>=9000
+      reject(expired?new PairingTimeout():Error('Relay unavailable or pairing refused'))
     })
     s.once('secureConnect',()=>{
-      if(remote(s)!==expected)return cancel()
+      if(remote(s)!==expected){reject(new RelayPinMismatch());return cancel()}
+      selectedAt=performance.now()
       s.setNoDelay(true)
       s.pause()
       s.write(Buffer.from(target,'hex'))
@@ -159,14 +167,9 @@ export async function openRelay(config:Policy,credentials:Credentials){
   // One bounded map per window. Rejections for an over-budget source cannot
   // spend the remaining global allowance. Fifteen peers behind the same NAT
   // can still establish all 15 * 14 outbound legs in a single window.
-  const sources=new Map<string,number>()
-  let since=Date.now(),admissions=0
+  const admit=admissionBudget(512,256)
   const server=createServer(raw=>{
-    const now=Date.now(),source=raw.remoteAddress
-    if(now<since||now-since>=10000){since=now;admissions=0;sources.clear()}
-    if(stopped||!source||admissions>=512||(sources.get(source)??0)>=256){raw.destroy();return}
-    admissions++
-    sources.set(source,(sources.get(source)??0)+1)
+    if(stopped||!admit(raw.remoteAddress)){raw.destroy();return}
     // Do not allocate a TLS session or process certificates before admission.
     const s=new TLSSocket(raw,{...tlsOptions,isServer:true,secureContext:context,requestCert:true})
     live.add(s)

@@ -109,4 +109,9 @@ async function main(){
   }finally{p.close()}
 }
 main().then(value=>{if(value!==undefined)console.log(typeof value==='string'?value:JSON.stringify(value))})
-.catch(()=>{console.error('Agent Room V1 refused this operation. Check the private profile, arguments and ports. See docs/V1.md.');process.exit(1)})
+.catch(error=>{
+  if(error instanceof Error&&error.message==='WAN listener unavailable')
+    console.error('Peer listener unavailable. Check the approved local interface and port. See docs/V1-WAN.md.')
+  else console.error('Agent Room V1 refused this operation. Check the private profile, arguments and ports. See docs/V1.md.')
+  process.exit(1)
+})
