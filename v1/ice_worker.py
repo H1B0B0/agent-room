@@ -303,10 +303,24 @@ def stream(peer, pipes):
 
 
 def main(out):
+    if sys.platform == "win32":
+        # Import the standard socket module in the worker process itself.
+        # CPython calls WSAStartup here, before libnice parses or binds IPv4.
+        # The parent process cannot initialize Winsock for its child.
+        import socket
+        require(socket.AF_INET == 2)
     lib = Native()
     with ExitStack() as stack:
         if sys.argv[1:] == ["--check"]:
-            Peer(stack, lib, False)
+            # Loading symbols alone does not establish UDP capability.
+            probe = Peer(stack, lib, False)
+            probe.gather(stack)
+            deadline = time.monotonic() + TIMEOUT
+            while not probe.gathered:
+                require(time.monotonic() < deadline)
+                probe.tick()
+                time.sleep(.002)
+            probe.offer(False)
             os.write(out, b"OK\n")
             return
         require(not sys.argv[1:])
@@ -342,5 +356,14 @@ if __name__ == "__main__":
         os.dup2(sink.fileno(), 2)
     try:
         main(output)
-    except BaseException:
+    except BaseException as exc:
+        if sys.argv[1:] == ["--check"]:
+            # Only local source line numbers. Never error text, SDP or paths.
+            frame = exc.__traceback__
+            where = []
+            while frame:
+                if frame.tb_frame.f_code.co_filename == __file__:
+                    where.append(str(frame.tb_lineno))
+                frame = frame.tb_next
+            os.write(output, ("CHECK FAILED " + "/".join(where) + "\n").encode("ascii"))
         sys.exit(1)

@@ -36,7 +36,7 @@ def send(proc, data):
 def line(pool, proc):
     data = pool.submit(proc.stdout.readline, 1025).result(timeout=15)
     if not data.endswith(b"\n") or len(data) > 1024:
-        raise AssertionError("Missing or oversized worker response")
+        raise AssertionError(f"Missing or oversized worker response (exit {proc.poll()})")
     return data
 
 
@@ -51,8 +51,13 @@ class WorkerTest(unittest.TestCase):
         for setting, valid in [(os.environ["AGENT_ROOM_NICE_PATH"], True), ("libnice.so.10", False)]:
             result = subprocess.run([*COMMAND, "--check"], capture_output=True, timeout=8,
                                     env={**os.environ, "AGENT_ROOM_NICE_PATH": setting})
+            if valid and result.returncode and result.stdout.startswith(b"CHECK FAILED "):
+                self.fail(result.stdout.decode("ascii").strip())
             self.assertEqual(result.returncode == 0, valid)
-            self.assertTrue(result.stdout == (b"OK\n" if valid else b""))
+            if valid:
+                self.assertEqual(result.stdout, b"OK\n")
+            else:
+                self.assertRegex(result.stdout, rb"^CHECK FAILED [0-9/]+\n$")
             self.assertFalse(result.stderr)
 
     def test_bad_input(self):
