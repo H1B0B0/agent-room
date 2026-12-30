@@ -307,7 +307,11 @@ async function trial(t:Terminal,p:Profile,mode:'host'|'join',net:Awaited<ReturnT
   stage('ICE/TLS unavailable. NAT or blocked UDP can prevent direct links. No relay fallback.',
     'ICE/TLS indisponible. La box ou un blocage UDP peut empêcher le lien direct. Aucun relais automatique.')
   say('Checking direct ICE, TLS pins and admission…','Vérification du lien ICE direct, des empreintes TLS et de l’admission…')
-  const observe=()=>inspectRoutes(p).status?.peers.find(r=>r.id===peer)
+  const observe=()=>{
+    const routes=inspectRoutes(p)
+    if(!('status' in routes))throw new Lost()
+    return routes.status?.peers.find(r=>r.id===peer)
+  }
   const online=async()=>observe()?.path==='ice'&&isDeepStrictEqual(p.list.members,[owner,guest])
   async function synced(){
     if(!await online())return false
