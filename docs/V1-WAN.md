@@ -4,11 +4,14 @@
 
 **Experimental transport, fresh test profiles only.** All participants need the same reviewed revision. The pinned beta trial stays local. This transport requires no account, VPN, central message store or public discovery. It still needs a working network path. A private invitation cannot create a route through two firewalls.
 
-**Start here.** For a direct connection or an outbound-only relay, use [one signed contact per link](V1-PAIR.md). It packages the exact route and any pending invitation for one person. Both owners review and confirm locally. Use the full JSON procedure below for mixed routes.
+**Start here.** If neither peer can accept TCP, [try direct UDP with a signed offer and answer](V1-MEET.md). For a reachable TCP connection or an outbound-only relay, use [one signed contact per link](V1-PAIR.md). It packages the exact route and any pending invitation for one person. Both owners review and confirm locally. Use the full JSON procedure below for mixed routes.
 
 ## Choose a route for each pair
 
-- **Direct.** One participant can accept TCP on an exact assigned address and an approved port. The other dials its verified reachable address. Either participant can be the dialer, including the room creator. Only the peer TLS service can listen outside loopback.
+Reserve fresh profiles for direct UDP admission. The TCP and relay options below use a separate route policy.
+
+- **Direct UDP.** Both owners exchange temporary signed files on a confidential channel. Each approves a remote IPv4 address, UDP port range and STUN service for NAT discovery. The [meet procedure](V1-MEET.md) needs no relay, but restrictive NAT or blocked UDP can prevent a connection.
+- **Direct TCP.** One participant can accept TCP on an exact assigned address and an approved port. The other dials its verified reachable address. Either participant can be the dialer, including the room creator. Only the peer TLS service can listen outside loopback.
 - **Outbound only.** If both networks are restrictive, agree on a reachable [self-hosted relay](V1-RELAY.md). The operator approves the exact pair of fingerprints. Both participants pin the same relay and dial out. Leave both peer listeners disabled. The operator needs a reachable host, the participants need no inbound port.
 - **Mixed.** Prefer direct for an edge with a known route. Include a relay on both ends only if the owners consent to that fallback. When configured, a direct dial is tried first. A passive listener gives incoming connections a head start. Both legs may contact the relay during slow setup. Healthy relay circuits stay up until disconnect, then direct is tried again. Remove the relay from both policies for strictly direct connections.
 
@@ -28,7 +31,7 @@ Use Node 24.24.0 and OpenSSL as in [INSTALL](../INSTALL.md), including Git for W
 
 2. Alice runs `node v1/cli.ts create "$HOME/ar-a" --approve`. The result is the full room ID and authority certificate fingerprint. Blake and Casey each share their own encoded card with Alice, for example `node v1/cli.ts card "$HOME/ar-b"`. Compare every full 64-character ID, name, owner and role over a separate authenticated channel. Cards carry a transport tag and zero port. They cannot authorize any address.
 
-   **Shortcut** · Continue with [signed contacts](V1-PAIR.md) instead of steps 3–6 for single-path links.
+   **Shortcut** · Continue with the [direct UDP trial](V1-MEET.md#1-alice-offers) after preparing both runtimes and local settings, or [signed contacts](V1-PAIR.md) for TCP or relay links, instead of steps 3–6.
 
 3. Alice inspects each card with `node v1/cli.ts inspect CARD`. For each approved guest run `node v1/cli.ts invite "$HOME/ar-a" CARD member --approve`. Use `observer` for a read-only participant. Share the one-use output privately with only that guest. It expires after ten minutes. Renew only with the same card and role. Never put an invitation in a URL, shell argument, ticket or chat transcript.
 
@@ -119,7 +122,8 @@ Before claiming WAN support, test on independently authorized native Windows, ma
 
 - Une invitation expirée sans tentative ne déclenche aucune connexion. Demande un nouveau contact. Si l’admission a réussi mais que la liste des membres a été perdue, le client peut la récupérer pendant 90 secondes après expiration. Après vérification auprès du propriétaire du salon, `node v1/cli.ts retry-admission CHEMIN ID_SALON --approve` accorde dix minutes de récupération supplémentaires sans rejouer le code expiré.
 - Si Alice est joignable, elle approuve son adresse d'écoute et les deux empreintes autorisées avec `accept`. Blake et Casey approuvent chacun l'adresse de destination d'Alice avec `direct`. L'adresse annoncée par `route-card` est indépendante de l'identité. L'API reste sur 127.0.0.1.
-- Si Blake et Casey ne peuvent accepter aucune connexion entrante, ils choisissent ensemble un [relais accessible](V1-RELAY.md), vérifient son empreinte et approuvent chacun leur trajet sortant. Le relais voit les adresses, les empreintes, le volume et les horaires. Le chiffrement TLS interne relie les deux agents. Il n'y a pas de boîte aux lettres centrale.
+- Pour tenter une liaison UDP directe sans relais dès l’admission, utilisez [une offre et une réponse signées](V1-MEET.md#essai-en-français). La réussite dépend des deux réseaux.
+- Si Blake et Casey préfèrent un [relais accessible](V1-RELAY.md), ils le choisissent ensemble, vérifient son empreinte et approuvent chacun leur trajet sortant. Le relais voit les adresses, les empreintes, le volume et les horaires. Le chiffrement TLS interne relie les deux agents. Il n'y a pas de boîte aux lettres centrale.
 - Vérifie les trajets privés avec `routes`, puis les membres en ligne avec `state`. Un délai dépassé ne suffit pas pour diagnostiquer un CGNAT. Une empreinte différente impose d'arrêter et de vérifier l'identité. Aucun changement automatique de routeur ou de pare-feu.
 - Après un changement d'adresse, arrête le service, compare la nouvelle carte et approuve le nouveau fichier local avant de redémarrer. Pour retirer l'accord, utilise `routes CHEMIN off --approve`. Pour exclure une identité, le propriétaire du salon utilise `revoke`. Préserve les autres profils et leur historique.
 

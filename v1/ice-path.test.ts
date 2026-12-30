@@ -170,6 +170,25 @@ test('discovery quota, deadline, abort before and after binding, idempotent shut
   path.close()
 })
 
+test('out-of-band paths allow a bounded review without extra discovery or peer traffic',async t=>{
+  const [worker,stun,peer]=await Promise.all([mailbox(t),mailbox(t),mailbox(t)])
+  const controller=new AbortController()
+  t.after(()=>controller.abort())
+  t.mock.timers.enable({apis:['Date'],now:Date.now()})
+  const first=await openPath(host,stun.address,controller.signal,true)
+  const expired=await openPath(host,stun.address,controller.signal,true)
+  await worker.send(local(first.stunPort!),query(1))
+  assert.deepEqual(await stun.take(first.local),query(1))
+  t.mock.timers.tick(119999)
+  first.select(worker.port,peer.address)
+  await worker.send(local(first.port),'reviewed')
+  assert.equal((await peer.take(first.local)).toString(),'reviewed')
+  t.mock.timers.tick(1)
+  assert.throws(()=>expired.select(worker.port,peer.address))
+  assert.equal(peer.received.length+stun.received.length+worker.received.length,0)
+  controller.abort()
+})
+
 test('restricted mappings require reciprocal traffic, simulate loss and never learn a changed path',async t=>{
   const lab=await iceFixture({autoAttach:true,dropFirst:1,delayMs:10})
   t.after(lab.close)

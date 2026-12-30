@@ -26,6 +26,10 @@ GATHERED = ct.CFUNCTYPE(None, P, U, P)
 LIMIT = 256 * 1024
 CHUNK = 16384
 TIMEOUT = 12
+# The owner can explicitly request time to exchange signed signals. The
+# parent still enforces the shorter deadline of the two offers and consent.
+SIGNAL_WAIT = 120
+CHECK_WAIT = 65
 
 
 def require(value):
@@ -200,8 +204,16 @@ class Peer:
         require("port" in result)
         return result
 
-    def connect(self, proxy, data):
+    def connect(self, proxy, data, oob):
         lib, agent, sid = self.lib, self.agent, self.sid
+        if oob:
+            # The other owner may still be reviewing our file. Let libnice
+            # back off its checks instead of failing before the peer accepts.
+            # Set only after discovery so the STUN server budget is unchanged.
+            lib.g_object_set(agent, b"stun-max-retransmissions", U(9), None)
+            actual = U(0)
+            lib.g_object_get(agent, b"stun-max-retransmissions", ct.byref(actual), None)
+            require(actual.value == 9)
         require(lib.nice_agent_set_remote_credentials(agent, sid, *credentials(data)))
         # No received SDP or remote address enters libnice. Only the local mux.
         line = b"a=candidate:1 1 UDP 1008730367 127.0.0.1 %d typ host" % proxy
@@ -257,8 +269,8 @@ class Pipes:
         if not self.pending and not self.input.empty():
             self.pending.extend(self.input.get_nowait())
 
-    def line(self, peer=None):
-        deadline = time.monotonic() + TIMEOUT
+    def line(self, peer=None, timeout=TIMEOUT):
+        deadline = time.monotonic() + timeout
         while b"\n" not in self.pending:
             require(not self.stop.is_set() and time.monotonic() < deadline)
             if peer:
@@ -274,8 +286,9 @@ class Pipes:
         return json.loads(row.decode("ascii"), object_pairs_hook=unique)
 
 
-def stream(peer, pipes):
-    deadline = time.monotonic() + TIMEOUT
+def stream(peer, pipes, expires):
+    deadline = (min(expires, time.monotonic() + CHECK_WAIT) if expires is not None
+                else time.monotonic() + TIMEOUT)
     while not pipes.stop.is_set():
         require(time.monotonic() < deadline)
         if peer.tick():
@@ -326,8 +339,10 @@ def main(out):
         require(not sys.argv[1:])
         pipes = Pipes(out)
         first = pipes.line()
-        require(type(first) is dict and set(first) in ({"controller", "port"}, {"controller", "port", "stunPort"}))
-        require(type(first["controller"]) is bool)
+        require(type(first) is dict and {"controller", "port"} <= set(first) <=
+                {"controller", "port", "stunPort", "oob"})
+        oob = first.get("oob", False)
+        require(type(first["controller"]) is bool and type(oob) is bool)
         proxy = port(first["port"])
         stun = port(first["stunPort"]) if "stunPort" in first else None
         peer = Peer(stack, lib, first["controller"], stun)
@@ -339,9 +354,12 @@ def main(out):
             pipes.stop.wait(.002)
         offer = peer.offer(stun is not None)
         require(offer["port"] != proxy and offer["port"] != stun)
+        expires = time.monotonic() + SIGNAL_WAIT if oob else None
         pipes.output.put_nowait(json.dumps(offer, separators=(",", ":")).encode("ascii") + b"\n")
-        peer.connect(proxy, pipes.line(peer))
-        stream(peer, pipes)
+        data = pipes.line(peer, SIGNAL_WAIT if oob else TIMEOUT)
+        require(expires is None or time.monotonic() < expires)
+        peer.connect(proxy, data, oob)
+        stream(peer, pipes, expires)
 
 
 if __name__ == "__main__":

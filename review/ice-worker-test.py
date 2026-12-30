@@ -64,6 +64,8 @@ class WorkerTest(unittest.TestCase):
         for bad in [
             dict(controller=True, port=True),
             dict(controller=0, port=45000),
+            dict(controller=True, port=45000, oob=1),
+            dict(controller=True, port=45000, oob="true"),
             dict(controller=True, port=1023),
             dict(controller=True, port=40001, stunPort=65536),
             dict(controller=True, port=40001, host=LOOP),
@@ -103,13 +105,22 @@ class WorkerTest(unittest.TestCase):
             self.assertFalse(proc.stdout.read() or proc.stderr.read())
 
     def test_bidirectional(self):
+        self.bidirectional(False)
+
+    def test_oob_late_peer(self):
+        self.bidirectional(True)
+
+    def bidirectional(self, oob):
         # One local UDP proxy per process. No forwarding outside the two bound ports.
         with ThreadPoolExecutor(6) as pool, ExitStack() as stack:
             mux = [endpoint(stack), endpoint(stack)]
             agents = [start(stack), start(stack)]
             offers = []
             for i, proc in enumerate(agents):
-                send(proc, dict(controller=i == 0, port=mux[i].getsockname()[1]))
+                first = dict(controller=i == 0, port=mux[i].getsockname()[1])
+                if oob:
+                    first["oob"] = True
+                send(proc, first)
                 offers.append(json.loads(line(pool, proc)))
                 self.assertEqual(set(offers[i]), {"ufrag", "password", "port"})
             self.assertNotEqual(offers[0]["port"], offers[1]["port"])
@@ -117,6 +128,8 @@ class WorkerTest(unittest.TestCase):
             addresses = [(LOOP, offer["port"]) for offer in offers]
             stop = threading.Event()
             drop_one = threading.Event()
+            both_selected = threading.Event()
+            first_check = threading.Event()
             stats = dict(datagrams=0, largest=0, dropped=0)
 
             def bridge():
@@ -125,6 +138,9 @@ class WorkerTest(unittest.TestCase):
                         frame, source = s.recvfrom(65535)
                         i = mux.index(s)
                         self.assertEqual(source, addresses[i])
+                        if not both_selected.is_set():
+                            first_check.set()
+                            continue
                         stats["datagrams"] += 1
                         stats["largest"] = max(stats["largest"], len(frame))
                         if drop_one.is_set() and len(frame) > 800:
@@ -137,6 +153,14 @@ class WorkerTest(unittest.TestCase):
             stack.callback(pump.result, timeout=3)
             stack.callback(stop.set)
             for i, proc in enumerate(agents):
+                if i == 1 and oob:
+                    # No path at peer B yet. Drop all early checks while B
+                    # reviews A's offer. This exercises actual native timers.
+                    self.assertTrue(first_check.wait(4))
+                    self.assertFalse(stop.wait(30))
+                    self.assertTrue(all(p.poll() is None for p in agents))
+                if i == 1 or not oob:
+                    both_selected.set()
                 remote = offers[1-i]
                 send(proc, dict(ufrag=remote["ufrag"], password=remote["password"]))
             for proc in agents:

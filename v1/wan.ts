@@ -6,6 +6,7 @@ import {once} from 'node:events'
 import {constants,X509Certificate} from 'node:crypto'
 import type {Duplex} from 'node:stream'
 import type {Channel} from './noise.ts'
+import {broker,type FirstLink} from './meet.ts'
 import {authorization,upgrade} from './ice.ts'
 import {approved,type Path,type Observation} from './routes.ts'
 import {admissionBudget} from './endpoint.ts'
@@ -14,7 +15,7 @@ import {check,type Profile} from './profile.ts'
 
 type Lane='direct'|'relay'|'ice'
 type AttemptICE=ReturnType<typeof upgrade>
-type Live={s:TLSSocket,path:Lane,ice?:AttemptICE,authorized?:()=>boolean,certificate:()=>boolean}
+type Live={s:TLSSocket,path:Lane,ice?:Partial<AttemptICE> & {cancel:()=>void},authorized?:()=>boolean,certificate:()=>boolean}
 type Attempt={abort:AbortController,failures:number,missed?:boolean}
 type Hooks={
   permitted:(id:string)=>boolean
@@ -63,7 +64,16 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
     try{return p.get('route-generation','')===generation}catch{return false}
   }
   check(current())
-  const permitted=(id:string)=>current()&&paths.has(id)&&hooks.permitted(id)
+  const meet=!listen&&!peers.length?broker(p,generation,{
+    allowed:id=>current()&&hooks.permitted(id),
+    connected:id=>live.has(id)||issues.get(id)==='identity-mismatch',
+    issue:(id,why)=>{
+      if(!why)issues.delete(id)
+      else if(issues.get(id)!=='identity-mismatch')issues.set(id,why)
+    },
+    attach:(id,stream,signal,link)=>secure(stream,identity<id,'ice',{id},signal,undefined,link)
+  }):undefined
+  const permitted=(id:string)=>current()&&(paths.has(id)||!!meet?.known.has(id))&&hooks.permitted(id)
   function track(s:Socket){
     all.add(s)
     s.once('error',()=>s.destroy())
@@ -72,6 +82,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
   function close(){
     if(stopped)return
     stopped=true
+    meet?.close()
     server?.close()
     for(const link of live.values())link.ice?.cancel()
     for(const a of pending.values())a.abort.abort()
@@ -87,7 +98,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
   }
   // A relay stream is only a byte pipe. Wrap it in a second, independent
   // TLS session. No hello (including a join code) until *both* pins match.
-  function secure(stream:Duplex|undefined,serverSide:boolean,lane:Lane,expected?:Path,signal?:AbortSignal,prior?:Live){
+  function secure(stream:Duplex|undefined,serverSide:boolean,lane:Lane,expected?:Path,signal?:AbortSignal,prior?:Live,first?:FirstLink){
     return new Promise<void>((resolve,reject)=>{
       const s=serverSide?new TLSSocket(stream!,{isServer:true,secureContext:context,requestCert:true,rejectUnauthorized:false}):
         connect({...options,...(stream?{socket:stream as Socket}:expected!.direct!)})
@@ -96,7 +107,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
       const discard=()=>s.destroy()
       const timeout=setTimeout(()=>{
         reject(Object.assign(Error(),{code:'ETIMEDOUT'}));s.destroy()
-      },prior?8000:3500)
+      },lane==='ice'?8000:3500)
       signal?.addEventListener('abort',discard,{once:true})
       s.once('error',reject)
       s.once('close',()=>{
@@ -120,6 +131,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
           check(certificate())
           check(permitted(id)&&live.get(id)===prior)
           if(prior)check(lane==='ice'&&prior.authorized?.()&&!prior.s.destroyed&&prior.ice)
+          if(first)check(lane==='ice'&&first.fresh())
           if(!expected)check(paths.get(id)?.accept)
           // A TLS client receives secureConnect before the server validates
           // its Finished. Keep carrying application traffic until both sides
@@ -128,15 +140,17 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
             check(!signal?.aborted&&!s.destroyed&&certificate()&&permitted(id)&&live.get(id)===prior)
             if(prior)check(prior.authorized?.()&&!prior.s.destroyed)
             clearTimeout(timeout)
-            if(!prior)s.setNoDelay(true)
+            if(first)check(first.fresh())
+            if(lane!=='ice')s.setNoDelay(true)
             s.setTimeout(6500,discard)
-            const link:Live={s,path:lane,certificate,ice:prior?.ice,authorized:prior?.authorized}
+            const link:Live={s,path:lane,certificate,ice:prior?.ice??first,authorized:prior?.authorized??first?.authorized}
             live.set(id,link)
             s.once('close',()=>{
               if(live.get(id)?.s!==s)return
               link.ice?.cancel()
               live.delete(id)
-              retryLater(id,0)
+              if(first)issues.set(id,'ice-new-contact-required')
+              else retryLater(id,0)
             })
             if(lane==='direct'||lane==='ice')issues.delete(id)
             else if(!expected?.direct)issues.delete(id)
@@ -144,18 +158,27 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
             if(other&&other.abort.signal!==signal)other.abort.abort()
             hooks.attach(s,id,prior?.s)
             online=true
-            if(prior)s.resume()
+            if(lane==='ice')s.resume()
             resolve()
           }
-          if(!prior)return activate()
+          if(lane!=='ice')return activate()
+          // Out-of-band admission requires a matching signed transcript on
+          // both sides before either can send a ticket or a roster.
+          const token=(server:boolean)=>first?s.exportKeyingMaterial(32,
+            'EXPORTER-Agent-Room-Meet-v1',Buffer.concat([first.proof,Buffer.from([server?1:0])])):Buffer.from([1])
+          const barrier=token(!serverSide)
           s.pause()
-          s.once('readable',()=>{
+          function ready(){
             try{
-              check(s.read(1)?.[0]===1)
+              const got=s.read(barrier.length) as Buffer|null
+              if(!got)return
+              s.off('readable',ready)
+              check(got.equals(barrier))
               activate()
             }catch{discard()}
-          })
-          s.write(Buffer.from([1]))
+          }
+          s.on('readable',ready)
+          s.write(token(serverSide))
         }catch{discard()}
       })
       if(signal?.aborted)discard()
@@ -228,16 +251,18 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
         }
       })
     }
-    return link.ice.send()
+    return link.ice.send?.()
   }
   function receive(id:string,s:Channel,value:Parameters<AttemptICE['receive']>[0]){
     const link=live.get(id)
-    if(link&&link.s===s&&link.path==='relay')link.ice?.receive(value)
+    if(link&&link.s===s&&link.path==='relay')link.ice?.receive?.(value)
   }
   function tick(){
     if(!current()){close();return}
     const now=Date.now()
-    for(const row of peers){
+    meet?.tick()
+    const observed=meet?Array.from(meet.known,(id):Path=>({id})):peers
+    for(const row of observed){
       const id=row.id
       const link=live.get(id)
       if(link&&!link.certificate()){
@@ -274,7 +299,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
       })
     }
     if(now>=nextReport){
-      const sample:Observation={at:now,peers:peers.map(({id})=>({
+      const sample:Observation={at:now,peers:observed.map(({id})=>({
         id,path:live.get(id)?.path??'offline',issue:issues.get(id)??''
       }))}
       // Local owner diagnostics only. Do not put IPs or secrets in logs or state().

@@ -39,25 +39,38 @@ function localKeys(p:Profile){
   check(c.checkPrivateKey(k))
   return {c,k}
 }
-function seal({c,k}:ReturnType<typeof localKeys>,contact:Contact,out:string){
+function signed({c,k}:ReturnType<typeof localKeys>,contact:unknown,domain:string){
   const payload=encode(contact)
   const signature=sign('sha256',Buffer.from(domain+payload),{key:k,dsaEncoding:'ieee-p1363'})
   const text=[c.raw.toString('base64url'),payload,signature.toString('base64url')].join('.')
   check(text.length<=16384)
+  return text
+}
+function seal(keys:ReturnType<typeof localKeys>,contact:Contact,out:string){
+  const text=signed(keys,contact,domain)
   createPrivate(out)
   const file=join(out,'contact.txt')
   writeFileSync(file,text+'\n',{mode:0o600,flag:'wx',flush:true})
   storage(out,[file])
   syncDirectory(out)
 }
-function unseal(text:string,peer:string){
+function verified(text:string,peer:string,domain:string){
   const [cert,payload,sig,...extra]=text.split('.')
   check(!extra.length&&cert&&payload&&sig)
   const raw=binary(cert),c=certificate(raw,peer),signature=binary(sig)
   check(c.raw.equals(raw)&&signature.length===64&&verify('sha256',Buffer.from(domain+payload),
     {key:c.publicKey,dsaEncoding:'ieee-p1363'},signature))
   const data:Contact=JSON.parse(binary(payload).toString('utf8'))
-  check(encode(data)===payload&&Object.keys(data).every(k=>
+  check(encode(data)===payload)
+  return data
+}
+// Distinct signature domain. Never accept a routing contact as an ICE signal.
+const meetDomain='agent-room/ice-contact/v1\0'
+export function signSignal(p:Profile,data:unknown){return signed(localKeys(p),data,meetDomain)}
+export function verifySignal(text:string,peer:string):unknown{return verified(text,peer,meetDomain)}
+function unseal(text:string,peer:string){
+  const data=verified(text,peer,domain)
+  check(Object.keys(data).every(k=>
     ['room','from','to','sequence','issued','expires','direct','relay','invitation'].includes(k)))
   check(data.from===peer&&pin(data.room)&&Number.isSafeInteger(data.sequence)&&data.sequence>0)
   check(Number.isSafeInteger(data.issued)&&Number.isSafeInteger(data.expires)&&
@@ -65,7 +78,7 @@ function unseal(text:string,peer:string){
     data.expires-data.issued<=ttl)
   return data
 }
-function validateTicket(code:string,p:Profile,issuer:string,expires:number){
+export function validateTicket(code:string,p:Profile,issuer:string,expires:number){
   const t:Ticket=decode(code)
   const host=member(t.host),guest=member(t.guest)
   check(encode({host,guest,expires:t.expires,code:t.code})===code)

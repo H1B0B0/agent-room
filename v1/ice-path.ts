@@ -73,8 +73,9 @@ function budget(limit:number,period:number){
   }
 }
 
-export async function openPath(bind:string,stun:Endpoint|null,signal:AbortSignal){
+export async function openPath(bind:string,stun:Endpoint|null,signal:AbortSignal,oob=false){
   signal.throwIfAborted()
+  requirePath(typeof oob==='boolean')
   requirePath(validBind(bind))
   const discovery=stun===null?null:endpoint(stun)
   requirePath(!discovery||validTarget(bind,discovery))
@@ -112,11 +113,15 @@ export async function openPath(bind:string,stun:Endpoint|null,signal:AbortSignal
     const own=(e:Endpoint)=>same(e,local)||e.host===loop&&(e.port===port||e.port===stunPort)
     requirePath(!discovery||!own(discovery))
     let worker:Endpoint|undefined,peer:Endpoint|undefined
+    // Manual exchange needs longer to select. This keeps our own port
+    // bound, without assuming the NAT will keep its mapping for as long.
+    const opened=performance.now(),wait=oob?120000:30000
     let lastOut=Date.now(),lastIn=lastOut
     const gatherBudget=budget(12,10000),outbound=budget(512,1000),inbound=budget(512,1000)
     function active(){
       if(guard.signal.aborted)return false
-      const now=Date.now(),limit=peer?90000:30000
+      const now=Date.now(),limit=peer?90000:wait
+      if(!peer&&oob&&performance.now()-opened>=wait){close();return false}
       if(now<lastOut||now<lastIn||now-lastOut>=limit||now-lastIn>=limit){close();return false}
       return true
     }

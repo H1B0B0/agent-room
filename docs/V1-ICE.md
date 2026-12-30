@@ -2,13 +2,15 @@
 
 [One physical trial / recette en français](#recette-physique-unique) · [Signed contacts](V1-PAIR.md) · [Operator](V1-RELAY.md) · [Existing transports](V1-WAN.md)
 
+**Starting without a relay?** Use [a signed offer and answer](V1-MEET.md) to try direct UDP during admission. The procedure below starts from an existing relay connection.
+
 Two people on different networks can try upgrading an authenticated relay link to direct UDP. Use **new test profiles** from the same reviewed checkout. No production support claim, automatic enrollment or upgrade of an installed profile. The local trial still needs only Node and OpenSSL.
 
 ## What this solves
 
 When a direct TCP route already works, keep it. When neither participant can accept TCP, both dial an independently approved relay. This experiment uses **that existing end-to-end TLS stream** for admission and short-lived ICE signaling. A successful upgrade takes the relay out of the message path for that connection. The operator still learns that a pair connected, its addresses, timing and volume. A failed check keeps the authenticated route available. A lost direct path can redial an approved direct or relay route. Keep the admission authority available.
 
-This first implementation still needs the relay at bootstrap and after a reconnect. For NAT discovery, each owner must choose a reachable IPv4 STUN server and verify the **other** participant's expected public IPv4 address separately. No public defaults. The discovery server sees the querying address, UDP port and times. A change to another public IP requires new consent. Blocked UDP, a restrictive mapping, a port outside the approved range, or a CGNAT may leave the pair on relay. A timeout cannot identify the type of NAT. There is no TURN service, mDNS, DNS lookup, automatic port mapping, public listener or required provider. The UDP check does open a temporary socket on the specified interface.
+This upgrade path needs the relay at bootstrap and after a reconnect. For NAT discovery, each owner must choose a reachable IPv4 STUN server and verify the **other** participant's expected public IPv4 address separately. No public defaults. The discovery server sees the querying address, UDP port and times. A change to another public IP requires new consent. Blocked UDP, a restrictive mapping, a port outside the approved range, or a CGNAT may leave the pair on relay. A timeout cannot identify the type of NAT. There is no TURN service, mDNS, DNS lookup, automatic port mapping, public listener or required provider. The UDP check does open a temporary socket on the specified interface.
 
 ## How the upgrade works
 
@@ -47,6 +49,8 @@ export AGENT_ROOM_NICE_PATH="$(brew --prefix libnice)/lib/libnice.10.dylib"  # m
 Require `OK`. Run `node review/native.mjs ice` for the automated local test. This creates disposable identities, synthetic UDP mappings and a local STUN fixture. It tests three live peers, loss, delay, changed mappings, blocked UDP, end-to-end receipts and withdrawal. It contacts no outside service. Success does not certify two physical networks.
 
 ## Recette physique unique
+
+Pour tester l’admission directe sans relais, utilisez [la recette par fichiers](V1-MEET.md#essai-en-français).
 
 Use the same sequence for one real cross-network trial. Both owners need to approve the test, the relay and their STUN service separately. Choose a disposable room, compare full fingerprints independently, and exchange only fictitious data.
 

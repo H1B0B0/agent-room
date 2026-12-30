@@ -9,13 +9,13 @@ import type {TLSSocket} from 'node:tls'
 import {endpoint,type Endpoint} from './endpoint.ts'
 import {openPath,validBind,validTarget,validAdvertisement} from './ice-path.ts'
 import {check,type Profile} from './profile.ts'
-import {approved} from './routes.ts'
+import {approved,type Path} from './routes.ts'
 
-type Config={
+export type Config={
   identity:string,room:string,peer:string,generation:string,grant:string,
   bind:string,host:string,low:number,high:number,stun:Endpoint|null,runtime:string
 }
-type Offer={ufrag:string,password:string,host:string,port:number}
+export type Offer={ufrag:string,password:string,host:string,port:number}
 type Notice={v:1,binding:string,nonce:string,echo?:string,offer?:Offer}
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex')
 const key=(id:string)=>'ice-v1:'+id
@@ -50,6 +50,18 @@ function validate(c:Config){
   else check(validAdvertisement(c.bind,{host:c.bind,port:c.low}))
   return c
 }
+export function iceSettings(identity:string,room:string,peer:string,generation:string,peers:Path[],input:string){
+  const [bind,host,lo,hi,server,service,...rest]=input.trim().split(/\s+/)
+  check(!rest.length&&!!server===!!service)
+  const stun=server?endpoint({host:server,port:port(service)}):null
+  if(bind===loop){
+    check(process.env.AGENT_ROOM_ICE_LOOPBACK_TEST==='1'&&peers.every(r=>
+      r.relay?.host===loop&&!r.direct&&!r.accept))
+  }
+  const {stamp}=runtime()
+  return validate({identity,room,peer,generation,bind,host,low:port(lo),high:port(hi),
+    stun,runtime:stamp,grant:''})
+}
 // Subject, room, peer and approved relay are read from local state. The input
 // is never accepted via MCP, a roster, a contact file or a signaling packet.
 export function icePolicy(p:Profile,peer:string,input:string|undefined,confirm?:string){
@@ -65,16 +77,8 @@ export function icePolicy(p:Profile,peer:string,input:string|undefined,confirm?:
   check(peers.some(row=>row.id===peer&&row.relay)&&!p.get('retired:'+peer,false))
   check(p.list.members.some(m=>m.id===peer)||p.admin&&
     (p.get<{expires:number}|null>('ticket:'+peer,null)?.expires??0)>Date.now())
-  const [bind,host,lo,hi,server,service,...rest]=input.trim().split(/\s+/)
-  check(!rest.length&&!!server===!!service)
-  const stun=server?endpoint({host:server,port:port(service)}):null
-  if(bind===loop){
-    check(process.env.AGENT_ROOM_ICE_LOOPBACK_TEST==='1'&&peers.every(r=>
-      r.relay?.host===loop&&!r.direct&&!r.accept))
-  }
-  const {stamp}=runtime()
-  const settings=validate({identity,room,peer,generation,bind,host,low:port(lo),high:port(hi),
-    stun,runtime:stamp,grant:''})
+  const settings=iceSettings(identity,room,peer,generation,peers,input)
+  const {bind,host,stun,runtime:stamp}=settings
   const previous=p.get<Config|null>(key(peer),null)
   const digest=sha(JSON.stringify(['agent-room/ice-owner/1',settings,previous?.grant,p.list.revision,
     p.ticket,p.get('ticket:'+peer,null),p.get('pending-proof',null)]))
@@ -138,6 +142,12 @@ export function channelBinding(s:TLSSocket,room:string,me:string,peer:string){
   const context=Buffer.from(room+[me,peer].sort().join(''))
   return sha(s.exportKeyingMaterial(32,'EXPORTER-Agent-Room-ICE-v1',context).toString('hex'))
 }
+export function checkedOffer(value:Offer,c:Pick<Config,'host'|'low'|'high'|'bind'>){
+  fields(value,['ufrag','password','host','port'])
+  const address=endpoint({host:value.host,port:value.port})
+  check(address.host===c.host&&address.port>=c.low&&address.port<=c.high&&validTarget(c.bind,address))
+  return {...address,...credentials(value)}
+}
 export class Dialog {
   readonly binding:string
   readonly nonce=randomBytes(24).toString('hex')
@@ -156,10 +166,7 @@ export class Dialog {
     this.#peer=n.nonce
     if(n.offer===undefined)return
     check(n.echo===this.nonce)
-    fields(n.offer,['ufrag','password','host','port'])
-    const address=endpoint({host:n.offer.host,port:n.offer.port})
-    check(address.host===c.host&&address.port>=c.low&&address.port<=c.high&&validTarget(c.bind,address))
-    const offer={...address,...credentials(n.offer)}
+    const offer=checkedOffer(n.offer,c)
     if(this.#remote){
       check(JSON.stringify(this.#remote)===JSON.stringify(offer))
       return
@@ -175,7 +182,6 @@ type Bridge={
   status:(issue:string)=>void
 }
 export function upgrade(s:TLSSocket,c:Config,bridge:Bridge){
-  const controller=c.identity<c.peer
   const abort=new AbortController(),{signal}=abort
   const started=performance.now(),wall=Date.now()
   const dialog=new Dialog(channelBinding(s,c.room,c.identity,c.peer))
@@ -192,45 +198,20 @@ export function upgrade(s:TLSSocket,c:Config,bridge:Bridge){
   }
   const timer=setTimeout(()=>stop(launched?'ice-timeout':'ice-peer-not-enabled'),windowMs)
   timer.unref()
+  signal.addEventListener('abort',()=>wake?.(),{once:true})
   s.once('close',()=>stop('ice-carrier-closed'))
   let wake:(()=>void)|undefined
   async function attempt(){
-    check(fresh())
-    const r=runtime()
-    check(r.stamp===c.runtime)
-    const path=await openPath(c.bind,c.stun,signal)
-    check(fresh())
-    const env:NodeJS.ProcessEnv={AGENT_ROOM_NICE_PATH:r.library}
-    if(process.platform==='win32')env.SystemRoot=process.env.SystemRoot
-    const child=spawn(r.python,['-I','-B',r.worker],{
-      stdio:'pipe',env,windowsHide:true,cwd:import.meta.dirname
-    })
-    const close=()=>{if(!connected)stop('ice-worker-closed');else abort.abort();wake?.()}
-    child.once('error',close).once('exit',close)
-    child.stdin.on('error',close)
-    child.stdout.on('error',close)
-    child.stderr.resume()
-    const kill=()=>{
-      path.close()
-      if(child.exitCode===null&&child.signalCode===null)child.kill()
+    const stream=await iceStream(c,false,signal,fresh,()=>{
+      if(!connected)stop('ice-worker-closed')
+      else abort.abort()
       wake?.()
-    }
-    signal.addEventListener('abort',kill,{once:true})
-    child.stdin.write(JSON.stringify({controller,port:path.port,stunPort:path.stunPort})+'\n')
-    const candidate=JSON.parse(await line(child.stdout,signal))
-    fields(candidate,['port','ufrag','password','mapped'])
-    const workerPort=endpoint({host:loop,port:candidate.port}).port
-    const publicAddress=endpoint(c.stun?candidate.mapped:path.local)
-    check(fresh()&&validAdvertisement(c.bind,publicAddress))
-    local={...publicAddress,...credentials(candidate)}
-    if(!remote)await new Promise<void>(resolve=>{wake=resolve})
-    check(remote&&fresh())
-    path.select(workerPort,{host:remote.host,port:remote.port})
-    child.stdin.write(JSON.stringify(credentials(remote))+'\n')
-    check(await line(child.stdout,signal)==='READY'&&fresh())
-    const stream=Duplex.from({readable:child.stdout,writable:child.stdin})
-    stream.once('error',close).once('close',close)
-    signal.addEventListener('abort',()=>stream.destroy(),{once:true})
+    },async candidate=>{
+      local=candidate
+      if(!remote)await new Promise<void>(resolve=>{wake=resolve})
+      check(remote)
+      return remote
+    })
     await bridge.change(stream,signal)
     connected=true
     clearTimeout(timer)
@@ -254,4 +235,47 @@ export function upgrade(s:TLSSocket,c:Config,bridge:Bridge){
     },
     cancel(){if(connected)abort.abort();else stop('ice-withdrawn')}
   }
+}
+
+
+// The broker owns every network destination. Both signaling methods use
+// the same guarded worker and return an untrusted stream for pinned TLS.
+export async function iceStream(c:Config,oob:boolean,signal:AbortSignal,
+  fresh:()=>boolean,failed:()=>void,exchange:(candidate:Offer)=>Promise<Offer>){
+  check(fresh())
+  const r=runtime()
+  check(r.stamp===c.runtime)
+  const path=await openPath(c.bind,c.stun,signal,oob)
+  check(fresh())
+  const env:NodeJS.ProcessEnv={AGENT_ROOM_NICE_PATH:r.library}
+  if(process.platform==='win32')env.SystemRoot=process.env.SystemRoot
+  const child=spawn(r.python,['-I','-B',r.worker],{
+    stdio:'pipe',env,windowsHide:true,cwd:import.meta.dirname
+  })
+  const close=()=>failed()
+  child.once('error',close).once('exit',close)
+  child.stdin.on('error',close)
+  child.stdout.on('error',close)
+  child.stderr.resume()
+  const kill=()=>{
+    path.close()
+    if(child.exitCode===null&&child.signalCode===null)child.kill()
+  }
+  signal.addEventListener('abort',kill,{once:true})
+  child.stdin.write(JSON.stringify({controller:c.identity<c.peer,oob:oob||undefined,port:path.port,stunPort:path.stunPort})+'\n')
+  const candidate=JSON.parse(await line(child.stdout,signal))
+  fields(candidate,['port','ufrag','password','mapped'])
+  const workerPort=endpoint({host:loop,port:candidate.port}).port
+  const publicAddress=endpoint(c.stun?candidate.mapped:path.local)
+  check(fresh()&&validAdvertisement(c.bind,publicAddress))
+  const remote=await exchange({...publicAddress,...credentials(candidate)})
+  check(remote&&fresh())
+  const selected=checkedOffer(remote,c)
+  path.select(workerPort,{host:selected.host,port:selected.port})
+  child.stdin.write(JSON.stringify(credentials(remote))+'\n')
+  check(await line(child.stdout,signal)==='READY'&&fresh())
+  const stream=Duplex.from({readable:child.stdout,writable:child.stdin})
+  stream.once('error',close).once('close',close)
+  signal.addEventListener('abort',()=>stream.destroy(),{once:true})
+  return stream
 }

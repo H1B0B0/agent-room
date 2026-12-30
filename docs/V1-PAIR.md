@@ -2,6 +2,8 @@
 
 [Français](#en-français) · [Network choices](V1-WAN.md) · [Relay operator](V1-RELAY.md)
 
+**Want to try UDP without a relay?** Use the [two-file invitation](V1-MEET.md) instead. The steps below cover reachable TCP and explicitly approved relays.
+
 With the experimental routed transport, each pair can set up a route without editing JSON. Alice sends Blake one private file. Blake checks Alice’s fingerprint and approves the route. If Alice has a pending invitation **for Blake**, the same file carries that invitation and shows Blake the proposed role before joining. A third teammate needs a separate contact for each link.
 
 Use fresh profiles, a private terminal and the same reviewed checkout on every machine. Keep profiles and contact files outside the repository and away from agent tools. No network requests are made by `pair`. Start or restart each affected peer only after approval. Applying a changed route invalidates the previous policy.
@@ -80,6 +82,8 @@ Casey imports Alice's contact as above. Once both guests are admitted and see ea
 **Optional next step.** Once the signed contacts are in place and peers are connected via relay, [test a direct UDP upgrade](V1-ICE.md). Reusing a contact never approves UDP discovery.
 
 ## En français
+
+Pour tenter une connexion UDP sans relais, suivez [l’échange de deux fichiers](V1-MEET.md#essai-en-français).
 
 Chaque lien se règle entre deux propriétaires avec un fichier signé. Suivez les commandes ci-dessus sur de nouveaux profils. Les exemples PowerShell et macOS/Linux utilisent les mêmes arguments.
 

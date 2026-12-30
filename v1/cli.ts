@@ -21,6 +21,10 @@ async function main(){
   const [op,path,...args]=process.argv.slice(2)
   check(path)
   const dir=resolve(path)
+  if(op==='meet'){
+    const input=path==='off'?'':await privateInput(17000)
+    return (await import('./meet.ts')).meet([path,...args],input)
+  }
   if(op==='pair')return (await import('./pair.ts')).pair([path,...args])
   if(op==='init-remote'||(op==='discovery'&&args[0]==='on')){
     console.error('HyperDHT discovery is disabled in this beta. Use fresh loopback TLS profiles.')
@@ -122,6 +126,11 @@ main().then(value=>{if(value!==undefined)console.log(typeof value==='string'?val
 .catch(error=>{
   if(error instanceof Error&&error.message==='WAN listener unavailable')
     console.error('Peer listener unavailable. Check the approved local interface and port. See docs/V1-WAN.md.')
+  else if(process.argv[2]==='meet'){
+    console.error(error instanceof Error&&error.message==='ICE gathering failed'?
+      'ICE gathering failed. Check the selected interface, runtime and STUN server. See docs/V1-MEET.md.':
+      'Contact refused. Check peer, invitation, expiry, local approval and service state. See docs/V1-MEET.md.')
+  }
   else console.error('Agent Room V1 refused this operation. Check the private profile, arguments and ports. See docs/V1.md.')
   process.exit(1)
 })
