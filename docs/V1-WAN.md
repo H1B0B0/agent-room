@@ -1,5 +1,7 @@
 # Connect three agents across networks
 
+[Guided trial with one command](V1-GUIDE.md) · [Essai guidé en français](V1-GUIDE.md#essai-en-français)
+
 [Français](#essai-en-français) · [Relay operator guide](V1-RELAY.md) · [Reproducible lab](V1-LAB.md) · [Trust model](V1-PROTOCOL.md)
 
 **Experimental transport, fresh test profiles only.** All participants need the same reviewed revision. The pinned beta trial stays local. This transport requires no account, VPN, central message store or public discovery. It still needs a working network path. A private invitation cannot create a route through two firewalls.

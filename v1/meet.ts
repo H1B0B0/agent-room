@@ -18,7 +18,7 @@ type Packet={
 }
 type Job={
   service:string,created:number,expires:number,config:Config,seq:number,
-  ticket:string,stage:'pending'|'gathering'|'export'|'waiting'|'checking',
+  ticket:string,localAddress?:string,stage:'pending'|'gathering'|'export'|'waiting'|'checking',
   local?:Offer,remote?:Offer,offerHash?:string,answerHash?:string
 }
 type Service={generation:string,id:string,at:number}
@@ -65,12 +65,21 @@ function packet(p:Profile,peer:string,text:string,reply:string|null){
   }
   return v
 }
-function finish(p:Profile,peer:string,text:string){
+function verifiedAnswer(p:Profile,peer:string,text:string){
   const j=job(p)
   check(j&&current(p,j)&&j.stage==='waiting'&&j.config.peer===peer&&j.offerHash)
   const answer=packet(p,peer,text,j.offerHash)
   check(answer.expires<=j.expires&&answer.room===j.config.room)
-  j.remote=checkedOffer(answer.candidate,j.config)
+  const remote=checkedOffer(answer.candidate,j.config)
+  return {j,answer,remote}
+}
+export function previewAnswer(p:Profile,peer:string,text:string){
+  const {answer,remote}=verifiedAnswer(p,peer,text)
+  return {expires:answer.expires,host:remote.host,port:remote.port}
+}
+function finish(p:Profile,peer:string,text:string){
+  const {j,answer,remote}=verifiedAnswer(p,peer,text)
+  j.remote=remote
   j.expires=answer.expires
   j.answerHash=payload(answer)
   j.stage='checking'
@@ -78,7 +87,7 @@ function finish(p:Profile,peer:string,text:string){
   p.set(slot,j)
   return {checking:true}
 }
-function withdraw(p:Profile,peer:string){
+export function withdraw(p:Profile,peer:string){
   const pending=p.get<Review|null>(preview(peer),null)
   // The remote clock may run a few seconds ahead. Explicit withdrawal
   // burns even the last unconfirmed offer independently of clock skew.
@@ -89,7 +98,7 @@ function withdraw(p:Profile,peer:string){
   if(job(p)?.config.peer===peer)p.set(slot,null)
   return {enabled:false}
 }
-function plan(p:Profile,op:string,peer:string,out:string,start:boolean,input:string,approval?:string){
+function plan(p:Profile,op:string,peer:string,out:string,start:boolean,input:string,approval?:string,localAddress?:string){
   const [line,wire,...extra]=input.trim().split(/\r?\n/)
   check((op==='offer'?wire===undefined:op==='answer'&&!!wire)&&!extra.length&&line.length<=256)
   check(!p.get('retired:'+peer,false))
@@ -119,7 +128,7 @@ function plan(p:Profile,op:string,peer:string,out:string,start:boolean,input:str
   const remote=incoming?checkedOffer(incoming.candidate,c):undefined
   const seq=p.get(outbound(peer),0)+1
   check(Number.isSafeInteger(seq)&&seq>0)
-  const review={op,identity:me,peer,room,start,bind:c.bind,host:c.host,low:c.low,high:c.high,
+  const review={op,localAddress,identity:me,peer,room,start,bind:c.bind,host:c.host,low:c.low,high:c.high,
     selectedPort:remote?.port,stun:c.stun,runtime:c.runtime,contactDeadline:incoming?.expires,recoveryUntil:limit!==t?.expires&&Number.isFinite(limit)?limit:undefined,
     admission:t?{host:t.host,guest:t.guest,expires:t.expires}:null}
   const hash=digest(JSON.stringify([review,seq,c.generation,resolve(out),digest(input),p.list.revision,
@@ -150,7 +159,7 @@ function plan(p:Profile,op:string,peer:string,out:string,start:boolean,input:str
   const created=Date.now()
   const expires=Math.min(created+windowMs,incoming?.expires??Infinity,limit)
   check(expires>created)
-  const request:Job={service:service(p)?.id??'',config:c,created,expires,seq,stage:'pending',
+  const request:Job={localAddress,service:service(p)?.id??'',config:c,created,expires,seq,stage:'pending',
     remote,offerHash:incoming?payload(incoming):undefined,ticket:binding(p,peer)}
   p.set(preview(peer),null)
   p.set(grant(peer),c.grant)
@@ -188,7 +197,9 @@ function exportFile(p:Profile,request:Job,out:string){
   })
 }
 
-export async function meet(args:string[],input:string){
+// Only the in-process disposable trial supplies a preflight pin and lifetime.
+export async function meet(args:string[],input:string,trial?:{address:string,signal:AbortSignal}){
+  trial?.signal.throwIfAborted()
   const [op,path,peer,...rest]=args
   check(path&&pin(peer)&&input.length<=17000)
   const p=new Profile(resolve(path))
@@ -203,11 +214,11 @@ export async function meet(args:string[],input:string){
     const start=rest[0]==='--start'
     if(start)rest.shift()
     check(!rest.length||rest.length===2&&rest[0]==='--approve'&&pin(rest[1]))
-    const {review,request}=p.tx(()=>plan(p,op,peer,out,start,input,rest[1]))
+    const {review,request}=p.tx(()=>plan(p,op,peer,out,start,input,rest[1],trial?.address))
     if(review)return review
     check(request)
     const since=performance.now()
-    if(start)await (await import('./server.ts')).serve(p.dir,p.me.id)
+    if(start)await (await import('./server.ts')).serve(p.dir,p.me.id,trial?.signal)
     // A job belongs to one running service only. No work after restart.
     while(start&&(service(p)?.id??'')===request.service&&performance.now()-since<5000)await delay(60)
     p.tx(()=>{
@@ -221,6 +232,7 @@ export async function meet(args:string[],input:string){
     })
     try{
       while(performance.now()-since<23000){
+        trial?.signal.throwIfAborted()
         await delay(100)
         if(job(p)?.stage==='export'){
           const ready=exportFile(p,request,resolve(out))
@@ -272,6 +284,8 @@ export function broker(p:Profile,generation:string,hooks:Broker){
     }
     signal.addEventListener('abort',clean,{once:true})
     async function exchange(candidate:Offer){
+      // Reject changed public IPs before exporting or selecting any peer.
+      check(request.localAddress===undefined||request.localAddress===candidate.host)
       p.tx(()=>{
         const j=job(p)
         check(fresh()&&j?.config.grant===c.grant&&j.stage==='gathering')

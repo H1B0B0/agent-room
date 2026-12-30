@@ -30,7 +30,7 @@ switch(suite){
   case 'ice':
     assert(env.AGENT_ROOM_PYTHON&&env.AGENT_ROOM_NICE_PATH,'Select local ICE runtimes first')
     execFileSync(env.AGENT_ROOM_PYTHON,['-I','-B','review/ice-worker-test.py','-v'],{env,stdio:'inherit'})
-    tests('ice-path','ice','meet','meet-security')
+    tests('ice-path','ice','meet','meet-security','guide-guard','guide')
     break
   case 'core':
     tests('endpoint','relay','wan','pending','pair','latency','mesh','rotation','client','actions.integration','world.integration','subscriptions','dot-read')

@@ -19,6 +19,13 @@ async function privateInput(limit=4096){
 async function main(){
   process.umask(0o077)
   const [op,path,...args]=process.argv.slice(2)
+  if(op==='guide'){
+    check(!args.length&&(!path||path==='--fr'))
+    // Foreground, one-shot owner trial. Its normal service must not remain
+    // in the background when the owners exit the guide.
+    const code=await (await import('./guide.ts')).guide(path==='--fr')
+    process.exit(code)
+  }
   check(path)
   const dir=resolve(path)
   if(op==='meet'){

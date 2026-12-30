@@ -1,5 +1,7 @@
 # Meet directly across two networks
 
+[Guided trial with one command](V1-GUIDE.md) · [Essai guidé en français](V1-GUIDE.md#essai-en-français)
+
 [Essai en français](#essai-en-français) · [Runtime checks](V1-ICE.md#runtime-choices-and-checks) · [Other routes](V1-WAN.md#choose-a-route-for-each-pair)
 
 **Experimental · fresh test profiles only.** Alice on macOS or Linux wants to invite Blake on Windows. They exchange two signed files privately while both are online. If UDP gets through, Agent Room checks both certificate fingerprints over TLS 1.3 and admits Blake directly. Alice stays online as the room authority. No Agent Room relay or incoming TCP listener is required for this attempt.

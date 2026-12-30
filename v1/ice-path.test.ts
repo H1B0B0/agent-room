@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createSocket,type RemoteInfo} from 'node:dgram'
 import {once} from 'node:events'
 import os from 'node:os'
+import {discoverIPv4,iceRuntime} from './ice.ts'
 import {setTimeout as wait} from 'node:timers/promises'
 import {openPath,validAdvertisement,validBind,validTarget} from './ice-path.ts'
 import {bindingSuccess,iceFixture} from './ice-fixture.test.ts'
@@ -229,3 +230,68 @@ test('restricted mappings require reciprocal traffic, simulate loss and never le
   await until(()=>lab.stats.filtered===3)
   assert.equal(other.received.length+a.received.length+b.received.length,0)
 })
+
+const native=!!process.env.AGENT_ROOM_PYTHON&&!!process.env.AGENT_ROOM_NICE_PATH
+function localProbe(t:TestContext){
+  const previous=process.env.AGENT_ROOM_ICE_LOOPBACK_TEST
+  t.after(()=>{
+    if(previous===undefined)delete process.env.AGENT_ROOM_ICE_LOOPBACK_TEST
+    else process.env.AGENT_ROOM_ICE_LOOPBACK_TEST=previous
+  })
+  process.env.AGENT_ROOM_ICE_LOOPBACK_TEST='1'
+  return iceRuntime().stamp
+}
+
+test('preflight checks runtime approval, isolates the lab and leaves both peer mappings free',
+  {skip:!native,timeout:45000},async t=>{
+    const stamp=localProbe(t)
+    await assert.rejects(iceFixture({probes:-1}))
+    const lab=await iceFixture({probes:2,autoAttach:true})
+    t.after(lab.close)
+    delete process.env.AGENT_ROOM_ICE_LOOPBACK_TEST
+    await assert.rejects(discoverIPv4(host,lab.stun,stamp))
+    process.env.AGENT_ROOM_ICE_LOOPBACK_TEST='1'
+    await assert.rejects(discoverIPv4(host,lab.stun,'changed'))
+    await assert.rejects(discoverIPv4('192.168.50.2',lab.stun,stamp))
+    for(const ip of ['localhost','127.0.0.2','169.254.169.254','::1','1.1.1.1'])
+      await assert.rejects(discoverIPv4(host,{host:ip,port:lab.stun.port},stamp))
+    assert.equal(lab.stats.requests,0)
+    // Simultaneous probes use different sockets. No route, password or
+    // public port is returned. Both subsequent peers can still attach.
+    const results=await Promise.all([0,1].map(()=>discoverIPv4(host,lab.stun,stamp)))
+    assert.deepEqual(results,[host,host])
+    assert.equal(lab.stats.probes,2)
+    const peers=await Promise.all([mailbox(t),mailbox(t)])
+    for(const i of [0,1] as const){
+      const data=query(i+1)
+      await peers[i].send(lab.stun,data)
+      assert.deepEqual(await peers[i].take(lab.stun),bindingSuccess(data,lab.mapped[i]))
+    }
+    assert.equal(lab.stats.probes,2)
+    assert(lab.stats.requests>=4)
+    assert.equal(lab.stats.forwarded,0)
+  })
+
+test('preflight rejects an invalid mapping or missing response and closes the discovery socket',
+  {skip:!native,timeout:55000},async t=>{
+    const stamp=localProbe(t)
+    for(const invalid of [true,false]){
+      const server=await mailbox(t)
+      const rejected=assert.rejects(discoverIPv4(host,server.address,stamp),/^Error: STUN discovery unavailable$/)
+      await until(()=>server.received.length>0)
+      const {data,r}=server.received[0]
+      assert.equal(r.address,host)
+      if(invalid){
+        const reply=bindingSuccess(data,local(r.port))
+        // Syntactically valid response, but its advertised host is forbidden.
+        const mask=data.readUInt32BE(4)===0x2112a442?0x2112a442:0
+        reply.writeUInt32BE((0xa9fea9fe^mask)>>>0,28)
+        await server.send(local(r.port),reply)
+      }
+      await rejected
+      const available=createSocket('udp4')
+      t.after(()=>available.close())
+      available.bind({address:host,port:r.port,exclusive:true})
+      await once(available,'listening')
+    }
+  })

@@ -6,7 +6,7 @@ import {endpoint,type Endpoint} from './endpoint.ts'
 
 const loop='127.0.0.1'
 type Side=0|1
-type Options={autoAttach?:boolean,delayMs?:number,dropFirst?:number,dropAll?:boolean}
+type Options={probes?:number,autoAttach?:boolean,delayMs?:number,dropFirst?:number,dropAll?:boolean}
 function requireLab(ok:unknown):asserts ok{if(!ok)throw Error('Invalid isolated UDP fixture')}
 function local(value:Endpoint){
   const e=endpoint(value)
@@ -43,10 +43,12 @@ export function bindingSuccess(query:Buffer,mapped:Endpoint){
 }
 
 export async function iceFixture(options:Options={}){
-  const {autoAttach=false,delayMs=0,dropFirst=0}=options
+  const {autoAttach=false,delayMs=0,dropFirst=0,probes=0}=options
+  requireLab(Number.isSafeInteger(probes)&&probes>=0&&probes<=128)
+  const probeSources=new Map<number,string>()
   requireLab(Number.isInteger(delayMs)&&delayMs>=0&&delayMs<=30000&&Number.isSafeInteger(dropFirst)&&dropFirst>=0)
   const timers=new Set<NodeJS.Timeout>(),sockets=new Set<Socket>()
-  const stats={requests:0,filtered:0,dropped:0,forwarded:0}
+  const stats={requests:0,probes:0,filtered:0,dropped:0,forwarded:0}
   const paths:[Endpoint?,Endpoint?]=[],seen=[false,false]
   const outside:Socket[]=[]
   const lifetime=new AbortController()
@@ -118,6 +120,20 @@ export async function iceFixture(options:Options={}){
     server.on('message',(data,r)=>{
       if(stopped||r.address!==loop||r.port<1024||!request(data)){stats.filtered++;return}
       let side=source(r)
+      if(probes&&side===-1){
+        // An initial probe reflects only its own loopback source. Retries
+        // don't take a second slot. The OS may reuse a closed probe port
+        // later for a real peer with a different transaction ID.
+        const transaction=data.subarray(4,20).toString('hex')
+        if(probeSources.size<probes||probeSources.get(r.port)===transaction){
+          const address=local({host:loop,port:r.port})
+          probeSources.set(r.port,transaction)
+          stats.probes=probeSources.size
+          stats.requests++
+          send(server,bindingSuccess(data,address),address)
+          return
+        }
+      }
       if(side===-1&&autoAttach&&(!paths[0]||!paths[1])){
         const fresh=paths[0]?1:0
         try{attach(fresh,{host:loop,port:r.port})}catch{stats.filtered++;return}

@@ -219,7 +219,7 @@ test('V1 consent, digest, frozen permissions code, failed candidate, replay floo
 // Independent list: accidental removal from verifyTree must fail the gate.
 for(const file of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts',
   'v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts','v1/platform.ts','v1/windows.ts',
-    'v1/mesh.ts','v1/lease.ts','v1/wan.ts','v1/ice.ts','v1/meet.ts','v1/ice-path.ts','v1/ice_worker.py','v1/pair.ts','v1/routes.ts','v1/endpoint.ts','v1/relay.ts']){
+    'v1/mesh.ts','v1/lease.ts','v1/wan.ts','v1/ice.ts','v1/meet.ts','v1/guide.ts','v1/ice-path.ts','v1/ice_worker.py','v1/pair.ts','v1/routes.ts','v1/endpoint.ts','v1/relay.ts']){
   test('V1 rejects a signed source-only change to '+file,{...support,timeout:process.platform==='win32'?180000:30000},async t=>{
     const {key,release}=publisher(t),l=await lab(t,1)
     const dir=l.dirs[0]

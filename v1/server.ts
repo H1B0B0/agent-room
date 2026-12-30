@@ -14,7 +14,8 @@ function tokenEqual(value:string|undefined,token:string){
   const expected=Buffer.from('Bearer '+token)
   return input.length===expected.length&&timingSafeEqual(input,expected)
 }
-export async function serve(dir:string,pin?:string){
+export async function serve(dir:string,pin?:string,lifetime?:AbortSignal){
+  lifetime?.throwIfAborted()
   const p=new Profile(dir)
   check(pin===undefined||p.me.id===pin)
   const e=new Events(p)
@@ -113,6 +114,8 @@ export async function serve(dir:string,pin?:string){
     stop=true;clearInterval(timer);net.close();local.close();local.closeAllConnections()
     e.emit('inbox');p.close()
   }
+  if(lifetime?.aborted){shutdown();throw Error('Stopped')}
+  lifetime?.addEventListener('abort',shutdown,{once:true})
   process.once('SIGTERM',shutdown)
   if(process.connected)process.once('disconnect',shutdown)
   if(process.connected)process.send?.('ready')

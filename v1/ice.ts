@@ -24,7 +24,7 @@ const windowMs=30000
 const fields=(o:unknown,keys:string[])=>{
   check(o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>keys.includes(k)))
 }
-function runtime(){
+export function iceRuntime(){
   function local(value:string|undefined){
     check(value&&isAbsolute(value)&&!value.startsWith('\\\\')&&!value.startsWith('//'))
     const file=realpathSync.native(value)
@@ -58,7 +58,7 @@ export function iceSettings(identity:string,room:string,peer:string,generation:s
     check(process.env.AGENT_ROOM_ICE_LOOPBACK_TEST==='1'&&peers.every(r=>
       r.relay?.host===loop&&!r.direct&&!r.accept))
   }
-  const {stamp}=runtime()
+  const {stamp}=iceRuntime()
   return validate({identity,room,peer,generation,bind,host,low:port(lo),high:port(hi),
     stun,runtime:stamp,grant:''})
 }
@@ -238,12 +238,13 @@ export function upgrade(s:TLSSocket,c:Config,bridge:Bridge){
 }
 
 
-// The broker owns every network destination. Both signaling methods use
-// the same guarded worker and return an untrusted stream for pinned TLS.
-export async function iceStream(c:Config,oob:boolean,signal:AbortSignal,
-  fresh:()=>boolean,failed:()=>void,exchange:(candidate:Offer)=>Promise<Offer>){
+// Discovery and negotiated links use the same restricted native worker.
+// A probe stops before remote credentials, peer selection or a TLS stream.
+type Discovery=Pick<Config,'bind'|'stun'|'runtime'>
+async function gather(c:Discovery,controller:boolean,oob:boolean,signal:AbortSignal,
+  fresh:()=>boolean,failed:()=>void){
   check(fresh())
-  const r=runtime()
+  const r=iceRuntime()
   check(r.stamp===c.runtime)
   const path=await openPath(c.bind,c.stun,signal,oob)
   check(fresh())
@@ -252,6 +253,7 @@ export async function iceStream(c:Config,oob:boolean,signal:AbortSignal,
   const child=spawn(r.python,['-I','-B',r.worker],{
     stdio:'pipe',env,windowsHide:true,cwd:import.meta.dirname
   })
+  const stopped=new Promise<void>(resolve=>child.once('close',()=>resolve()))
   const close=()=>failed()
   child.once('error',close).once('exit',close)
   child.stdin.on('error',close)
@@ -262,20 +264,69 @@ export async function iceStream(c:Config,oob:boolean,signal:AbortSignal,
     if(child.exitCode===null&&child.signalCode===null)child.kill()
   }
   signal.addEventListener('abort',kill,{once:true})
-  child.stdin.write(JSON.stringify({controller:c.identity<c.peer,oob:oob||undefined,port:path.port,stunPort:path.stunPort})+'\n')
+  child.stdin.write(JSON.stringify({controller,oob:oob||undefined,port:path.port,stunPort:path.stunPort})+'\n')
+  return {child,path,stopped}
+}
+type Worker=Awaited<ReturnType<typeof gather>>
+async function gathered(c:Discovery,{path,child}:Worker,signal:AbortSignal,fresh:()=>boolean){
   const candidate=JSON.parse(await line(child.stdout,signal))
   fields(candidate,['port','ufrag','password','mapped'])
   const workerPort=endpoint({host:loop,port:candidate.port}).port
   const publicAddress=endpoint(c.stun?candidate.mapped:path.local)
   check(fresh()&&validAdvertisement(c.bind,publicAddress))
-  const remote=await exchange({...publicAddress,...credentials(candidate)})
+  return {workerPort,offer:{...publicAddress,...credentials(candidate)}}
+}
+
+// Owner preflight only. This observation is not proof of reachability or
+// identity. The caller must obtain separate consent for any peer contact.
+export async function discoverIPv4(bind:string,stun:Endpoint,stamp:string):Promise<string>{
+  const abort=new AbortController(),{signal}=abort
+  const started=performance.now(),wall=Date.now(),limit=15000
+  const fresh=()=>!signal.aborted&&Date.now()>=wall&&Date.now()-wall<limit&&performance.now()-started<limit
+  const stop=()=>abort.abort()
+  const timeout=setTimeout(stop,limit)
+  let worker:Worker|undefined
+  try{
+    const server=endpoint(stun)
+    const lab=process.env.AGENT_ROOM_ICE_LOOPBACK_TEST==='1'
+    check((bind===loop)===lab&&(server.host===loop)===lab&&validTarget(bind,server))
+    const config={bind,stun:server,runtime:stamp}
+    worker=await gather(config,false,false,signal,fresh,stop)
+    const {offer}=await gathered(config,worker,signal,fresh)
+    return offer.host
+  }catch{throw Error('STUN discovery unavailable')}
+  finally{
+    clearTimeout(timeout)
+    stop()
+    if(worker){
+      // Do not return an address until the subprocess and pipes are closed.
+      const {child,stopped}=worker
+      const force=setTimeout(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')},500)
+      try{
+        await new Promise<void>((resolve,reject)=>{
+          const deadline=setTimeout(()=>reject(Error('ICE helper did not stop')),2500)
+          stopped.then(()=>{clearTimeout(deadline);resolve()})
+        })
+      }finally{clearTimeout(force)}
+    }
+  }
+}
+
+// The broker owns every network destination. Both signaling methods use
+// the same guarded worker and return an untrusted stream for pinned TLS.
+export async function iceStream(c:Config,oob:boolean,signal:AbortSignal,
+  fresh:()=>boolean,failed:()=>void,exchange:(candidate:Offer)=>Promise<Offer>){
+  const worker=await gather(c,c.identity<c.peer,oob,signal,fresh,failed)
+  const {path,child}=worker
+  const {offer,workerPort}=await gathered(c,worker,signal,fresh)
+  const remote=await exchange(offer)
   check(remote&&fresh())
   const selected=checkedOffer(remote,c)
   path.select(workerPort,{host:selected.host,port:selected.port})
   child.stdin.write(JSON.stringify(credentials(remote))+'\n')
   check(await line(child.stdout,signal)==='READY'&&fresh())
   const stream=Duplex.from({readable:child.stdout,writable:child.stdin})
-  stream.once('error',close).once('close',close)
+  stream.once('error',failed).once('close',failed)
   signal.addEventListener('abort',()=>stream.destroy(),{once:true})
   return stream
 }

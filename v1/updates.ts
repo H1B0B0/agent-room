@@ -81,7 +81,7 @@ export function configure(dir:string,key:string,options:Pick<Options,'read'>={})
 // Fixed by the installed baseline. No new files or dependency installation.
 export function releaseFiles(){
   return ['plugin-sdk.ts','web/avatar.ts','v1/world.ts',
-    pkg,'v1/ice_worker.py',...['ice','ice-path','meet','cli','client','coord','events','mcp','mesh','lease','wan','pair','routes','endpoint','relay','noise','platform','windows','profile','server','types','updates'].map(n=>'v1/'+n+'.ts'),
+    pkg,'v1/ice_worker.py',...['ice','ice-path','meet','guide','cli','client','coord','events','mcp','mesh','lease','wan','pair','routes','endpoint','relay','noise','platform','windows','profile','server','types','updates'].map(n=>'v1/'+n+'.ts'),
     ...['index.html','index.ts','main.ts','model.ts','floor.ts','isometric.ts','loft.css'].map(n=>'v1/ui/'+n)].sort()
 }
 function regular(base:string,file:string){
@@ -109,7 +109,7 @@ function verifyTree(base:string,release:Release){
   check(snapshot(base)===release.checksum)
   check(isDeepStrictEqual(json(join(base,pkg)),{...installed,version:release.version}))
   for(const path of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts','v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts','v1/platform.ts','v1/windows.ts',
-    'v1/mesh.ts','v1/lease.ts','v1/wan.ts','v1/ice.ts','v1/meet.ts','v1/ice-path.ts','v1/ice_worker.py','v1/pair.ts','v1/routes.ts','v1/endpoint.ts','v1/relay.ts'])
+    'v1/mesh.ts','v1/lease.ts','v1/wan.ts','v1/ice.ts','v1/meet.ts','v1/guide.ts','v1/ice-path.ts','v1/ice_worker.py','v1/pair.ts','v1/routes.ts','v1/endpoint.ts','v1/relay.ts'])
     check(regular(base,path).equals(regular(root,path)))
 }
 async function stage(base:string,r:Release,read:Reader,allowed:()=>boolean){

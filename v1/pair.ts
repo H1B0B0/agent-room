@@ -68,6 +68,16 @@ function verified(text:string,peer:string,domain:string){
 const meetDomain='agent-room/ice-contact/v1\0'
 export function signSignal(p:Profile,data:unknown){return signed(localKeys(p),data,meetDomain)}
 export function verifySignal(text:string,peer:string):unknown{return verified(text,peer,meetDomain)}
+// A public identity card carries no ticket or ICE password. Its certificate
+// is only self-asserted until the owner independently verifies the full pin.
+const guideDomain='agent-room/guide-card/v1\0'
+export function signCard(p:Profile,data:unknown){return signed(localKeys(p),data,guideDomain)}
+export function openCard(text:string){
+  check(text.length<=4096)
+  const peer=certificateId(binary(text.split('.')[0]))
+  return {peer,data:verified(text,peer,guideDomain) as unknown}
+}
+function certificateId(bytes:Buffer){return createHash('sha256').update(bytes).digest('hex')}
 function unseal(text:string,peer:string){
   const data=verified(text,peer,domain)
   check(Object.keys(data).every(k=>
