@@ -4,17 +4,21 @@ import {createServer,type Socket} from 'node:net'
 import {connect,createSecureContext,TLSSocket} from 'node:tls'
 import {once} from 'node:events'
 import {constants,X509Certificate} from 'node:crypto'
+import type {Duplex} from 'node:stream'
+import type {Channel} from './noise.ts'
+import {authorization,upgrade} from './ice.ts'
 import {approved,type Path,type Observation} from './routes.ts'
 import {admissionBudget} from './endpoint.ts'
 import {rendezvous,PairingTimeout,RelayPinMismatch} from './relay.ts'
 import {check,type Profile} from './profile.ts'
 
-type Lane='direct'|'relay'
-type Live={s:TLSSocket,path:Lane}
+type Lane='direct'|'relay'|'ice'
+type AttemptICE=ReturnType<typeof upgrade>
+type Live={s:TLSSocket,path:Lane,ice?:AttemptICE,authorized?:()=>boolean,certificate:()=>boolean}
 type Attempt={abort:AbortController,failures:number,missed?:boolean}
 type Hooks={
   permitted:(id:string)=>boolean
-  attach:(s:TLSSocket,id:string)=>void
+  attach:(s:TLSSocket,id:string,prior?:TLSSocket)=>void
 }
 
 function failure(error:unknown){
@@ -40,6 +44,9 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
   const paths=new Map(peers.map(row=>[row.id,row]))
   const live=new Map<string,Live>(),pending=new Map<string,Attempt>()
   const issues=new Map<string,string>()
+  const cooldown=new Map<string,number>()
+  // Grant changes need a fresh service start. Withdrawal always wins.
+  const grants=new Map(peers.filter(v=>v.relay).map(({id})=>[id,authorization(p,id,generation)]))
   const retry=new Map<string,{after:number,failures:number}>()
   const all=new Set<Socket>()
   const options={...credentials,minVersion:'TLSv1.3' as const,maxVersion:'TLSv1.3' as const,
@@ -66,6 +73,7 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
     if(stopped)return
     stopped=true
     server?.close()
+    for(const link of live.values())link.ice?.cancel()
     for(const a of pending.values())a.abort.abort()
     for(const s of all)s.destroy()
     all.clear()
@@ -79,16 +87,16 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
   }
   // A relay stream is only a byte pipe. Wrap it in a second, independent
   // TLS session. No hello (including a join code) until *both* pins match.
-  function secure(stream:Socket|undefined,serverSide:boolean,lane:Lane,expected?:Path,signal?:AbortSignal){
+  function secure(stream:Duplex|undefined,serverSide:boolean,lane:Lane,expected?:Path,signal?:AbortSignal,prior?:Live){
     return new Promise<void>((resolve,reject)=>{
       const s=serverSide?new TLSSocket(stream!,{isServer:true,secureContext:context,requestCert:true,rejectUnauthorized:false}):
-        connect({...options,...(stream?{socket:stream}:expected!.direct!)})
+        connect({...options,...(stream?{socket:stream as Socket}:expected!.direct!)})
       track(s)
       let online=false
       const discard=()=>s.destroy()
       const timeout=setTimeout(()=>{
         reject(Object.assign(Error(),{code:'ETIMEDOUT'}));s.destroy()
-      },3500)
+      },prior?8000:3500)
       signal?.addEventListener('abort',discard,{once:true})
       s.once('error',reject)
       s.once('close',()=>{
@@ -107,25 +115,47 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
             issues.set(expected.id,'identity-mismatch')
             throw Error()
           }
-          check(Date.parse(cert.valid_from)<=Date.now()&&Date.parse(cert.valid_to)>=Date.now())
-          check(permitted(id)&&!live.has(id))
+          const start=Date.parse(cert.valid_from),end=Date.parse(cert.valid_to)
+          const certificate=()=>{const t=Date.now();return t>=start&&t<=end}
+          check(certificate())
+          check(permitted(id)&&live.get(id)===prior)
+          if(prior)check(lane==='ice'&&prior.authorized?.()&&!prior.s.destroyed&&prior.ice)
           if(!expected)check(paths.get(id)?.accept)
-          clearTimeout(timeout)
-          s.setNoDelay(true)
-          s.setTimeout(6500,discard)
-          live.set(id,{s,path:lane})
-          s.once('close',()=>{
-            if(live.get(id)?.s!==s)return
-            live.delete(id)
-            retryLater(id,0)
+          // A TLS client receives secureConnect before the server validates
+          // its Finished. Keep carrying application traffic until both sides
+          // have demonstrated possession of the pinned key on the new path.
+          const activate=()=>{
+            check(!signal?.aborted&&!s.destroyed&&certificate()&&permitted(id)&&live.get(id)===prior)
+            if(prior)check(prior.authorized?.()&&!prior.s.destroyed)
+            clearTimeout(timeout)
+            if(!prior)s.setNoDelay(true)
+            s.setTimeout(6500,discard)
+            const link:Live={s,path:lane,certificate,ice:prior?.ice,authorized:prior?.authorized}
+            live.set(id,link)
+            s.once('close',()=>{
+              if(live.get(id)?.s!==s)return
+              link.ice?.cancel()
+              live.delete(id)
+              retryLater(id,0)
+            })
+            if(lane==='direct'||lane==='ice')issues.delete(id)
+            else if(!expected?.direct)issues.delete(id)
+            const other=pending.get(id)
+            if(other&&other.abort.signal!==signal)other.abort.abort()
+            hooks.attach(s,id,prior?.s)
+            online=true
+            if(prior)s.resume()
+            resolve()
+          }
+          if(!prior)return activate()
+          s.pause()
+          s.once('readable',()=>{
+            try{
+              check(s.read(1)?.[0]===1)
+              activate()
+            }catch{discard()}
           })
-          if(lane==='direct')issues.delete(id)
-          else if(!expected?.direct)issues.delete(id)
-          const other=pending.get(id)
-          if(other&&other.abort.signal!==signal)other.abort.abort()
-          hooks.attach(s,id)
-          online=true
-          resolve()
+          s.write(Buffer.from([1]))
         }catch{discard()}
       })
       if(signal?.aborted)discard()
@@ -171,11 +201,54 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
       else issues.set(id,attempt.missed?'waiting-for-peer':'relay-unavailable')
     }
   }
+  // Negotiation rides the authenticated post-admission sync. No UDP or
+  // process before both owners opt in and the connected peer participates.
+  function activeLink(id:string,s:Channel){
+    const link=live.get(id)
+    return !!link&&link.s===s&&link.certificate()&&
+      (link.path!=='ice'||!!link.authorized?.())&&current()
+  }
+  function offer(id:string,s:Channel){
+    const link=live.get(id),grant=grants.get(id)
+    if(!link||link.s!==s||link.path!=='relay'||!grant||!grant.valid()||!permitted(id))return
+    if(!link.ice){
+      if(performance.now()<(cooldown.get(id)??0))return
+      const active=()=>activeLink(id,s)&&!link.s.destroyed&&permitted(id)&&grant.valid()
+      const row=paths.get(id)!
+      link.authorized=grant.valid
+      link.ice=upgrade(link.s,grant.config,{
+        current:active,
+        status:issue=>{
+          if(issue==='ice-checking')cooldown.set(id,performance.now()+120000)
+          if(live.get(id)===link)issues.set(id,issue)
+        },
+        change:(stream,signal)=>{
+          check(active())
+          return secure(stream,identity<id,'ice',row,signal,link)
+        }
+      })
+    }
+    return link.ice.send()
+  }
+  function receive(id:string,s:Channel,value:Parameters<AttemptICE['receive']>[0]){
+    const link=live.get(id)
+    if(link&&link.s===s&&link.path==='relay')link.ice?.receive(value)
+  }
   function tick(){
     if(!current()){close();return}
     const now=Date.now()
     for(const row of peers){
       const id=row.id
+      const link=live.get(id)
+      if(link&&!link.certificate()){
+        issues.set(id,'peer-certificate-expired')
+        link.s.destroy()
+        continue
+      }
+      if(link?.authorized&&!link.authorized()){
+        link.ice?.cancel()
+        if(link.path==='ice')link.s.destroy()
+      }
       if(!hooks.permitted(id)){
         pending.get(id)?.abort.abort()
         live.get(id)?.s.destroy()
@@ -209,5 +282,5 @@ export async function openWan(p:Profile,credentials:{key:Buffer,cert:Buffer},hoo
       nextReport=now+1000
     }
   }
-  return {tick,current,close}
+  return {tick,current,close,offer,receive,activeLink}
 }

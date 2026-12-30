@@ -93,7 +93,7 @@ export async function mesh(e:Events,injected?:Engine){
   }
   function known(id:string){return list.members.some(m=>m.id===id)}
   function valid(l:Link){
-    return fresh()&&known(l.id)&&l.revision===list.revision&&links.get(l.id)===l&&!l.s.destroyed&&now()-l.last<lease
+    return fresh()&&(!wan||wan.activeLink(l.id,l.s))&&known(l.id)&&l.revision===list.revision&&links.get(l.id)===l&&!l.s.destroyed&&now()-l.last<lease
   }
   e.online=id=>id===me.id?fresh():!!links.get(id)&&valid(links.get(id)!)
   function refresh(){
@@ -108,12 +108,13 @@ export async function mesh(e:Events,injected?:Engine){
     e.prune()
   }
   function sync(l:Link){
-    if(stopped||wan&&!wan.current()){l.s.destroy();return}
+    if(stopped||wan&&!wan.activeLink(l.id,l.s)){l.s.destroy();return}
     const grants=p.grants().filter(g=>g.peer===l.id).map(({digest,send,receive})=>({digest,send,receive}))
     // Location data waits for a fresh lease and matching membership on this
     // link. Never broadcast a new pose while a connection is only negotiating.
     const share=valid(l)
-    write(l.s,{op:'sync',challenge:l.lease?.challenge(),echo:l.echo,revision:list.revision,roster:admin?list:undefined,grants,
+    const ice=share?wan?.offer(l.id,l.s):undefined
+    write(l.s,{op:'sync',ice,challenge:l.lease?.challenge(),echo:l.echo,revision:list.revision,roster:admin?list:undefined,grants,
       layout:admin&&share?p.layout:undefined,confirmations:admin&&share?p.confirmations():undefined,
       selfPosition:share?p.positions[me.id]:undefined})
     l.echo=undefined
@@ -167,6 +168,7 @@ export async function mesh(e:Events,injected?:Engine){
       }
       for(const g of f.grants)check(typeof g.send==='boolean'&&typeof g.receive==='boolean'&&/^[a-f0-9]{64}$/.test(g.digest))
       e.rights.set(l.id,f.grants)
+      if(f.ice!==undefined&&valid(l))wan?.receive(l.id,l.s,f.ice)
       return
     }
     if(f.rev!==list.revision||!valid(l))return
@@ -235,7 +237,7 @@ export async function mesh(e:Events,injected?:Engine){
     }
     if(target){try{hello()}catch{s.destroy();return}}
     function handle(f:any){
-      check(!stopped&&(!wan||wan.current()&&allowed(id))&&(!remote||p.discoverable)&&f&&typeof f.op==='string')
+      check(!stopped&&(!wan||wan.activeLink(id,s)&&allowed(id))&&(!remote||p.discoverable)&&f&&typeof f.op==='string')
       if(link){receive(link,f);return}
       check(f.op==='hello'&&f.protocol===1&&f.room===authority.id)
       if(admin){p.admit(id,f.code);refresh()}
@@ -273,7 +275,19 @@ export async function mesh(e:Events,injected?:Engine){
   // sends the invitation proof even if only the authority can dial out.
   if(routed)wan=await openWan(p,credentials(p),{
     permitted:id=>allowed(id)&&(admin||id===authority.id||fresh()),
-    attach(s,id){
+    attach(s,id,prior){
+      if(prior){
+        const old=links.get(id)
+        check(old&&old.s===prior)
+        links.delete(id)
+        sockets.delete(prior)
+        e.rights.delete(id)
+        // Drain neither application traffic nor grants from the old link.
+        // Give the remote a short grace period to receive the TLS barrier
+        // before closing the old carrier, which backs its pending upgrade.
+        prior.pause()
+        setTimeout(()=>prior.destroy(),2500).unref()
+      }
       const index=list.members.findIndex(m=>m.id===id)
       const initiator=id===authority.id||(!admin&&index>=0&&index<list.members.findIndex(m=>m.id===me.id))
       attach(s,id,initiator?list.members[index]:undefined)

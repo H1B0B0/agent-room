@@ -8,7 +8,7 @@ export type Path={id:string,direct?:Endpoint,accept?:true,relay?:Endpoint & {pin
 export type Policy={
   identity:string,room:string,listen:Endpoint|null,advertise:Endpoint|null,peers:Path[]
 }
-export type Observation={at:number,peers:{id:string,path:'offline'|'direct'|'relay',issue:string}[]}
+export type Observation={at:number,peers:{id:string,path:'offline'|'direct'|'relay'|'ice',issue:string}[]}
 type Approval={generation:string,policy:Policy}
 const pin=(id:unknown)=>typeof id==='string'&&/^[0-9a-f]{64}$/.test(id)
 function fields(v:unknown,keys:string[]){

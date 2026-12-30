@@ -1,0 +1,60 @@
+name: Agent Room ICE lab
+on:
+  push:
+    branches: [lab/ice-transport, main]
+
+permissions:
+  contents: read
+
+jobs:
+  ice:
+    if: github.repository == 'H1B0B0/agent-room'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+      - name: System libnice on disposable Ubuntu
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libnice10
+          echo "AGENT_ROOM_NICE_PATH=$(dpkg-query -L libnice10 | grep '/libnice.so.10$')" >> "$GITHUB_ENV"
+      - name: Homebrew libnice on disposable macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install libnice
+          echo "AGENT_ROOM_NICE_PATH=$(brew --prefix libnice)/lib/libnice.10.dylib" >> "$GITHUB_ENV"
+      - name: Loopback only, no external discovery
+        if: runner.os != 'Windows'
+        run: |
+          export AGENT_ROOM_PYTHON="$(command -v python3)"
+          node review/native.mjs ice
+      - name: Install native Windows x64 DLLs on disposable runner
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e
+        id: runtime
+        with:
+          release: false
+          update: true
+          cache: false
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-libnice
+      - name: Native Windows Python, Node and peers under a standard user token
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          HOST_TYPE: ${{ runner.environment }}
+          MSYS_ROOT: ${{ steps.runtime.outputs.msys2-location }}
+        run: |
+          $env:AGENT_ROOM_PYTHON = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
+          $env:AGENT_ROOM_NICE_PATH = Join-Path $env:MSYS_ROOT 'ucrt64\bin\libnice-10.dll'
+          ./review/standard-user.ps1 -Suite ice

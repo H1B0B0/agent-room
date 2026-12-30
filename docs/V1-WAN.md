@@ -107,11 +107,9 @@ Use Node 24.24.0 and OpenSSL as in [INSTALL](../INSTALL.md), including Git for W
 - Alice retires a member with `node v1/cli.ts revoke "$HOME/ar-a" CASEY_ID --approve`. Remove that fingerprint from route policies and relay pairs too. Membership is separate from transport access. Existing copies and bytes already in flight cannot be recalled.
 - Use only fictitious data. Preserve any earlier installation separately. There is no migration, service installation, automatic update or release in this procedure. Stop the temporary services and remove only the disposable profiles after the trial.
 
-## NAT traversal roadmap
+## Optional ICE upgrade
 
-The application uses pinned TCP connections and an optional outbound byte relay. The [isolated ICE experiment](V1-LAB.md#ice-under-two-simulated-mappings) carries one actual Agent Room TLS stream through a reliable UDP transport on Linux. It has no external signaling or mapping discovery. The application does not run ICE or automatically punch holes.
-
-A deployable adapter needs a reviewed ICE implementation ([RFC 8445](https://www.rfc-editor.org/rfc/rfc8445)) with short-lived, authenticated signaling bound to a specific room, pair and consent generation. Exchange only approved candidate classes. Apply destination filtering, rate budgets, consent freshness and immediate withdrawal to connectivity checks. Prefer nominated direct pairs. Validate a native reliable stream adapter on each OS, including pin binding, framing, replay rejection and reconnect semantics. Do not feed UDP datagrams directly into this TCP protocol. Evaluate an opt-in self-hosted TURN path ([RFC 8656](https://www.rfc-editor.org/rfc/rfc8656)) with expiring allocations and separate credentials. Neither signaling nor TURN would terminate the inner conversation encryption. Both can see metadata. The current rendezvous protocol implements neither ICE nor TURN.
+[Try a negotiated direct UDP path](V1-ICE.md) after admission. This separate experiment uses an existing pinned relay connection for short-lived signaling and requires local approval at each end. The carrier stays available during checks. Unsuccessful checks leave the approved TCP path in place. The owner supplies native libnice and Python, a trusted expected peer IP and an approved STUN endpoint for NAT. No public defaults or automatic router changes. The older [isolated lab](V1-LAB.md#ice-under-two-simulated-mappings) remains a protocol experiment. Neither lab proves physical WAN traversal.
 
 Before claiming WAN support, test on independently authorized native Windows, macOS and Linux hosts on different networks. Record direct reachability, IPv6, ordinary NAT, restrictive NAT or CGNAT, relay outage, changed address and restart, isolation and revocation. Record only sanitized outcomes and exact commit hashes. Verify Desktop integrations separately.
 
@@ -125,4 +123,4 @@ Before claiming WAN support, test on independently authorized native Windows, ma
 - Vérifie les trajets privés avec `routes`, puis les membres en ligne avec `state`. Un délai dépassé ne suffit pas pour diagnostiquer un CGNAT. Une empreinte différente impose d'arrêter et de vérifier l'identité. Aucun changement automatique de routeur ou de pare-feu.
 - Après un changement d'adresse, arrête le service, compare la nouvelle carte et approuve le nouveau fichier local avant de redémarrer. Pour retirer l'accord, utilise `routes CHEMIN off --approve`. Pour exclure une identité, le propriétaire du salon utilise `revoke`. Préserve les autres profils et leur historique.
 
-[Recette locale à trois identités](V1-LAB.md#en-français). Le test entre trois réseaux physiques et le réveil de clients Desktop restent à faire.
+[Recette physique ICE facultative](V1-ICE.md#recette-physique-unique) · [Recette locale à trois identités](V1-LAB.md#en-français). Le test entre trois réseaux physiques et le réveil de clients Desktop restent à faire.

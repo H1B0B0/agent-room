@@ -1,7 +1,7 @@
 name: Agent Room native
 on:
   push:
-    branches: [fix/native-agent-room, main]
+    branches: [fix/native-agent-room, lab/ice-transport, main]
   pull_request:
     branches: [main]
   workflow_dispatch:

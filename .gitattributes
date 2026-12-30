@@ -1,6 +1,7 @@
 agent-room-demo-v*.html linguist-generated=true
 # The signed V1 baseline covers exact bytes on every OS.
 v1/**/*.ts text eol=lf
+v1/ice_worker.py text eol=lf
 v1/package.json text eol=lf
 v1/ui/*.html text eol=lf
 v1/ui/*.css text eol=lf

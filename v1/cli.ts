@@ -52,6 +52,14 @@ async function main(){
     confirm()
     return u.configure(dir,a)
   }
+  if(op==='ice'){
+    const {icePolicy}=await import('./ice.ts')
+    const input=b==='-'?await privateInput(256):undefined
+    check(b==='off'&&args.length===3&&c==='--approve'||
+      b==='-'&&(args.length===2||args.length===4&&c==='--approve'&&/^[0-9a-f]{64}$/.test(d)))
+    const p=new Profile(dir)
+    try{return p.tx(()=>icePolicy(p,a,input,b==='off'?'off':d))}finally{p.close()}
+  }
   const policy=op==='routes'&&a==='-'?JSON.parse(await privateInput(65536)):null
   const p=new Profile(dir)
   try{

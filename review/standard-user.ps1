@@ -1,7 +1,7 @@
 # Test fixture for one disposable GitHub-hosted VM only. Never part of the app.
 # The hosted administrator token assigns new files to the Administrators group.
 # Do not change token ownership, local security policy or existing user ACLs.
-param([Parameter(Mandatory)][ValidateSet('smoke','team','transition','core','signed')][string]$Suite)
+param([Parameter(Mandatory)][ValidateSet('smoke','team','transition','core','signed','ice')][string]$Suite)
 $ErrorActionPreference='Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:HOST_TYPE -ne 'github-hosted' -or
     $env:RUNNER_OS -ne 'Windows' -or $env:GITHUB_REPOSITORY -ne 'H1B0B0/agent-room') { throw 'Hosted CI only' }
@@ -54,6 +54,13 @@ try {
     $info.Environment['TEMP']=$temp
     $info.Environment['TMP']=$temp
     $info.Environment['Path']="$base;$env:SystemRoot\System32;$env:SystemRoot;$env:ProgramFiles\Git\cmd"
+    if ($Suite -eq 'ice') {
+        foreach ($k in 'AGENT_ROOM_NICE_PATH','AGENT_ROOM_PYTHON') {
+            $file=[Environment]::GetEnvironmentVariable($k)
+            if (!$file -or !(Test-Path -PathType Leaf -LiteralPath $file)) { throw "Missing ICE runtime $k" }
+            $info.Environment[$k]=$file
+        }
+    }
     $p=[Diagnostics.Process]::Start($info)
     $out=$p.StandardOutput.ReadToEndAsync()
     $err=$p.StandardError.ReadToEndAsync()

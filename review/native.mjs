@@ -27,6 +27,11 @@ switch(suite){
     tests('windows.native','service.native','safety','resident.native')
     run('v1/demo.ts','--check')
     break
+  case 'ice':
+    assert(env.AGENT_ROOM_PYTHON&&env.AGENT_ROOM_NICE_PATH,'Select local ICE runtimes first')
+    execFileSync(env.AGENT_ROOM_PYTHON,['-I','-B','review/ice-worker-test.py','-v'],{env,stdio:'inherit'})
+    tests('ice-path','ice')
+    break
   case 'core':
     tests('endpoint','relay','wan','pending','pair','latency','mesh','rotation','client','actions.integration','world.integration','subscriptions','dot-read')
     // Only on a disposable hosted VM. Never request elevated privileges or
@@ -60,5 +65,5 @@ switch(suite){
     }finally{rmSync(out,{recursive:true,force:true,maxRetries:5})}
     break
   }
-  default:throw Error('Select smoke, team, core, transition, signed or build.')
+  default:throw Error('Select ice, smoke, team, core, transition, signed or build.')
 }

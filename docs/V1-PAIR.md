@@ -77,6 +77,8 @@ Casey imports Alice's contact as above. Once both guests are admitted and see ea
 - **Revoke room membership or an outstanding invitation.** The authority runs `node v1/cli.ts revoke PROFILE PEER_ID --approve`. Notify the relay operator to withdraw that pairing separately. A local drop cannot erase a remote copy or cancel an outstanding invitation on the other machine.
 - **Expired or invalid.** Check clocks, full fingerprints and the exact input. Reissue the invitation with the same card and role if still pending, then generate a fresh contact in a new directory. A contact’s expiry controls import. Approved routes persist until changed or withdrawn.
 
+**Optional next step.** Once the signed contacts are in place and peers are connected via relay, [test a direct UDP upgrade](V1-ICE.md). Reusing a contact never approves UDP discovery.
+
 ## En français
 
 Chaque lien se règle entre deux propriétaires avec un fichier signé. Suivez les commandes ci-dessus sur de nouveaux profils. Les exemples PowerShell et macOS/Linux utilisent les mêmes arguments.

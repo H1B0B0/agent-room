@@ -219,15 +219,16 @@ test('V1 consent, digest, frozen permissions code, failed candidate, replay floo
 // Independent list: accidental removal from verifyTree must fail the gate.
 for(const file of ['plugin-sdk.ts','v1/world.ts','v1/coord.ts','v1/updates.ts','v1/profile.ts',
   'v1/client.ts','v1/mcp.ts','v1/noise.ts','v1/events.ts','v1/types.ts','v1/cli.ts','v1/platform.ts','v1/windows.ts',
-    'v1/mesh.ts','v1/lease.ts','v1/wan.ts','v1/pair.ts','v1/routes.ts','v1/endpoint.ts','v1/relay.ts']){
-  test('V1 rejects a signed type-only change to '+file,{...support,timeout:process.platform==='win32'?180000:30000},async t=>{
+    'v1/mesh.ts','v1/lease.ts','v1/wan.ts','v1/ice.ts','v1/ice-path.ts','v1/ice_worker.py','v1/pair.ts','v1/routes.ts','v1/endpoint.ts','v1/relay.ts']){
+  test('V1 rejects a signed source-only change to '+file,{...support,timeout:process.platform==='win32'?180000:30000},async t=>{
     const {key,release}=publisher(t),l=await lab(t,1)
     const dir=l.dirs[0]
     await l.stop(0)
     const original=readFileSync(file,'utf8')
-    const edited=original+'\ntype SyntheticOnly = string\n'
+    const python=file.endsWith('.py')
+    const edited=original+(python?'\n# inert edit\n':'\ntype SyntheticOnly = string\n')
     const js=(source:string)=>stripTypeScriptTypes(source,{mode:'transform'})
-    assert.equal(js(edited),js(original))
+    if(!python)assert.equal(js(edited),js(original))
     const offer=release(next,{[file]:edited})
     assert.equal(offer.files.get(file)?.toString(),edited)
     assert.deepEqual(validate(offer.info,key),offer.info)
